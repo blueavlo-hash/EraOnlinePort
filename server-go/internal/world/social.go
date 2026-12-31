@@ -412,6 +412,10 @@ func (w *World) handleMarryPropose(p *Player, payload []byte) {
 	if !ok || target.MapID != p.MapID {
 		return
 	}
+	if !near(p, target.MapID, target.X, target.Y, viewRange) {
+		w.say(p, "They are too far away.")
+		return
+	}
 	if target.MarriedTo != "" {
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s is already married.", target.CharName)))
 		return
@@ -487,7 +491,7 @@ func (w *World) marryXPBonus(p *Player, baseXP int) int {
 		return 0
 	}
 	for _, other := range w.players {
-		if other.CharName == p.MarriedTo && other.MapID == p.MapID {
+		if other.CharName == p.MarriedTo && near(other, p.MapID, p.X, p.Y, earshot) {
 			return int(float64(baseXP) * marriageXPBonus)
 		}
 	}

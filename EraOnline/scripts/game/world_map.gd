@@ -9,7 +9,10 @@ extends Node2D
 ##            Characters (head, body, shield, weapon in that order)
 ##
 ## Movement: delta-based smooth camera.
-##   cam_tile     = logical player tile (1..100)
+##   cam_tile     = logical player tile
+##
+## The outdoor maps are one big world (GameData.is_world). Its tiles are streamed
+## into _tiles in 100x100 pieces around the player, see _stream_world().
 ##   _cam_target  = world pixel target (cam_tile * TILE)
 ##   _cam_pixel   = smooth float position sliding toward _cam_target at 240px/s
 ##   Camera2D.position = _cam_pixel each frame
@@ -53,6 +56,17 @@ var _map_npcs: Dictionary = {}
 var _map_npc_meta: Dictionary = {}
 ## Dropped ground items on the current map: id → {obj_index, amount, x, y}
 var _ground_items: Dictionary = {}
+## Pieces of the big world now in _tiles: cell -> {tiles, music}.
+var _world_cells: Dictionary = {}
+## Pieces being read on a worker thread: cell -> {task, result}.
+var _world_jobs: Dictionary = {}
+var _world_zone: Vector2i = Vector2i(-1, -1)   # cell the player is in
+## Start reading a piece this many tiles before it can be needed, insist on having
+## it when it is about to be visible, and drop it when it is far away.
+const WORLD_LOAD := 45
+const WORLD_NEED := 16
+const WORLD_DROP := 80
+const SEA_GRH := 3500
 
 var raining: bool = false
 var tex_cache: TextureCache
@@ -447,6 +461,10 @@ func load_map(map_id: int) -> void:
 
 ## Load map and place player at the map's default start position.
 func _load_map(map_id: int) -> void:
+	var spot := GameData.place(map_id, 50, 49)
+	if GameData.is_world(spot["map"]):
+		_load_map_at(spot["map"], Vector2i(spot["x"], spot["y"]))
+		return
 	var map := GameData.get_map(map_id)
 	if map.is_empty():
 		push_error("[WorldMap] Map %d not found - run tools/run_pipeline.py first" % map_id)
@@ -470,8 +488,15 @@ func _load_map_at(map_id: int, spawn: Vector2i) -> void:
 	var prev_shd    := prev_player.shield_idx if prev_player != null else 0
 	var prev_head_v := prev_player.heading    if prev_player != null else 3
 
-	cur_map_id         = map_id
-	_tiles     = map.get("tiles", {})
+	if not GameData.is_world(map_id):
+		_forget_world()
+		_tiles = map.get("tiles", {})
+	elif not GameData.is_world(cur_map_id) or _world_cells.is_empty():
+		_forget_world()
+		_tiles = {}
+	cur_map_id = map_id
+	if GameData.is_world(map_id):
+		_stream_world(spawn)
 	# Trust server-provided spawn directly — server validates walkability.
 	# Only fall back to _safe_spawn for offline/debug mode.
 	if Network.state == Network.State.CONNECTED:
@@ -514,13 +539,82 @@ func _load_map_at(map_id: int, spawn: Vector2i) -> void:
 
 	_update_neighbors()
 
-	# Update minimap terrain image for new map
 	if _minimap != null:
 		var map_name: String = map.get("name", "")
-		_minimap.update_map(_tiles, map_name)
+		if GameData.is_world(map_id):
+			_minimap.show_world()
+		else:
+			_minimap.update_map(_tiles, map_name)
 
 	print("[WorldMap] Map %d loaded: %d tiles, %d NPCs, spawn %s" % [
 		map_id, _tiles.size(), _map_npcs.size(), cam_tile])
+
+
+## Keep the pieces of the big world around a tile loaded.
+func _stream_world(center: Vector2i) -> void:
+	for cell in _world_jobs.keys():
+		if WorkerThreadPool.is_task_completed(_world_jobs[cell]["task"]):
+			_finish_world_job(cell)
+	for cell in _cells_near(center, WORLD_LOAD):
+		if not _world_cells.has(cell) and not _world_jobs.has(cell):
+			var job := {"task": 0, "result": {}}
+			job["task"] = WorkerThreadPool.add_task(func(): job["result"] = GameData.load_world_cell(cell))
+			_world_jobs[cell] = job
+	for cell in _cells_near(center, WORLD_NEED):
+		if _world_jobs.has(cell):
+			_finish_world_job(cell)
+	var keep := _cells_near(center, WORLD_DROP)
+	for cell in _world_cells.keys():
+		if cell not in keep:
+			for key in _world_cells[cell]["tiles"]:
+				_tiles.erase(key)
+			_world_cells.erase(cell)
+			break   # one at a time is plenty
+
+	var zone := GameData.world_cell(center)
+	if zone != _world_zone and _world_cells.has(zone):
+		_world_zone = zone
+		var music := int(str(_world_cells[zone]["music"]).split("-")[0])
+		if music > 0:
+			AudioManager.play_music(music)
+
+
+## The land cells within r tiles of a tile.
+func _cells_near(center: Vector2i, r: int) -> Array:
+	var out: Array = []
+	var a := GameData.world_cell(center - Vector2i(r, r))
+	var b := GameData.world_cell(center + Vector2i(r, r))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			if GameData.world_map_at(Vector2i(x, y)) > 0:
+				out.append(Vector2i(x, y))
+	return out
+
+
+func _finish_world_job(cell: Vector2i) -> void:
+	WorkerThreadPool.wait_for_task_completion(_world_jobs[cell]["task"])
+	_world_cells[cell] = _world_jobs[cell]["result"]
+	_world_jobs.erase(cell)
+	_tiles.merge(_world_cells[cell]["tiles"])
+
+
+func _forget_world() -> void:
+	for cell in _world_jobs:
+		WorkerThreadPool.wait_for_task_completion(_world_jobs[cell]["task"])
+	_world_jobs.clear()
+	_world_cells.clear()
+	_world_zone = Vector2i(-1, -1)
+
+
+func _exit_tree() -> void:
+	_forget_world()
+
+
+## Whether a tile is on the current map at all.
+func _on_map(t: Vector2i) -> bool:
+	if GameData.is_world(cur_map_id):
+		return GameData.world_map_at(GameData.world_cell(t)) > 0
+	return t.x >= 1 and t.x <= 100 and t.y >= 1 and t.y <= 100
 
 
 ## Find the nearest walkable tile at or near the preferred spawn.
@@ -541,13 +635,20 @@ func _safe_spawn(preferred: Vector2i, tiles: Dictionary) -> Vector2i:
 
 
 func _spawn_tile_ok(t: Vector2i, tiles: Dictionary) -> bool:
-	return t.x >= 1 and t.x <= 100 and t.y >= 1 and t.y <= 100 \
-			and tiles.get("%d,%d" % [t.y, t.x], {}).get("blocked", 0) == 0
+	if is_same(tiles, _tiles):
+		if not _on_map(t):
+			return false
+	elif t.x < 1 or t.x > 100 or t.y < 1 or t.y > 100:
+		return false
+	return tiles.get("%d,%d" % [t.y, t.x], {}).get("blocked", 0) == 0
 
 
 ## Load or unload adjacent map tile data for seamless border rendering.
 ## Called after each map load and each tile step.
 func _update_neighbors() -> void:
+	if GameData.is_world(cur_map_id):
+		_stream_world(cam_tile)
+		return
 	var md := GameData.get_map(cur_map_id)
 	# [direction, exit_key, distance_from_that_edge, exit_key of the way back]
 	var checks := [
@@ -740,8 +841,7 @@ func _spawn_training_dummy(spawn: Vector2i) -> void:
 			Vector2i(0, -3), Vector2i(2, 0), Vector2i(0, 2)]
 	for off in offsets:
 		var t := spawn + off
-		if t.x >= 1 and t.x <= 100 and t.y >= 1 and t.y <= 100 \
-				and _walkable(t):
+		if _walkable(t):
 			_dummy_tile = t
 			_dummy_char = _make_char(1, 1, 0, 0, _dummy_tile, 3)
 			CombatSystem.reset_dummy()   # ensure fresh HP on each map load
@@ -849,6 +949,8 @@ func _process(delta: float) -> void:
 
 	_handle_input()
 	_advance_movement(delta)
+	if not _world_jobs.is_empty():
+		_stream_world(cam_tile)
 	_update_lighting()
 
 	for c in _chars.values() + [_dummy_char]:
@@ -987,7 +1089,8 @@ func _finish_player_move() -> void:
 	if Network.state != Network.State.CONNECTED:
 		var door := _door_at(cam_tile)
 		if not door.is_empty():
-			_load_map_at(int(door["map"]), Vector2i(int(door["x"]), int(door["y"])))
+			door = GameData.place(int(door["map"]), int(door["x"]), int(door["y"]))
+			_load_map_at(door["map"], Vector2i(door["x"], door["y"]))
 			return
 
 	# No exit — update neighbors for seamless rendering.
@@ -1014,7 +1117,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var world_offset: Vector2 = (mb.position - viewport_size * 0.5) / zoom
 	var world_px: Vector2 = _cam_pixel + world_offset
 	var tile := Vector2i(int(round(world_px.x / TILE)), int(round(world_px.y / TILE)))
-	tile = tile.clamp(Vector2i(1, 1), Vector2i(100, 100))
+	if not GameData.is_world(cur_map_id):
+		tile = tile.clamp(Vector2i(1, 1), Vector2i(100, 100))
 
 	# --- Left-click handling ---
 	if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -1541,6 +1645,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if _leaderboard_ui != null:
 			_leaderboard_ui.toggle()
 			AudioManager.play_sound(SND_UI_CLICK)
+	elif key.physical_keycode == KEY_M:
+		if _minimap != null:
+			_minimap.toggle_world_map()
 	elif key.physical_keycode == KEY_TAB:
 		_cycle_target()
 		get_viewport().set_input_as_handled()
@@ -1615,8 +1722,9 @@ func _try_step(dir: Vector2i, heading: int) -> void:
 	var door     := _door_at(tile)
 	var edge     := _edge_exit(from_map, tile) if door.is_empty() else {}
 	# A map whose edge leads back to itself cannot be told apart from staying put,
-	# so leave that to the server, like a door.
-	var predict: bool = not edge.is_empty() and int(edge["map"]) != from_map
+	# so leave that to the server, like a door. So is walking out into the big world.
+	var predict: bool = not edge.is_empty() and int(edge["map"]) != from_map \
+			and not GameData.is_world(GameData.place(int(edge["map"]), 1, 1)["map"])
 
 	if online:
 		_move_seq = (_move_seq + 1) & 0xFFFF
@@ -1653,6 +1761,8 @@ func _door_at(tile: Vector2i) -> Dictionary:
 ## Where stepping onto an edge tile leads: {map, tile, back}, or {}.
 ## Mirrors edgeExit() in server-go/internal/world/movement.go.
 func _edge_exit(map_id: int, tile: Vector2i) -> Dictionary:
+	if GameData.is_world(map_id):
+		return {}   # one piece: nothing to cross
 	var md := GameData.get_map(map_id)
 	for s in [
 		[tile.y <= EXIT_N, "north_exit", "south", Vector2i(tile.x, SPAWN_N)],
@@ -1755,7 +1865,7 @@ func _stop_walk_anims(p: CharData) -> void:
 
 
 func _walkable(tile: Vector2i) -> bool:
-	if tile.x < 1 or tile.x > 100 or tile.y < 1 or tile.y > 100:
+	if not _on_map(tile):
 		return false
 	if _tiles.get("%d,%d" % [tile.y, tile.x], {}).get("blocked", 0) != 0:
 		return false
@@ -1774,20 +1884,23 @@ func _walkable(tile: Vector2i) -> bool:
 # ---------------------------------------------------------------------------
 
 func _draw() -> void:
-	# Black background — covers current map plus all four neighbor map areas.
-	# VB6 cleared to black before each render; neighbor offsets are ±100*TILE,
-	# so we need at least 300*TILE square to cover every reachable neighbor.
-	draw_rect(Rect2(-100 * TILE, -100 * TILE, 300 * TILE, 300 * TILE), Color.BLACK)
+	draw_rect(Rect2(_cam_pixel - Vector2(30, 30) * TILE, Vector2(60, 60) * TILE), Color.BLACK)
 
 	# Derive visible tile range from smooth camera pixel position
 	var cx := int(_cam_pixel.x / TILE)
 	var cy := int(_cam_pixel.y / TILE)
 
 	# +margin covers the up-to-1-tile sub-pixel offset during movement
-	var min_x := clampi(cx - 12, 1, 100)
-	var max_x := clampi(cx + 12, 1, 100)
-	var min_y := clampi(cy - 8,  1, 100)
-	var max_y := clampi(cy + 8,  1, 100)
+	var min_x := cx - 12
+	var max_x := cx + 12
+	var min_y := cy - 8
+	var max_y := cy + 8
+	var in_world := GameData.is_world(cur_map_id)
+	if not in_world:
+		min_x = clampi(min_x, 1, 100)
+		max_x = clampi(max_x, 1, 100)
+		min_y = clampi(min_y, 1, 100)
+		max_y = clampi(max_y, 1, 100)
 
 	# --- Pass 1: Layer 1 (opaque ground) — current map + neighbors ---
 	# Neighbors drawn here so their ground appears under layer-2 of both maps.
@@ -1797,6 +1910,8 @@ func _draw() -> void:
 			var layers: Array = t.get("layers", [])
 			if layers.size() > 0 and layers[0] > 0:
 				_draw_grh(layers[0], tx * TILE, ty * TILE, false)
+			elif in_world and t.is_empty():
+				_draw_grh(SEA_GRH, tx * TILE, ty * TILE, false)
 	if _neighbor_tiles.has("north"):
 		_draw_neighbor_layer1(_neighbor_tiles["north"], 0, -100 * TILE)
 	if _neighbor_tiles.has("south"):

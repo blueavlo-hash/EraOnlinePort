@@ -134,8 +134,8 @@ func (w *World) whyNotAttackNPC(p *Player, npc *NPC) string {
 	return ""
 }
 
-func (w *World) pkFree(mapID, _, _ int) bool {
-	m := w.gameData.GetMap(mapID)
+func (w *World) pkFree(mapID, x, y int) bool {
+	m := w.gameData.Zone(mapID, x, y)
 	return m != nil && m.PKFree
 }
 

@@ -159,7 +159,7 @@ type World struct {
 
 	// World event state.
 	worldEventActive bool
-	worldEventMapID  int
+	worldEventAt     string
 	worldEventNPCs   []int32
 	worldEventEndAt  float64 // unix seconds
 	worldEventAcc    float64 // accumulator in seconds
@@ -184,6 +184,7 @@ type GroundItem struct {
 
 // New creates a new World. Call Run() to start the game loop.
 func New(cfg Config, database *db.DB, gd *gamedata.GameData, log *slog.Logger) *World {
+	cfg.SpawnMap, cfg.SpawnX, cfg.SpawnY = gd.Place(cfg.SpawnMap, cfg.SpawnX, cfg.SpawnY)
 	return &World{
 		cfg:              cfg,
 		db:               database,
@@ -397,6 +398,7 @@ func (w *World) handleMsg(msg ClientMsg) {
 // handleJoin adds a new player to the world and sends them world state.
 func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	cd := info.CharData
+	cd.MapID, cd.PosX, cd.PosY = w.gameData.Place(cd.MapID, cd.PosX, cd.PosY)
 
 	// Guard: redirect to spawn if saved map is empty.
 	m := w.gameData.GetMap(cd.MapID)
@@ -719,19 +721,24 @@ func (w *World) playerDied(p *Player, killerName string) {
 }
 
 func (w *World) spawnAllNPCs() {
-	for _, mapData := range w.gameData.Maps {
-		for pos, tile := range mapData.Tiles {
-			if tile.NPCIndex == 0 {
-				continue
-			}
-			npcDef := w.gameData.GetNPC(tile.NPCIndex)
-			if npcDef == nil {
-				continue
-			}
-			w.addNPC(npcDef, mapData.ID, pos.X, pos.Y)
+	for _, m := range w.gameData.Maps {
+		if m.Tiles == nil || w.replaced(m.ID) {
+			continue
 		}
+		m.Tiles.Each(func(pos gamedata.Pos, tile gamedata.MapTile) {
+			if def := w.gameData.GetNPC(tile.NPCIndex); def != nil {
+				mapID, x, y := w.gameData.Place(m.ID, pos.X, pos.Y)
+				w.addNPC(def, mapID, x, y)
+			}
+		})
 	}
 	w.log.Info("spawned NPCs", "count", len(w.npcs))
+}
+
+// replaced reports whether a map file is left out of the game because another
+// map has its place in the world.
+func (w *World) replaced(mapID int) bool {
+	return w.gameData.World != nil && w.gameData.World.Alias[mapID] != 0
 }
 
 func (w *World) spawnHardcodedNPCs() {
@@ -747,19 +754,19 @@ func (w *World) spawnHardcodedNPCs() {
 			if def == nil {
 				continue
 			}
-			w.addNPC(def, mapID, s.X, s.Y)
-			count++
+			if !w.replaced(mapID) {
+				at, x, y := w.gameData.Place(mapID, s.X, s.Y)
+				w.addNPC(def, at, x, y)
+				count++
+			}
 		}
 	}
 	w.log.Info("spawned hardcoded NPCs", "count", count)
 }
 
 func (w *World) isTileWalkable(mapID, x, y int) bool {
-	if x < 1 || x > 100 || y < 1 || y > 100 {
-		return false
-	}
 	m := w.gameData.GetMap(mapID)
-	if m == nil {
+	if m == nil || !m.Inside(x, y) {
 		return false
 	}
 	tile, ok := m.Tile(x, y)
@@ -796,6 +803,7 @@ func (w *World) allocGroundID() int16 {
 func (w *World) savePlayer(ctx context.Context, p *Player) error {
 	cd := p.ToCharData()
 	cd.ID = p.charDBID
+	cd.MapID, cd.PosX, cd.PosY = w.gameData.Unplace(cd.MapID, cd.PosX, cd.PosY)
 	return w.db.SaveChar(ctx, cd)
 }
 
@@ -840,7 +848,8 @@ func (w *World) tickBosses(delta float64) {
 
 func (w *World) trySpawnBoss(bd bossDef) {
 	base := w.gameData.GetNPC(bd.NPCIndex)
-	x, y, ok := w.openSpot(bd.MapID, 50, 50, 25)
+	mapID, cx, cy := w.gameData.Place(bd.MapID, 50, 50)
+	x, y, ok := w.openSpot(mapID, cx, cy, 25)
 	if base == nil || !ok {
 		w.bossTimers[bd.MapID] = bd.SpawnInterval
 		return
@@ -851,10 +860,10 @@ func (w *World) trySpawnBoss(bd bossDef) {
 	def.MinDmg, def.MaxDmg = 8+bd.Level/2, 20+bd.Level
 	def.Gold, def.ExpReward, def.LootChance = bd.Gold, bd.XP, 1
 	def.Hostile, def.Attackable, def.Tameable = true, true, false
-	npc := w.addNPC(&def, bd.MapID, x, y)
+	npc := w.addNPC(&def, mapID, x, y)
 	npc.IsBoss = true
 	w.bossInstances[bd.MapID] = npc.InstanceID
-	w.broadcastAll(proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s has appeared %s!", bd.Name, w.whereIs(bd.MapID, x, y))))
+	w.broadcastAll(proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s has appeared %s!", bd.Name, w.whereIs(mapID, x, y))))
 }
 
 // openSpot finds a random free tile within r of a point from which it is
@@ -912,8 +921,9 @@ func (w *World) tickWorldEvent(delta float64) {
 
 func (w *World) startWorldEvent() {
 	towns := []int{3, 18, 80}
-	mapID := towns[rand.Intn(len(towns))]
-	wave := worldEventWaves[mapID]
+	town := towns[rand.Intn(len(towns))]
+	wave := worldEventWaves[town]
+	mapID, cx, cy := w.gameData.Place(town, 50, 50)
 	if len(wave) == 0 {
 		return
 	}
@@ -924,7 +934,7 @@ func (w *World) startWorldEvent() {
 		if def == nil {
 			continue
 		}
-		x, y, ok := w.openSpot(mapID, 50, 50, 15)
+		x, y, ok := w.openSpot(mapID, cx, cy, 15)
 		if !ok {
 			continue
 		}
@@ -939,18 +949,18 @@ func (w *World) startWorldEvent() {
 	}
 
 	w.worldEventActive = true
-	w.worldEventMapID = mapID
+	w.worldEventAt = w.whereIs(mapID, cx, cy)
 	w.worldEventEndAt = float64(time.Now().Unix()) + worldEventDuration
 
 	wr := proto.NewWriter(32)
 	wr.WriteStr("Invasion!")
-	wr.WriteStr(w.placeName(mapID))
+	wr.WriteStr(w.worldEventAt)
 	w.broadcastAll(proto.MsgSWorldEventStart, wr.Bytes())
 
 	msg := proto.NewWriter(64)
-	msg.WriteStr(fmt.Sprintf("INVASION! Monsters are attacking %s! Defend the town!", w.placeName(mapID)))
+	msg.WriteStr(fmt.Sprintf("INVASION! Monsters are attacking the town %s! Defend it!", w.worldEventAt))
 	w.broadcastAll(proto.MsgSServerMsg, msg.Bytes())
-	w.log.Info("world event started", "map", mapID, "npcs", len(w.worldEventNPCs))
+	w.log.Info("world event started", "map", town, "npcs", len(w.worldEventNPCs))
 }
 
 func (w *World) endWorldEvent(result string) {

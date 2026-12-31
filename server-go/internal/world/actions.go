@@ -873,7 +873,7 @@ func (w *World) useStreetwise(p *Player) {
 		}
 	}
 	if w.worldEventActive {
-		news = append(news, "Monsters are attacking "+w.placeName(w.worldEventMapID)+".")
+		news = append(news, "Monsters are attacking the town "+w.worldEventAt+".")
 	}
 	for _, o := range w.players {
 		if o != p && (o.criminalTicks > 0 || o.Bounty > 0) {
@@ -887,15 +887,16 @@ func (w *World) useStreetwise(p *Player) {
 	w.awardSkillXP(p, SkillStreetwise, 15)
 }
 
-// placeName is the name of a map, or its number if it has none.
-func (w *World) placeName(mapID int) string {
-	if m := w.gameData.GetMap(mapID); m != nil && m.Name != "" {
-		return m.Name
+// whereIs describes a position. The numbers are the ones players see on their map.
+func (w *World) whereIs(mapID, x, y int) string {
+	if w.gameData.World != nil && mapID == w.gameData.World.ID {
+		return fmt.Sprintf("near %d, %d", x, y)
 	}
-	return fmt.Sprintf("area %d", mapID)
+	if m := w.gameData.GetMap(mapID); m != nil && m.Name != "" {
+		return "in " + m.Name
+	}
+	return fmt.Sprintf("inside area %d", mapID)
 }
-
-func (w *World) whereIs(mapID, _, _ int) string { return "around " + w.placeName(mapID) }
 
 // refreshGatherQuests pushes progress for quests that count carried items.
 func (w *World) refreshGatherQuests(p *Player) {

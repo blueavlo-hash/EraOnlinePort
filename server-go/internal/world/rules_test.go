@@ -26,6 +26,7 @@ func realWorld(t *testing.T) *World {
 		shipped = gd
 	}
 	gd := *shipped
+	gd.World = nil
 	gd.Maps = map[int]*gamedata.MapData{
 		20: {ID: 20, Name: "Field", Tiles: grass(nil)},
 		21: {ID: 21, Name: "Town", PKFree: true, Tiles: grass(nil)},
@@ -339,7 +340,7 @@ func TestMonsterChasesAroundWallsAndGoesHome(t *testing.T) {
 	w := realWorld(t)
 	m := w.gameData.GetMap(20)
 	for x := 46; x <= 54; x++ {
-		m.Tiles[gamedata.Pos{X: x, Y: 52}] = gamedata.MapTile{Blocked: true}
+		m.Tiles.Set(gamedata.Pos{X: x, Y: 52}, gamedata.MapTile{Blocked: true})
 	}
 	p := hero(w, 1, ClassWarrior, 20, 50, 50)
 	p.HP, p.MaxHP = 100000, 100000
@@ -414,7 +415,7 @@ func TestStarvationKills(t *testing.T) {
 
 func TestBossesAndInvasionsUseMonsters(t *testing.T) {
 	w := realWorld(t)
-	w.gameData.Maps = shipped.Maps
+	w.gameData.Maps, w.gameData.World = shipped.Maps, shipped.World
 	for _, bd := range bossDefs {
 		w.trySpawnBoss(bd)
 		npc := w.npcs[w.bossInstances[bd.MapID]]
@@ -698,12 +699,12 @@ func TestSkills(t *testing.T) {
 		ok    func(w *World, p *Player) bool
 	}
 	put := func(w *World, tile gamedata.MapTile) {
-		w.gameData.Maps[20].Tiles[gamedata.Pos{X: 51, Y: 50}] = tile
+		w.gameData.Maps[20].Tiles.Set(gamedata.Pos{X: 51, Y: 50}, tile)
 	}
 	station := func(w *World, types ...int) {
 		for i, ty := range types {
 			o := objOf(t, w, func(o *gamedata.ObjectData) bool { return o.ObjType == ty })
-			w.gameData.Maps[20].Tiles[gamedata.Pos{X: 51, Y: 49 + i}] = gamedata.MapTile{ObjIndex: o.Index}
+			w.gameData.Maps[20].Tiles.Set(gamedata.Pos{X: 51, Y: 49 + i}, gamedata.MapTile{ObjIndex: o.Index})
 		}
 	}
 	tool := func(w *World, p *Player, ty int) {
@@ -802,7 +803,7 @@ func TestEveryDrawingCanBeMade(t *testing.T) {
 		w := realWorld(t)
 		for i, ty := range []int{objTypeForge, objTypeAnvil} {
 			o := objOf(t, w, func(o *gamedata.ObjectData) bool { return o.ObjType == ty })
-			w.gameData.Maps[20].Tiles[gamedata.Pos{X: 51, Y: 49 + i}] = gamedata.MapTile{ObjIndex: o.Index}
+			w.gameData.Maps[20].Tiles.Set(gamedata.Pos{X: 51, Y: 49 + i}, gamedata.MapTile{ObjIndex: o.Index})
 		}
 		for _, plan := range w.gameData.Objects {
 			if plan.ObjType != c.drawing {

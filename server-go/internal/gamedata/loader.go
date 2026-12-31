@@ -11,6 +11,7 @@ import (
 
 // GameData holds all loaded static game data.
 type GameData struct {
+	World   *World // nil if the maps are not joined
 	Maps    map[int]*MapData
 	NPCs    map[int]*NPCData
 	Objects map[int]*ObjectData
@@ -64,6 +65,10 @@ func Load(dir string) (*GameData, error) {
 			}
 		}
 		gd.Maps[m.ID] = m
+	}
+
+	if err := gd.loadWorld(dir); err != nil {
+		return nil, fmt.Errorf("gamedata: world_layout.json: %w", err)
 	}
 
 	npcs, err := loadNPCs(filepath.Join(dir, "npcs.json"))
@@ -181,7 +186,7 @@ func loadMap(path string) (*MapData, error) {
 		SouthExit: int(raw.SouthExit),
 		WestExit:  int(raw.WestExit),
 		EastExit:  int(raw.EastExit),
-		Tiles:     make(map[Pos]MapTile, len(raw.Tiles)),
+		Tiles:     NewTiles(nil),
 	}
 	for key, tile := range raw.Tiles {
 		var layers [3]int
@@ -194,7 +199,7 @@ func loadMap(path string) (*MapData, error) {
 		if _, err := fmt.Sscanf(key, "%d,%d", &pos.Y, &pos.X); err != nil {
 			return nil, fmt.Errorf("bad tile key %q: %w", key, err)
 		}
-		m.Tiles[pos] = MapTile{
+		m.Tiles.Set(pos, MapTile{
 			Blocked:  anyToBool(tile.Blocked),
 			Layers:   layers,
 			ExitMap:  exit.Map,
@@ -204,7 +209,7 @@ func loadMap(path string) (*MapData, error) {
 			ObjIndex: int(tile.Obj.Index),
 			ObjAmt:   int(tile.Obj.Amount),
 			Locked:   anyToBool(tile.Locked),
-		}
+		})
 	}
 	return m, nil
 }

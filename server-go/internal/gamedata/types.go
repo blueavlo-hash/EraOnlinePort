@@ -32,51 +32,56 @@ type MapTile struct {
 	Locked   bool   `json:"locked"`
 }
 
-// MapData is one game map.
-// Pos is a tile position on a map.
-type Pos struct{ X, Y int }
-
 // Tile returns the tile at (x, y), if the map has data for it.
 func (m *MapData) Tile(x, y int) (MapTile, bool) {
-	t, ok := m.Tiles[Pos{x, y}]
-	return t, ok
+	if m.world != nil {
+		if m = m.world.zone(x, y); m == nil {
+			return MapTile{}, false
+		}
+		x, y = (x-1)%MapSize+1, (y-1)%MapSize+1
+	}
+	return m.Tiles.Get(x, y)
 }
 
+// Inside reports whether (x, y) is on the map at all.
+func (m *MapData) Inside(x, y int) bool {
+	if m.world != nil {
+		return m.world.zone(x, y) != nil
+	}
+	return inMap(x, y)
+}
+
+// MapData is one game map: a map file, or the big world made of many.
+
 type MapData struct {
-	ID        int             `json:"id"`
-	Name      string          `json:"name"`
-	MusicNum  int             `json:"music_num"`
-	Rain      bool            `json:"rain"`
-	PKFree    bool            `json:"pk_free_zone"` // players cannot attack each other here
-	NorthExit int             `json:"north_exit"`
-	SouthExit int             `json:"south_exit"`
-	WestExit  int             `json:"west_exit"`
-	EastExit  int             `json:"east_exit"`
-	Tiles     map[Pos]MapTile `json:"-"`
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	MusicNum  int    `json:"music_num"`
+	Rain      bool   `json:"rain"`
+	PKFree    bool   `json:"pk_free_zone"` // players cannot attack each other here
+	NorthExit int    `json:"north_exit"`
+	SouthExit int    `json:"south_exit"`
+	WestExit  int    `json:"west_exit"`
+	EastExit  int    `json:"east_exit"`
+	Tiles     *Tiles `json:"-"`
+	world     *World
+	ground    int // whether there is any ground: 0 not checked yet, 1 yes, 2 no
 }
 
 // HasGroundTiles returns true if the map has at least one layer-1 ground tile.
 func (m *MapData) HasGroundTiles() bool {
-	for _, t := range m.Tiles {
-		if t.Layers[0] > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// HasAnyExit returns true if the map has at least one exit (cardinal or tile).
-// Maps with no exits are dead ends and treated as incomplete.
-func (m *MapData) HasAnyExit() bool {
-	if m.NorthExit > 0 || m.SouthExit > 0 || m.WestExit > 0 || m.EastExit > 0 {
+	if m.world != nil {
 		return true
 	}
-	for _, t := range m.Tiles {
-		if t.ExitMap > 0 {
-			return true
-		}
+	if m.ground == 0 {
+		m.ground = 2
+		m.Tiles.Each(func(_ Pos, t MapTile) {
+			if t.Layers[0] > 0 {
+				m.ground = 1
+			}
+		})
 	}
-	return false
+	return m.ground == 1
 }
 
 // NPCData holds one NPC definition.

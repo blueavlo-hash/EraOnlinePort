@@ -45,6 +45,10 @@ var _map_tex:  ImageTexture    = null
 
 var _panel:         Panel        = null
 var _dots_layer:    Control      = null   # redraws entity dots every frame
+## Picture of the whole outdoor world, one pixel per tile (tools/render_world_map.py).
+var _world_tex:     Texture2D    = null
+var _in_world:      bool         = false
+var _big_map:       Control      = null   # the full world map, opened with M
 var _map_rect:      TextureRect  = null
 var _toggle_btn:    Button       = null
 var _name_label:    Label        = null
@@ -81,8 +85,11 @@ func update_map(tiles: Dictionary, map_name: String = "") -> void:
 	## Called by world_map after loading tile data. Bakes the static map image.
 	## Averages a 3×3 pixel grid from each tile's GRH region and composites
 	## layer2 on top so terrain, trees, and buildings all show through.
-	if not map_name.is_empty():
-		_name_label.text = map_name
+	_in_world = false
+	_map_rect.visible = _expanded
+	_name_label.text = map_name if not map_name.is_empty() else "Inside"
+	if _big_map != null:
+		_big_map.visible = false
 	_neighbor_strip_cache.clear()  # regenerate neighbor strips for new map
 
 	# 2 pixels per tile → paths that are 1 tile wide become 2px lines
@@ -106,6 +113,48 @@ func update_map(tiles: Dictionary, map_name: String = "") -> void:
 	_map_tex = ImageTexture.create_from_image(img)
 	_map_rect.texture = _map_tex
 	_dots_layer.queue_redraw()
+
+
+## Outdoors the minimap is a window onto one picture of the whole world.
+func show_world() -> void:
+	if _world_tex == null:
+		_world_tex = load("res://assets/world_map.png")
+	_in_world = true
+	_map_rect.visible = false
+	_neighbor_strip_cache.clear()
+
+
+## Open or close the map of the whole world.
+func toggle_world_map() -> void:
+	if not _in_world:
+		return
+	if _big_map == null:
+		_big_map = Control.new()
+		_big_map.visible = false
+		_big_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_big_map.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_big_map.draw.connect(_draw_big_map)
+		add_child(_big_map)
+	_big_map.visible = not _big_map.visible
+
+
+func _draw_big_map() -> void:
+	var size := _world_tex.get_size()
+	# Leave room for the title above and the HUD bar below.
+	var view := _big_map.size - Vector2(0, 90)
+	var scale := minf((view.x - 40.0) / size.x, (view.y - 50.0) / size.y)
+	var rect := Rect2((view - size * scale) * 0.5 + Vector2(0, 12), size * scale)
+	var frame := rect.grow_individual(4, 26, 4, 4)
+	_big_map.draw_rect(frame.grow(2), C_BORDER)
+	_big_map.draw_rect(frame, C_PANEL)
+	_big_map.draw_texture_rect(_world_tex, rect, false)
+	var at := rect.position + Vector2(_world.cam_tile) * scale
+	var pulse := 5.0 + 2.0 * sin(Time.get_ticks_msec() / 200.0)
+	_big_map.draw_circle(at, pulse + 2.0, Color.BLACK)
+	_big_map.draw_circle(at, pulse, C_PLAYER)
+	_big_map.draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, -8),
+			"World map   %d, %d   (M to close)" % [_world.cam_tile.x, _world.cam_tile.y],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_PLAYER)
 
 
 func _sample_grh(grh_index: int, img_cache: Dictionary) -> Color:
@@ -232,6 +281,10 @@ func _build_ui() -> void:
 func _process(_delta: float) -> void:
 	if _expanded and _world != null:
 		_dots_layer.queue_redraw()
+	if _in_world and _world != null:
+		_name_label.text = "%d, %d   (M: world map)" % [_world.cam_tile.x, _world.cam_tile.y]
+	if _big_map != null and _big_map.visible:
+		_big_map.queue_redraw()
 
 
 func _draw_dots() -> void:
@@ -239,8 +292,17 @@ func _draw_dots() -> void:
 	if _world == null:
 		return
 
-	# Draw neighbor edge strips (fading into the map edges).
-	_draw_neighbor_strips()
+	# Top-left tile of the 100x100 tiles shown.
+	var corner := Vector2.ONE
+	if _in_world:
+		var mid: Vector2 = _world._cam_pixel / WorldMap.TILE
+		corner = mid - Vector2(50, 50)
+		_dots_layer.draw_rect(Rect2(0, 0, MAP_PX, MAP_PX), C_WATER)
+		_dots_layer.draw_texture_rect_region(_world_tex, Rect2(0, 0, MAP_PX, MAP_PX),
+				Rect2(corner - Vector2.ONE, Vector2(100, 100)))
+	else:
+		# Neighbor edge strips, fading into the map edges.
+		_draw_neighbor_strips()
 
 	var chars: Dictionary = _world._chars
 	var player_idx: int   = _world._player_idx
@@ -251,8 +313,10 @@ func _draw_dots() -> void:
 		if not c.active:
 			continue
 		var tp: Vector2i = c.tile_pos
-		var px := (tp.x - 1) * scale
-		var py := (tp.y - 1) * scale
+		var px := (tp.x - corner.x) * scale
+		var py := (tp.y - corner.y) * scale
+		if px < 0 or py < 0 or px > MAP_PX or py > MAP_PX:
+			continue
 
 		var col: Color
 		var dot_size: float
@@ -417,7 +481,7 @@ func _tile_color(tiles: Dictionary, x: int, y: int, img_cache: Dictionary) -> Co
 
 func _on_toggle() -> void:
 	_expanded = not _expanded
-	_map_rect.visible      = _expanded
+	_map_rect.visible      = _expanded and not _in_world
 	_dots_layer.visible    = _expanded
 	_toggle_btn.text       = "−" if _expanded else "+"
 	_panel.size            = Vector2(PANEL_W,

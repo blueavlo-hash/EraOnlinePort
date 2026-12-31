@@ -353,6 +353,9 @@ func (w *World) cancelDuel(p *Player) {
 func (w *World) tickDuels(deltaSec float64) {
 	for key, duel := range w.duels {
 		duel.TimeoutSec -= deltaSec
+		if a, b := w.players[duel.ChallengerID], w.players[duel.TargetID]; a != nil && b != nil && !near(a, b.MapID, b.X, b.Y, earshot) {
+			duel.TimeoutSec = 0 // one of them has left
+		}
 		if duel.TimeoutSec <= 0 {
 			// Auto-cancel.
 			if c := w.players[duel.ChallengerID]; c != nil {

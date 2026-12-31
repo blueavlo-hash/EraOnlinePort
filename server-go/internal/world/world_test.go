@@ -73,11 +73,17 @@ func TestSaveAndRejoin(t *testing.T) {
 	p.Skills[SkillMagery] = &db.SkillSlot{Level: 80}
 	w.handleMsg(ClientMsg{ConnID: 1, MsgType: proto.MsgCUseItem, Payload: []byte{uint8(give(t, w, p, 327, 1))}})
 	p.Skills[SkillMining] = &db.SkillSlot{Level: 33}
-	w.relocate(p, 28, 60, 51)
+	mapID, x, y := w.gameData.Place(28, 60, 51)
+	w.relocate(p, mapID, x, y)
 	w.handleMsg(ClientMsg{ConnID: 1, LeaveConn: true})
 
+	// The database keeps the original map numbers.
+	acc, _ := w.db.VerifyAccount(context.Background(), "saver", "password1")
+	if cd, err := w.db.LoadChar(context.Background(), acc.ID, "saver"); err != nil || cd.MapID != 28 || cd.PosX != 60 || cd.PosY != 51 {
+		t.Fatalf("saved %+v, %v", cd, err)
+	}
 	p = join(t, w, 2, "saver", ClassWarrior, 0, 0, 0)
-	if p.MapID != 28 || p.X != 60 || p.Y != 51 {
+	if p.MapID != mapID || p.X != x || p.Y != y {
 		t.Errorf("back at %d:%d,%d", p.MapID, p.X, p.Y)
 	}
 	if s := p.Inventory[sword]; s == nil || s.ObjIndex != 3 || s.Enchant != 2 {
@@ -91,6 +97,50 @@ func TestSaveAndRejoin(t *testing.T) {
 	}
 	if !p.knowsSpell(17) || !p.knowsAbility(basicAttackID) || p.getSkillLevel(SkillMining) != 33 {
 		t.Errorf("spells %v abilities, mining %d", p.Spells, p.getSkillLevel(SkillMining))
+	}
+}
+
+// Every outdoor map must be reachable on foot from where players start, and
+// walking from one to the next must not be a map change.
+func TestOneWorld(t *testing.T) {
+	w := fullWorld(t)
+	world := w.gameData.World
+	if world == nil || len(world.Cells) != 172 {
+		t.Fatal("no world")
+	}
+	for id := range world.Cells {
+		m, x, y := w.gameData.Place(id, 1, 100)
+		if a, b, c := w.gameData.Unplace(m, x, y); m != world.ID || a != id || b != 1 || c != 100 {
+			t.Fatalf("map %d goes to %d:%d,%d and back to %d:%d,%d", id, m, x, y, a, b, c)
+		}
+	}
+	type spot struct{ x, y int }
+	start := spot{w.cfg.SpawnX, w.cfg.SpawnY}
+	seen, queue := map[spot]bool{start: true}, []spot{start}
+	zones := map[int]bool{}
+	for i := 0; i < len(queue); i++ {
+		at := queue[i]
+		zones[w.gameData.Zone(world.ID, at.x, at.y).ID] = true
+		for dir := uint8(1); dir <= 4; dir++ {
+			dx, dy := wanderDelta(dir)
+			n := spot{at.x + dx, at.y + dy}
+			if !seen[n] && w.isTileWalkable(world.ID, n.x, n.y) {
+				seen[n] = true
+				queue = append(queue, n)
+			}
+		}
+	}
+	if len(zones) != len(world.Cells) {
+		t.Errorf("only %d of %d maps can be walked to", len(zones), len(world.Cells))
+	}
+
+	p := join(t, w, 1, "walker", ClassWarrior, 28, 98, 51)
+	fromX := p.X
+	for i := 0; i < 5; i++ {
+		w.tryMove(p, 2)
+	}
+	if p.MapID != world.ID || p.X != fromX+5 || p.zone != 30 {
+		t.Errorf("walked to %d:%d,%d zone %d", p.MapID, p.X, p.Y, p.zone)
 	}
 }
 
@@ -189,7 +239,8 @@ func BenchmarkTick(b *testing.B) {
 		nil, gd, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	w.spawnAllNPCs()
 	for i := 0; i < 50; i++ {
-		hero(w, int32(i+1), ClassWarrior, []int{81, 3, 28, 100, 80}[i%5], 40+i%20, 40+i%15)
+		mapID, x, y := gd.Place([]int{81, 3, 28, 100, 80}[i%5], 40+i%20, 40+i%15)
+		hero(w, int32(i+1), ClassWarrior, mapID, x, y)
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

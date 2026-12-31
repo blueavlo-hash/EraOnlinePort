@@ -100,8 +100,16 @@ func (w *World) tryMove(p *Player, dir uint8) {
 		w.shift(carried, p.X, p.Y)
 	}
 
-	w.trackMapVisit(p, p.MapID)
+	w.enterZone(p)
 	w.partingBlow(p, oldX, oldY)
+}
+
+// enterZone notes which original map the player is on, for quests and achievements.
+func (w *World) enterZone(p *Player) {
+	if m := w.gameData.Zone(p.MapID, p.X, p.Y); m != nil && m.ID != p.zone {
+		p.zone = m.ID
+		w.onExploreMap(p, m.ID)
+	}
 }
 
 // shift moves a player within their map without their asking.
@@ -134,7 +142,8 @@ func (w *World) edgeExit(mapID, x, y int) (dest, dx, dy int, ok bool) {
 		{x >= mapMax, m.EastExit, west, edgeSpawnLo, y},
 	} {
 		if s.hit && w.edgeOpen(mapID, s.dest, s.back) && w.isTileWalkable(s.dest, s.x, s.y) {
-			return s.dest, s.x, s.y, true
+			dest, dx, dy = w.gameData.Place(s.dest, s.x, s.y)
+			return dest, dx, dy, true
 		}
 	}
 	return 0, 0, 0, false
@@ -187,7 +196,7 @@ func (w *World) relocate(p *Player, mapID, x, y int) {
 		}
 	}
 	w.sendMapContents(p)
-	w.trackMapVisit(p, mapID)
+	w.enterZone(p)
 	if foe := w.players[p.DuelTarget]; p.InDuel && foe != nil && foe.MapID != p.MapID {
 		w.cancelDuel(p)
 	}

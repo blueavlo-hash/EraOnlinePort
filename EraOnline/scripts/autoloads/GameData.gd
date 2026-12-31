@@ -39,6 +39,12 @@ func _load_all_data() -> void:
 	weapon_anims = _load_json("weapon_anims.json").get("entries", {})
 	shield_anims = _load_json("shield_anims.json").get("entries", {})
 
+	world = _load_json("world_layout.json")
+	for id in world.get("cells", {}):
+		var c: Array = world["cells"][id]
+		_world_at[Vector2i(c[0], c[1])] = int(id)
+		_world_cells[int(id)] = Vector2i(c[0], c[1])
+
 	var idx := _load_json("maps/map_index.json")
 	map_index = idx.get("maps", [])
 
@@ -54,9 +60,64 @@ func _load_all_data() -> void:
 		elapsed, grh_data.size(), objects.size(), npcs.size(), spells.size(), _ability_data.size(), map_index.size()
 	])
 
+# --- The big outdoor world ---
+# Put together from many 100x100 map files, see world_layout.json. The server has
+# the same rules (server-go/internal/gamedata/world.go).
+
+const MAP_SIZE := 100
+
+## Contents of world_layout.json.
+var world: Dictionary = {}
+var _world_at: Dictionary = {}      # cell -> map id
+var _world_cells: Dictionary = {}   # map id -> cell
+
+
+func is_world(map_id: int) -> bool:
+	return map_id > 0 and map_id == int(world.get("id", 0))
+
+
+## The world cell a tile is in.
+func world_cell(tile: Vector2i) -> Vector2i:
+	return Vector2i(floori((tile.x - 1) / float(MAP_SIZE)), floori((tile.y - 1) / float(MAP_SIZE)))
+
+
+## The map file that fills a world cell, or 0 for open sea.
+func world_map_at(cell: Vector2i) -> int:
+	return _world_at.get(cell, 0)
+
+
+## Where a position on an original map is in the game: {map, x, y}.
+func place(map_id: int, x: int, y: int) -> Dictionary:
+	map_id = int(world.get("alias", {}).get(str(map_id), map_id))
+	if _world_cells.has(map_id):
+		var c: Vector2i = _world_cells[map_id] * MAP_SIZE
+		return {"map": int(world["id"]), "x": c.x + x, "y": c.y + y}
+	return {"map": map_id, "x": x, "y": y}
+
+
+## Read one piece of the world, keyed by world position: {tiles, music}.
+## Runs on a worker thread, so it must not touch the caches.
+func load_world_cell(cell: Vector2i) -> Dictionary:
+	var id := world_map_at(cell)
+	var data := _load_json("maps/map_%d.json" % id)
+	var tiles: Dictionary = {}
+	var source: Dictionary = data.get("tiles", {})
+	var offset := cell * MAP_SIZE
+	for key: String in source:
+		var comma := key.find(",")
+		tiles["%d,%d" % [int(key.left(comma)) + offset.y, int(key.substr(comma + 1)) + offset.x]] = source[key]
+	for open in world.get("open", []):
+		if int(open[0]) == id:
+			var t: Dictionary = tiles.get("%d,%d" % [int(open[2]) + offset.y, int(open[1]) + offset.x], {})
+			t["blocked"] = 0
+	return {"tiles": tiles, "music": data.get("music", "0")}
+
+
 # --- Map access (with LRU cache) ---
 
 func get_map(map_id: int) -> Dictionary:
+	if is_world(map_id):
+		return {"id": map_id, "tiles": {}}   # streamed in pieces by world_map.gd
 	if map_id in _map_cache:
 		# Move to front of LRU
 		_map_cache_order.erase(map_id)

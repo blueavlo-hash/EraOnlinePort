@@ -36,12 +36,12 @@ func count(pkts []packet, typ uint16) (n int) {
 	return n
 }
 
-func grass(tiles map[gamedata.Pos]gamedata.MapTile) map[gamedata.Pos]gamedata.MapTile {
+func grass(tiles map[gamedata.Pos]gamedata.MapTile) *gamedata.Tiles {
 	if tiles == nil {
 		tiles = map[gamedata.Pos]gamedata.MapTile{}
 	}
 	tiles[gamedata.Pos{X: 50, Y: 50}] = gamedata.MapTile{Layers: [3]int{1, 0, 0}}
-	return tiles
+	return gamedata.NewTiles(tiles)
 }
 
 // Map 10 (north) and 11 (south) are neighbours. 12 is empty. 13 is an interior
@@ -54,7 +54,7 @@ func testWorld() *World {
 			{X: 30, Y: 30}: {Blocked: true},
 		})},
 		11: {ID: 11, NorthExit: 10, WestExit: 1, Tiles: grass(map[gamedata.Pos]gamedata.MapTile{{X: 77, Y: 2}: {Blocked: true}})},
-		12: {ID: 12, WestExit: 10, Tiles: map[gamedata.Pos]gamedata.MapTile{}},
+		12: {ID: 12, WestExit: 10, Tiles: gamedata.NewTiles(nil)},
 		13: {ID: 13, Tiles: grass(nil)},
 	}}
 	return New(Config{TickRateMS: 250, CombatTickMS: 4000, SpawnMap: 10, SpawnX: 50, SpawnY: 50},
@@ -186,7 +186,7 @@ func TestUnstuck(t *testing.T) {
 		t.Fatal("want a resync")
 	}
 	for _, k := range []gamedata.Pos{{X: 50, Y: 49}, {X: 50, Y: 51}, {X: 49, Y: 50}, {X: 51, Y: 50}} {
-		w.gameData.Maps[10].Tiles[k] = gamedata.MapTile{Blocked: true}
+		w.gameData.Maps[10].Tiles.Set(k, gamedata.MapTile{Blocked: true})
 	}
 	w.handleUnstuck(p)
 	if w.reachable(p.MapID, p.X, p.Y) < unstuckRegionCap {
@@ -219,18 +219,21 @@ func TestShippedMapExits(t *testing.T) {
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	doors := 0
 	for id, m := range gd.Maps {
-		for key, tile := range m.Tiles {
+		if m.Tiles == nil || w.replaced(id) {
+			continue
+		}
+		m.Tiles.Each(func(key gamedata.Pos, tile gamedata.MapTile) {
 			if tile.ExitMap == 0 {
-				continue
+				return
 			}
 			doors++
 			d := gd.GetMap(tile.ExitMap)
 			if d == nil || !d.HasGroundTiles() || !w.isTileWalkable(tile.ExitMap, tile.ExitX, tile.ExitY) {
 				t.Errorf("map %d tile %v: unusable door to map %d (%d,%d)", id, key, tile.ExitMap, tile.ExitX, tile.ExitY)
 			}
-		}
+		})
 	}
-	if doors != 56 {
-		t.Errorf("loaded %d doors, want 56", doors)
+	if doors != 55 {
+		t.Errorf("loaded %d doors, want 55", doors)
 	}
 }

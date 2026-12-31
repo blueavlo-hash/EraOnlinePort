@@ -88,6 +88,7 @@ type Player struct {
 
 	petID  int32 // tamed companion
 	anchor *anchorPoint
+	zone   int // original map the player is on, see enterZone
 
 	// What this player's client has been told about (see view.go).
 	seen      map[int32]bool

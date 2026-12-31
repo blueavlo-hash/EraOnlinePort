@@ -227,7 +227,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 3
+	ProtocolVersion  = 4
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)
