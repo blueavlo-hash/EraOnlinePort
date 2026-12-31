@@ -103,8 +103,11 @@ const FX_COLORS := [
 	Color(0.20, 0.55, 0.90, 1.00),  # root   — blue
 	Color(0.55, 0.10, 0.85, 1.00),  # mdrain — purple
 	Color(0.90, 0.62, 0.10, 1.00),  # drunk  — amber
+	Color(0.25, 0.60, 0.12, 1.00),  # poison — green
+	Color(0.60, 0.05, 0.25, 1.00),  # mortal — dark red
+	Color(0.35, 0.38, 0.45, 1.00),  # hidden — grey
 ]
-const FX_NAMES := ["BLD", "STN", "ROOT", "MP", "DRK"]
+const FX_NAMES := ["BLEED", "STUN", "ROOT", "MANA", "DRUNK", "POISON", "WOUND", "HIDDEN"]
 
 ## Floating damage numbers
 var _dmg_labels: Array[Node] = []
@@ -587,19 +590,18 @@ func _build_combat_bar() -> void:
 	_swing_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combat_bar.add_child(_swing_lbl)
 
-	# Status effect icons (right of swing bar)
-	var ix := sw_x + SW_W + 8
-	for i in 5:
+	# Status effects: a row above the combat bar, shown in and out of combat.
+	for i in FX_NAMES.size():
 		var icon := ColorRect.new()
-		icon.size     = Vector2(32, SW_H)
-		icon.position = Vector2(ix + i * 36, sw_y)
+		icon.size     = Vector2(48, SW_H)
+		icon.position = Vector2(cx + i * 53, cy - SW_H - 4)
 		icon.color    = FX_COLORS[i]
 		icon.visible  = false
-		_combat_bar.add_child(icon)
+		add_child(icon)
 		var lbl := Label.new(); lbl.text = FX_NAMES[i]
 		lbl.add_theme_font_size_override("font_size", 8)
 		lbl.add_theme_color_override("font_color", Color(1, 1, 1, 1))
-		lbl.size = Vector2(32, SW_H); lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.size = Vector2(48, SW_H); lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.add_child(lbl)
 		_status_icons.append(icon)
@@ -635,7 +637,6 @@ func _on_combat_state(in_combat: bool, _target_id: int, swing_cd_ms: int) -> voi
 		_combat_tgt_lbl.text = "-- IN COMBAT --"
 	else:
 		_swing_cd_rem_ms = 0.0
-		_clear_all_status_icons()
 
 
 func _on_swing_ready() -> void:
@@ -649,7 +650,6 @@ func _on_flee_result(success: bool) -> void:
 	if success:
 		_in_combat = false
 		_combat_bar.visible = false
-		_clear_all_status_icons()
 	else:
 		# Flash combat label to indicate flee failed
 		_combat_tgt_lbl.text = "-- FLEE FAILED --"
@@ -673,11 +673,6 @@ func _on_status_removed_hud(char_id: int, status_id: int) -> void:
 	var idx := status_id - 1
 	if idx >= 0 and idx < _status_icons.size():
 		_status_icons[idx].visible = false
-
-
-func _clear_all_status_icons() -> void:
-	for icon in _status_icons:
-		icon.visible = false
 
 
 # ---------------------------------------------------------------------------

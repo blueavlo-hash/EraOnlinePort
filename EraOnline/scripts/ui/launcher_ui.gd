@@ -29,7 +29,8 @@ const C_GREEN_HV := Color(0.25, 0.50, 0.16, 1.0)
 
 # Server connection constants — not user-configurable.
 const SERVER_IP         : String = "5.78.207.11"
-const DEFAULT_HTTP_PORT : int    = 6970
+## Accounts and status. HTTPS only: these requests carry the password.
+const API_BASE          : String = "https://jhk789poop.com/eraonline"
 const DEFAULT_GAME_PORT : int    = 6969
 
 # ---------------------------------------------------------------------------
@@ -149,7 +150,7 @@ func _build() -> void:
 
 	# Version
 	var ver := Label.new()
-	ver.text = "v0.5.33-alpha"
+	ver.text = "v0.5.34-alpha"
 	ver.add_theme_font_size_override("font_size", 10)
 	ver.add_theme_color_override("font_color", C_DIM)
 	ver.size = Vector2(500, 16); ver.position = Vector2(10, 412)
@@ -240,7 +241,7 @@ func _build_register_tab() -> void:
 # ---------------------------------------------------------------------------
 
 func _fetch_status() -> void:
-	var url := "http://%s:%d/status" % [SERVER_IP, DEFAULT_HTTP_PORT]
+	var url := API_BASE + "/status"
 	var err := _http.request(url, [], HTTPClient.METHOD_GET)
 	if err != OK:
 		_player_count_lbl.text = "offline"
@@ -267,7 +268,7 @@ func _on_login_pressed() -> void:
 
 
 func _do_token_login(username: String, password: String) -> void:
-	var url := "http://%s:%d/api/auth/token" % [SERVER_IP, DEFAULT_HTTP_PORT]
+	var url := API_BASE + "/api/auth/token"
 	var body := JSON.stringify({"username": username, "password": password})
 	var headers := ["Content-Type: application/json"]
 	var err := _http.request(url, headers, HTTPClient.METHOD_POST, body)
@@ -295,7 +296,7 @@ func _on_register_pressed() -> void:
 		return
 	_set_status("Registering...", C_DIM)
 	_reg_btn.disabled = true
-	var url := "http://%s:%d/api/register" % [SERVER_IP, DEFAULT_HTTP_PORT]
+	var url := API_BASE + "/api/register"
 	var body := JSON.stringify({"username": user, "password": pass_})
 	var headers := ["Content-Type: application/json"]
 	var err := _http.request(url, headers, HTTPClient.METHOD_POST, body)

@@ -64,7 +64,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "mayor",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Kill hostile NPCs", Required: 5, Type: QuestObjKill}},
-		RewardGold: 100, RewardXP: 200,
+		RewardGold:      100, RewardXP: 200,
 		FactionName: "haven", FactionRep: 75,
 		CompletionMsg: "Well done, warrior. You are ready for greater challenges.",
 	},
@@ -76,7 +76,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{1},
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Gather ore or logs", Required: 5, Type: QuestObjGather, ObjTypes: []int{32, 20}}},
-		RewardGold: 50, RewardXP: 100, RewardItems: []QuestRewardItem{{3, 1}},
+		RewardGold:      50, RewardXP: 100, RewardItems: []QuestRewardItem{{3, 1}},
 		FactionName: "haven", FactionRep: 75,
 		CompletionMsg: "Excellent! These materials will serve you well.",
 	},
@@ -88,7 +88,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{2},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Deliver the letter to the Blacksmith", Required: 1, Type: QuestObjDeliver}},
-		RewardGold: 75, RewardXP: 150,
+		RewardGold:      75, RewardXP: 150,
 		FactionName: "haven", FactionRep: 50,
 		CompletionMsg: "Thank you for the message. The Elder was right to send you.",
 	},
@@ -100,7 +100,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{4},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Kill hostile creatures", Required: 20, Type: QuestObjKill}},
-		RewardGold: 200, RewardXP: 400,
+		RewardGold:      200, RewardXP: 400,
 		FactionName: "haven", FactionRep: 100,
 		CompletionMsg: "The roads are safer now. Thank you, adventurer.",
 	},
@@ -112,7 +112,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{5},
 		LevelReq:        5,
 		Objectives:      []QuestObjective{{Label: "Kill Serpents", Required: 5, Type: QuestObjKillSpecific, ParamStr: "serpent"}},
-		RewardGold: 300, RewardXP: 600,
+		RewardGold:      300, RewardXP: 600,
 		FactionName: "haven", FactionRep: 150,
 		CompletionMsg: "The ancient threat is no more. The village owes you a great debt.",
 	},
@@ -127,7 +127,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "master blacksmith",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Gather ore", Required: 10, Type: QuestObjGather, ObjTypes: []int{32}}},
-		RewardGold: 80, RewardXP: 160,
+		RewardGold:      80, RewardXP: 160,
 		FactionName: "ironhaven", FactionRep: 100,
 		CompletionMsg: "Good haul! Now let me show you what to do with all this ore.",
 	},
@@ -139,7 +139,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{7},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Smelt ore into steel", Required: 3, Type: QuestObjCraft, ParamStr: "smelt"}},
-		RewardGold: 120, RewardXP: 240,
+		RewardGold:      120, RewardXP: 240,
 		FactionName: "ironhaven", FactionRep: 150,
 		CompletionMsg: "Fine steel! Now you are ready to forge real weapons.",
 	},
@@ -151,7 +151,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{8},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Forge a weapon or armour", Required: 1, Type: QuestObjCraft, ParamStr: "forge"}},
-		RewardGold: 200, RewardXP: 300, RewardItems: []QuestRewardItem{{5, 1}},
+		RewardGold:      200, RewardXP: 300, RewardItems: []QuestRewardItem{{5, 1}},
 		FactionName: "ironhaven", FactionRep: 175,
 		CompletionMsg: "An excellent piece of work! You have the makings of a true smith.",
 	},
@@ -163,7 +163,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{9},
 		LevelReq:        5,
 		Objectives:      []QuestObjective{{Label: "Forge weapons or armour", Required: 5, Type: QuestObjCraft, ParamStr: "forge"}},
-		RewardGold: 500, RewardXP: 800,
+		RewardGold:      500, RewardXP: 800,
 		FactionName: "ironhaven", FactionRep: 200,
 		CompletionMsg: "The militia is armed and ready. You have done great service for this town.",
 	},
@@ -178,7 +178,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "cook",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Cook food items", Required: 3, Type: QuestObjCook}},
-		RewardGold: 75, RewardXP: 150,
+		RewardGold:      75, RewardXP: 150,
 		FactionName: "thornwall", FactionRep: 100,
 		CompletionMsg: "Delicious! You have real talent in the kitchen.",
 	},
@@ -190,7 +190,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{3},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Cook food for the village", Required: 10, Type: QuestObjCook}},
-		RewardGold: 150, RewardXP: 250,
+		RewardGold:      150, RewardXP: 250,
 		FactionName: "thornwall", FactionRep: 150,
 		CompletionMsg: "The village will eat well this winter, thanks to you!",
 	},
@@ -202,7 +202,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{11},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Gather fresh fish", Required: 5, Type: QuestObjGather, ObjTypes: []int{39}}},
-		RewardGold: 100, RewardXP: 200,
+		RewardGold:      100, RewardXP: 200,
 		FactionName: "thornwall", FactionRep: 125,
 		CompletionMsg: "What a wonderful catch! The feast will be remembered for years.",
 	},
@@ -217,7 +217,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "guard",
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Kill Spiders", Required: 10, Type: QuestObjKillSpecific, ParamStr: "spider"}},
-		RewardGold: 120, RewardXP: 250,
+		RewardGold:      120, RewardXP: 250,
 		FactionName: "thornwall", FactionRep: 100,
 		CompletionMsg: "Well done! The roads are safe again for now.",
 	},
@@ -228,7 +228,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "guard",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Explore the Eastern Forest", Required: 1, Type: QuestObjExplore, Param: 4}},
-		RewardGold: 50, RewardXP: 100,
+		RewardGold:      50, RewardXP: 100,
 		FactionName: "thornwall", FactionRep: 75,
 		CompletionMsg: "Good scouting! Now we know what lurks out there.",
 	},
@@ -240,7 +240,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{13, 14},
 		LevelReq:        5,
 		Objectives:      []QuestObjective{{Label: "Kill Trolls", Required: 5, Type: QuestObjKillSpecific, ParamStr: "troll"}},
-		RewardGold: 250, RewardXP: 500,
+		RewardGold:      250, RewardXP: 500,
 		FactionName: "thornwall", FactionRep: 175,
 		CompletionMsg: "Those trolls won't be bothering anyone anymore. Exceptional work!",
 	},
@@ -252,7 +252,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{14},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Explore the Ancient Ruins", Required: 1, Type: QuestObjExplore, Param: 6}},
-		RewardGold: 100, RewardXP: 200,
+		RewardGold:      100, RewardXP: 200,
 		FactionName: "thornwall", FactionRep: 100,
 		CompletionMsg: "Those ruins are indeed dangerous. Good to have a full report.",
 	},
@@ -267,7 +267,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "tim",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Gather logs", Required: 5, Type: QuestObjGather, ObjTypes: []int{20}}},
-		RewardGold: 60, RewardXP: 120,
+		RewardGold:      60, RewardXP: 120,
 		FactionName: "haven", FactionRep: 75,
 		CompletionMsg: "Perfect! That's exactly what I needed. Come back if you want more work.",
 	},
@@ -279,7 +279,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{17},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Cut logs into planks", Required: 3, Type: QuestObjCraft, ParamStr: "planks"}},
-		RewardGold: 100, RewardXP: 200,
+		RewardGold:      100, RewardXP: 200,
 		FactionName: "haven", FactionRep: 100,
 		CompletionMsg: "Good clean cuts! Those planks will build something fine.",
 	},
@@ -291,7 +291,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{17},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Gather ore", Required: 10, Type: QuestObjGather, ObjTypes: []int{32}}},
-		RewardGold: 150, RewardXP: 250,
+		RewardGold:      150, RewardXP: 250,
 		FactionName: "haven", FactionRep: 125,
 		CompletionMsg: "Excellent stock! The trade caravans will be pleased.",
 	},
@@ -306,7 +306,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "sylvara",
 		LevelReq:        4,
 		Objectives:      []QuestObjective{{Label: "Kill Elementals", Required: 3, Type: QuestObjKillSpecific, ParamStr: "elemental"}},
-		RewardGold: 200, RewardXP: 400,
+		RewardGold:      200, RewardXP: 400,
 		FactionName: "sealport", FactionRep: 150,
 		CompletionMsg: "Impressive! You have proven yourself worthy of learning the higher arts.",
 	},
@@ -345,8 +345,9 @@ func (w *World) handleQuestTalk(p *Player, payload []byte) {
 	if err != nil {
 		return
 	}
-	npc, ok := w.npcs[npcID]
-	if !ok || npc.MapID != p.MapID {
+	npc := w.npcInReach(p, npcID)
+	if npc == nil {
+		w.say(p, "They are too far away.")
 		return
 	}
 
@@ -494,9 +495,8 @@ func (w *World) handleQuestTurnin(p *Player, payload []byte) {
 
 	// Award rewards.
 	p.Gold += qd.RewardGold
-	p.Exp += qd.RewardXP
 	for _, item := range qd.RewardItems {
-		w.giveItem(p, item.ObjIndex, item.Amount)
+		w.giveOrDrop(p, item.ObjIndex, item.Amount)
 	}
 
 	delete(p.ActiveQuests, qd.ID)
@@ -517,7 +517,7 @@ func (w *World) handleQuestTurnin(p *Player, payload []byte) {
 	}
 
 	w.checkAchievements(p, "quests_completed", 1)
-	w.checkLevelUp(p)
+	w.giveXP(p, qd.RewardXP)
 	w.sendQuestIndicators(p)
 }
 

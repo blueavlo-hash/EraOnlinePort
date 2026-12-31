@@ -10,14 +10,10 @@ signal pickup_requested(item_id: int)
 signal spell_cast_requested(spell_id: int, target_id: int)
 signal trade_requested(char_id: int)
 signal talk_requested(char_id: int)
-
-## Skill IDs for gathering/crafting actions (matches spec slots 1-indexed)
-const SKILL_MINING     := 21   # Mining
-const SKILL_WOODCUT    := 5    # Lumberjacking
-const SKILL_FISHING    := 20   # Fishing
-const SKILL_BLACKSMITH := 9    # Blacksmithing / Smelting
-const SKILL_COOKING    := 1    # Cooking
-const SKILL_CARPENTING := 4    # Carpenting (planks / crafting)
+signal duel_requested(char_id: int)
+signal carry_requested(char_id: int)
+signal pickpocket_requested(char_id: int)
+signal marry_requested(char_id: int)
 
 var _popup: PopupMenu = null
 ## Maps popup item index → action dictionary
@@ -37,10 +33,6 @@ func show_menu(screen_pos: Vector2, context: Dictionary) -> void:
 	var tile: Vector2i = context.get("tile", Vector2i.ZERO)
 	var npc_ids: Array = context.get("npc_ids", [])
 	var ground_item: Dictionary = context.get("ground_item", {})
-	var has_pickaxe: bool = context.get("has_pickaxe", false)
-	var has_axe: bool = context.get("has_axe", false)
-	var has_fishing_rod: bool = context.get("has_fishing_rod", false)
-	var blueprint_label: String = context.get("blueprint_label", "")
 
 	var idx := 0
 
@@ -79,6 +71,24 @@ func show_menu(screen_pos: Vector2, context: Dictionary) -> void:
 		_item_actions[idx] = {"action": "trade", "char_id": char_id}
 		idx += 1
 
+	# Social actions for nearby players (not self, not NPCs)
+	for char_id in npc_ids:
+		if char_id >= 10001 or char_id == local_id:
+			continue
+		var char_name: String = context.get("npc_names", {}).get(char_id, "Player")
+		_popup.add_item("Duel " + char_name, idx)
+		_item_actions[idx] = {"action": "duel", "char_id": char_id}
+		idx += 1
+		_popup.add_item("Carry " + char_name, idx)
+		_item_actions[idx] = {"action": "carry", "char_id": char_id}
+		idx += 1
+		_popup.add_item("Pickpocket " + char_name, idx)
+		_item_actions[idx] = {"action": "pickpocket", "char_id": char_id}
+		idx += 1
+		_popup.add_item("Propose to " + char_name, idx)
+		_item_actions[idx] = {"action": "marry", "char_id": char_id}
+		idx += 1
+
 	# Pick up ground item
 	if not ground_item.is_empty():
 		var item_name: String = ground_item.get("name", "Item")
@@ -86,51 +96,10 @@ func show_menu(screen_pos: Vector2, context: Dictionary) -> void:
 		_item_actions[idx] = {"action": "pickup", "tile": tile, "item_id": ground_item.get("id", -1)}
 		idx += 1
 
-	# Tool-based gather skills
-	if has_pickaxe:
-		_popup.add_item("Mine", idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_MINING, "tile": tile}
-		idx += 1
-
-	if has_axe:
-		_popup.add_item("Chop Wood", idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_WOODCUT, "tile": tile}
-		idx += 1
-
-	if has_fishing_rod:
-		_popup.add_item("Fish", idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_FISHING, "tile": tile}
-		idx += 1
-
-	if not blueprint_label.is_empty():
-		_popup.add_item("Forge " + blueprint_label, idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_BLACKSMITH, "tile": tile}
-		idx += 1
-
-	# Station crafting options (from right-clicking on a Forge, Anvil, or Stove)
-	var smelt_option: bool = context.get("smelt_option", false)
-	var forge_label: String = context.get("forge_label", "")
-	var cook_items: Array = context.get("cook_items", [])
-	var plank_option: bool = context.get("plank_option", false)
-
-	if smelt_option:
-		_popup.add_item("Smelt Ore", idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_BLACKSMITH, "tile": tile}
-		idx += 1
-
-	if not forge_label.is_empty():
-		_popup.add_item("Forge " + forge_label, idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_BLACKSMITH, "tile": tile}
-		idx += 1
-
-	for cook_entry in cook_items:
-		_popup.add_item("Cook " + cook_entry.get("name", "food"), idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_COOKING, "tile": tile}
-		idx += 1
-
-	if plank_option:
-		_popup.add_item("Cut Planks", idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": SKILL_CARPENTING, "tile": tile}
+	# Skills that make sense here: [{label, skill_id, arg}]
+	for entry in context.get("skills", []):
+		_popup.add_item(entry["label"], idx)
+		_item_actions[idx] = {"action": "skill", "skill_id": entry["skill_id"], "tile": entry["arg"]}
 		idx += 1
 
 	# Walk Here (always last)
@@ -161,3 +130,11 @@ func _on_id_pressed(id: int) -> void:
 			trade_requested.emit(action["char_id"])
 		"talk":
 			talk_requested.emit(action["char_id"])
+		"duel":
+			duel_requested.emit(action["char_id"])
+		"carry":
+			carry_requested.emit(action["char_id"])
+		"pickpocket":
+			pickpocket_requested.emit(action["char_id"])
+		"marry":
+			marry_requested.emit(action["char_id"])

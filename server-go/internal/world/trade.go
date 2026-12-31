@@ -5,11 +5,14 @@ import (
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
 )
 
-// TradeOffer is one item offered in a trade.
+const tradeRange = 8
+
+// TradeOffer is one inventory slot put up for trade, as it was when offered.
 type TradeOffer struct {
+	InvSlot  int
 	ObjIndex int
 	Amount   int
-	InvSlot  int
+	Enchant  int
 }
 
 // TradeState is the active trade for one participant.
@@ -25,23 +28,20 @@ func (w *World) handleTradeRequest(p *Player, payload []byte) {
 	if err != nil {
 		return
 	}
-	target, ok := w.players[targetID]
-	if !ok {
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("That player is not online."))
-		return
+	target := w.players[targetID]
+	switch {
+	case target == nil || target == p || !near(p, target.MapID, target.X, target.Y, tradeRange):
+		w.say(p, "They are too far away to trade.")
+	case p.activeTrade != nil || target.activeTrade != nil:
+		w.say(p, "A trade is already in progress.")
+	default:
+		w.pendingTrades[targetID] = p.InstanceID
+		wr := proto.NewWriter(32)
+		wr.WriteI32(p.InstanceID)
+		wr.WriteStr(p.CharName)
+		w.sendTo(target, proto.MsgSTrade, wr.Bytes())
+		w.say(p, "Trade request sent to "+target.CharName+".")
 	}
-	if p.activeTrade != nil || target.activeTrade != nil {
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("A trade is already in progress."))
-		return
-	}
-
-	w.pendingTrades[targetID] = p.InstanceID
-
-	wr := proto.NewWriter(32)
-	wr.WriteI32(p.InstanceID)
-	wr.WriteStr(p.CharName)
-	w.sendTo(target, proto.MsgSTrade, wr.Bytes())
-	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Trade request sent to "+target.CharName+"."))
 }
 
 func (w *World) handleTradeRespond(p *Player, payload []byte) {
@@ -52,283 +52,182 @@ func (w *World) handleTradeRespond(p *Player, payload []byte) {
 	}
 	requesterID, ok := w.pendingTrades[p.InstanceID]
 	if !ok {
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("No pending trade request."))
+		w.say(p, "No pending trade request.")
 		return
 	}
 	delete(w.pendingTrades, p.InstanceID)
-
-	requester, reqOK := w.players[requesterID]
-	if !reqOK {
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("The other player has disconnected."))
-		return
+	requester := w.players[requesterID]
+	switch {
+	case requester == nil:
+		w.say(p, "The other player has disconnected.")
+	case accept == 0:
+		w.say(requester, p.CharName+" declined your trade request.")
+		w.say(p, "You declined the trade request.")
+	case p.activeTrade != nil || requester.activeTrade != nil:
+		w.say(p, "A trade is already in progress.")
+	case !near(p, requester.MapID, requester.X, requester.Y, tradeRange):
+		w.say(p, "They are too far away to trade.")
+	default:
+		p.activeTrade = &TradeState{PartnerID: requesterID}
+		requester.activeTrade = &TradeState{PartnerID: p.InstanceID}
+		w.say(p, "Trade started with "+requester.CharName+". Click items to offer them.")
+		w.say(requester, p.CharName+" accepted your trade.")
+		w.broadcastTradeState(p, requester)
 	}
+}
 
-	if accept == 0 {
-		w.sendTo(requester, proto.MsgSServerMsg, buildServerMsg(p.CharName+" declined your trade request."))
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("You declined the trade request."))
-		return
+// tradePartner returns the other side of p's trade, or nil after cancelling a
+// trade that has no other side.
+func (w *World) tradePartner(p *Player) *Player {
+	if p.activeTrade == nil {
+		return nil
 	}
-
-	if p.activeTrade != nil || requester.activeTrade != nil {
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("A trade is already in progress."))
-		return
+	partner := w.players[p.activeTrade.PartnerID]
+	if partner == nil || partner.activeTrade == nil || partner.activeTrade.PartnerID != p.InstanceID {
+		w.cancelTrade(p, "The trade was cancelled.")
+		return nil
 	}
-
-	p.activeTrade = &TradeState{PartnerID: requesterID}
-	requester.activeTrade = &TradeState{PartnerID: p.InstanceID}
-
-	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Trade started with "+requester.CharName+". Click items to offer them."))
-	w.sendTo(requester, proto.MsgSServerMsg, buildServerMsg(p.CharName+" accepted your trade."))
-	w.broadcastTradeState(p.InstanceID, requesterID)
+	return partner
 }
 
 func (w *World) handleTradeOffer(p *Player, payload []byte) {
 	r := proto.NewReader(payload)
-	invSlot, err := r.ReadU8()
-	if err != nil || p.activeTrade == nil {
+	slot, err := r.ReadU8()
+	partner := w.tradePartner(p)
+	if err != nil || partner == nil || int(slot) >= len(p.Inventory) {
 		return
 	}
-	if int(invSlot) >= 20 || p.Inventory[invSlot] == nil {
+	item := p.Inventory[slot]
+	if item == nil || item.Equipped {
 		return
 	}
-	item := p.Inventory[invSlot]
-	if item.Equipped {
-		return
+	for _, o := range p.activeTrade.MyItems {
+		if o.InvSlot == int(slot) {
+			return // already on the table
+		}
 	}
-	p.activeTrade.MyItems = append(p.activeTrade.MyItems, TradeOffer{
-		ObjIndex: item.ObjIndex,
-		Amount:   item.Amount,
-		InvSlot:  int(invSlot),
-	})
-	p.activeTrade.Confirmed = false
-	w.broadcastTradeState(p.InstanceID, p.activeTrade.PartnerID)
+	p.activeTrade.MyItems = append(p.activeTrade.MyItems, TradeOffer{int(slot), item.ObjIndex, item.Amount, item.Enchant})
+	w.offerChanged(p, partner)
 }
 
 func (w *World) handleTradeRetract(p *Player, payload []byte) {
 	r := proto.NewReader(payload)
-	offerSlot, err := r.ReadU8()
-	if err != nil || p.activeTrade == nil {
+	i, err := r.ReadU8()
+	partner := w.tradePartner(p)
+	if err != nil || partner == nil || int(i) >= len(p.activeTrade.MyItems) {
 		return
 	}
 	items := p.activeTrade.MyItems
-	idx := int(offerSlot)
-	if idx < len(items) {
-		p.activeTrade.MyItems = append(items[:idx], items[idx+1:]...)
-	}
+	p.activeTrade.MyItems = append(items[:i:i], items[i+1:]...)
+	w.offerChanged(p, partner)
+}
+
+// offerChanged takes back both confirmations, so nobody agrees to something
+// they have not seen.
+func (w *World) offerChanged(p, partner *Player) {
 	p.activeTrade.Confirmed = false
-	w.broadcastTradeState(p.InstanceID, p.activeTrade.PartnerID)
+	partner.activeTrade.Confirmed = false
+	w.broadcastTradeState(p, partner)
 }
 
 func (w *World) handleTradeConfirm(p *Player, _ []byte) {
-	if p.activeTrade == nil {
+	partner := w.tradePartner(p)
+	if partner == nil {
 		return
 	}
 	p.activeTrade.Confirmed = true
-	partnerID := p.activeTrade.PartnerID
-	w.broadcastTradeState(p.InstanceID, partnerID)
-
-	partner, ok := w.players[partnerID]
-	if ok && partner.activeTrade != nil && partner.activeTrade.Confirmed {
-		w.completeTrade(p.InstanceID, partnerID)
+	w.broadcastTradeState(p, partner)
+	if partner.activeTrade.Confirmed {
+		w.completeTrade(p, partner)
 	}
 }
 
-func (w *World) handleTradeCancel(p *Player, _ []byte) {
+func (w *World) handleTradeCancel(p *Player, _ []byte) { w.cancelTrade(p, "Trade cancelled.") }
+
+// cancelTrade ends p's trade, if any, for both sides.
+func (w *World) cancelTrade(p *Player, reason string) {
 	if p.activeTrade == nil {
 		return
 	}
-	partnerID := p.activeTrade.PartnerID
-	p.activeTrade = nil
-
-	if partner, ok := w.players[partnerID]; ok && partner.activeTrade != nil {
-		partner.activeTrade = nil
-		wr := proto.NewWriter(32)
-		wr.WriteStr("Trade cancelled by other player.")
-		w.sendTo(partner, proto.MsgSTradeCancelled, wr.Bytes())
+	partner := w.players[p.activeTrade.PartnerID]
+	for _, side := range []*Player{p, partner} {
+		if side != nil && side.activeTrade != nil {
+			side.activeTrade = nil
+			wr := proto.NewWriter(32)
+			wr.WriteStr(reason)
+			w.sendTo(side, proto.MsgSTradeCancelled, wr.Bytes())
+		}
 	}
-
-	wr := proto.NewWriter(32)
-	wr.WriteStr("Trade cancelled.")
-	w.sendTo(p, proto.MsgSTradeCancelled, wr.Bytes())
 }
 
-func (w *World) completeTrade(pidA, pidB int32) {
-	a, okA := w.players[pidA]
-	b, okB := w.players[pidB]
+// stillThere reports whether every offered item is exactly as it was offered.
+func (p *Player) stillThere(offers []TradeOffer) bool {
+	for _, o := range offers {
+		s := p.Inventory[o.InvSlot]
+		if s == nil || s.Equipped || s.ObjIndex != o.ObjIndex || s.Amount != o.Amount || s.Enchant != o.Enchant {
+			return false
+		}
+	}
+	return true
+}
+
+func (w *World) completeTrade(a, b *Player) {
+	aItems, bItems := a.activeTrade.MyItems, b.activeTrade.MyItems
+	if !near(a, b.MapID, b.X, b.Y, tradeRange) {
+		w.cancelTrade(a, "You are too far apart to trade.")
+		return
+	}
+	if !a.stillThere(aItems) || !b.stillThere(bItems) {
+		w.cancelTrade(a, "An offered item has changed. Trade cancelled.")
+		return
+	}
+	aAfter, okA := w.swapped(a, aItems, bItems)
+	bAfter, okB := w.swapped(b, bItems, aItems)
 	if !okA || !okB {
+		w.cancelTrade(a, "Not enough inventory space. Trade cancelled.")
 		return
 	}
-
-	aItems := a.activeTrade.MyItems
-	bItems := b.activeTrade.MyItems
-
-	// Count free slots in each player's inventory (slots that will be freed by giving away items
-	// or are already empty), to verify the trade can complete without data loss.
-	// Temporarily count free slots: empty slots + slots being given away.
-	aFreeAfter := w.countFreeInvSlotsAfterTrade(a, aItems)
-	bFreeAfter := w.countFreeInvSlotsAfterTrade(b, bItems)
-
-	// Count unique new stacks the receiver needs (items that can't stack on existing).
-	aNeedsSlots := w.countNewStacksNeeded(a, bItems, aItems)
-	bNeedsSlots := w.countNewStacksNeeded(b, aItems, bItems)
-
-	if aNeedsSlots > aFreeAfter {
-		w.sendTo(a, proto.MsgSServerMsg, buildServerMsg("Trade failed: your inventory is full."))
-		w.sendTo(b, proto.MsgSServerMsg, buildServerMsg("Trade failed: other player's inventory is full."))
-		a.activeTrade = nil
-		b.activeTrade = nil
-		wr := proto.NewWriter(32)
-		wr.WriteStr("Inventory full.")
-		w.sendTo(a, proto.MsgSTradeCancelled, wr.Bytes())
-		w.sendTo(b, proto.MsgSTradeCancelled, wr.Bytes())
-		return
+	a.Inventory, b.Inventory = aAfter, bAfter
+	for _, p := range []*Player{a, b} {
+		p.activeTrade = nil
+		w.sendTo(p, proto.MsgSTradeComplete, nil)
+		w.sendInventory(p)
 	}
-	if bNeedsSlots > bFreeAfter {
-		w.sendTo(b, proto.MsgSServerMsg, buildServerMsg("Trade failed: your inventory is full."))
-		w.sendTo(a, proto.MsgSServerMsg, buildServerMsg("Trade failed: other player's inventory is full."))
-		a.activeTrade = nil
-		b.activeTrade = nil
-		wr := proto.NewWriter(32)
-		wr.WriteStr("Inventory full.")
-		w.sendTo(a, proto.MsgSTradeCancelled, wr.Bytes())
-		w.sendTo(b, proto.MsgSTradeCancelled, wr.Bytes())
-		return
-	}
-
-	// Remove offered items from inventories.
-	for _, offer := range aItems {
-		if offer.InvSlot >= 0 && offer.InvSlot < 20 {
-			a.Inventory[offer.InvSlot] = nil
-		}
-	}
-	for _, offer := range bItems {
-		if offer.InvSlot >= 0 && offer.InvSlot < 20 {
-			b.Inventory[offer.InvSlot] = nil
-		}
-	}
-
-	// Give items to each other. These cannot fail given the checks above.
-	for _, offer := range aItems {
-		w.giveItem(b, offer.ObjIndex, offer.Amount)
-	}
-	for _, offer := range bItems {
-		w.giveItem(a, offer.ObjIndex, offer.Amount)
-	}
-
-	a.activeTrade = nil
-	b.activeTrade = nil
-
-	w.sendTo(a, proto.MsgSTradeComplete, nil)
-	w.sendTo(b, proto.MsgSTradeComplete, nil)
-	w.sendTo(a, proto.MsgSInventory, a.BuildInventory())
-	w.sendTo(b, proto.MsgSInventory, b.BuildInventory())
 }
 
-// countFreeInvSlotsAfterTrade returns how many inventory slots a player will have free
-// after giving away their offered items.
-func (w *World) countFreeInvSlotsAfterTrade(p *Player, giving []TradeOffer) int {
-	// Build set of slots being given away.
-	givingSlots := make(map[int]bool, len(giving))
-	for _, offer := range giving {
-		if offer.InvSlot >= 0 && offer.InvSlot < 20 {
-			givingSlots[offer.InvSlot] = true
+// swapped works out a player's inventory after giving some items and receiving
+// others, without touching the real one.
+func (w *World) swapped(p *Player, giving, getting []TradeOffer) (inv [20]*db.InventorySlot, ok bool) {
+	trial := &Player{}
+	for i, s := range p.Inventory {
+		if s != nil {
+			c := *s
+			trial.Inventory[i] = &c
 		}
 	}
-	free := 0
-	for i, slot := range p.Inventory {
-		if slot == nil || slot.ObjIndex == 0 || givingSlots[i] {
-			free++
+	for _, o := range giving {
+		trial.Inventory[o.InvSlot] = nil
+	}
+	for _, o := range getting {
+		if !w.giveEnchantedItem(trial, o.ObjIndex, o.Amount, o.Enchant) {
+			return inv, false
 		}
 	}
-	return free
+	return trial.Inventory, true
 }
 
-// countNewStacksNeeded returns how many new inventory slots the receiver needs
-// to hold the incoming items (items that can't stack on existing non-given slots).
-func (w *World) countNewStacksNeeded(receiver *Player, incoming []TradeOffer, giving []TradeOffer) int {
-	givingSlots := make(map[int]bool, len(giving))
-	for _, offer := range giving {
-		if offer.InvSlot >= 0 && offer.InvSlot < 20 {
-			givingSlots[offer.InvSlot] = true
-		}
-	}
-	// Build a set of obj_indexes already in receiver's remaining inventory.
-	existing := make(map[int]bool)
-	for i, slot := range receiver.Inventory {
-		if slot != nil && slot.ObjIndex > 0 && !givingSlots[i] {
-			existing[slot.ObjIndex] = true
-		}
-	}
-	newSlots := 0
-	for _, offer := range incoming {
-		if !existing[offer.ObjIndex] {
-			newSlots++
-			existing[offer.ObjIndex] = true // only needs one new slot per unique type
-		}
-	}
-	return newSlots
-}
-
-func (w *World) broadcastTradeState(pidA, pidB int32) {
-	a, okA := w.players[pidA]
-	b, okB := w.players[pidB]
-	if !okA || !okB || a.activeTrade == nil || b.activeTrade == nil {
-		return
-	}
-	// Send state to each participant.
+func (w *World) broadcastTradeState(a, b *Player) {
 	for _, pair := range [][2]*Player{{a, b}, {b, a}} {
-		me, them := pair[0], pair[1]
 		wr := proto.NewWriter(128)
-		wr.WriteU8(uint8(len(me.activeTrade.MyItems)))
-		for _, it := range me.activeTrade.MyItems {
-			wr.WriteI16(int16(it.ObjIndex))
-			wr.WriteU16(uint16(it.Amount))
+		for _, side := range pair {
+			wr.WriteU8(uint8(len(side.activeTrade.MyItems)))
+			for _, it := range side.activeTrade.MyItems {
+				wr.WriteI16(int16(it.ObjIndex))
+				wr.WriteU16(uint16(imin(it.Amount, 65535)))
+			}
 		}
-		wr.WriteU8(uint8(len(them.activeTrade.MyItems)))
-		for _, it := range them.activeTrade.MyItems {
-			wr.WriteI16(int16(it.ObjIndex))
-			wr.WriteU16(uint16(it.Amount))
-		}
-		mc := uint8(0)
-		if me.activeTrade.Confirmed {
-			mc = 1
-		}
-		tc := uint8(0)
-		if them.activeTrade.Confirmed {
-			tc = 1
-		}
-		wr.WriteU8(mc)
-		wr.WriteU8(tc)
-		w.sendTo(me, proto.MsgSTradeState, wr.Bytes())
+		wr.WriteU8(b2u(pair[0].activeTrade.Confirmed))
+		wr.WriteU8(b2u(pair[1].activeTrade.Confirmed))
+		w.sendTo(pair[0], proto.MsgSTradeState, wr.Bytes())
 	}
-}
-
-// giveEnchantedItem adds a pre-enchanted item to inventory (no stacking — unique enchants).
-func (w *World) giveEnchantedItem(p *Player, objIndex, amount, enchant int) bool {
-	for i, slot := range p.Inventory {
-		if slot == nil || slot.ObjIndex == 0 {
-			p.Inventory[i] = &db.InventorySlot{Slot: i, ObjIndex: objIndex, Amount: amount, Enchant: enchant}
-			return true
-		}
-	}
-	return false
-}
-
-// giveItem adds an item to a player's inventory, stacking if possible.
-func (w *World) giveItem(p *Player, objIndex, amount int) bool {
-	// Try to stack.
-	for _, slot := range p.Inventory {
-		if slot != nil && slot.ObjIndex == objIndex {
-			slot.Amount += amount
-			return true
-		}
-	}
-	// Find free slot.
-	for i, slot := range p.Inventory {
-		if slot == nil || slot.ObjIndex == 0 {
-			p.Inventory[i] = &db.InventorySlot{Slot: i, ObjIndex: objIndex, Amount: amount}
-			return true
-		}
-	}
-	return false // inventory full
 }

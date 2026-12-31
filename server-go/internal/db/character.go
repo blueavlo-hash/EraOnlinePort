@@ -411,20 +411,21 @@ func (db *DB) loadAbilities(ctx context.Context, c *CharData) error {
 
 func (db *DB) loadBank(ctx context.Context, c *CharData) error {
 	rows, err := db.sql.QueryContext(ctx,
-		`SELECT slot, obj_index, amount FROM bank WHERE character_id = ?`, c.ID)
+		`SELECT slot, obj_index, amount, enchant FROM bank WHERE character_id = ?`, c.ID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s InventorySlot
-		if err := rows.Scan(&s.Slot, &s.ObjIndex, &s.Amount); err != nil {
+		if err := rows.Scan(&s.Slot, &s.ObjIndex, &s.Amount, &s.Enchant); err != nil {
 			return err
 		}
 		if s.Slot >= 0 && s.Slot < 40 {
 			c.BankItems[s.Slot] = &s
 		}
 	}
+	rows.Close() // free the connection before the next query
 	if err := rows.Err(); err != nil {
 		return err
 	}
@@ -537,7 +538,7 @@ func (db *DB) SaveChar(ctx context.Context, c *CharData) error {
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT OR REPLACE INTO skills (character_id, skill_id, level, xp) VALUES (?,?,?,?)`,
-			c.ID, sk.SkillID, sk.Level, sk.XP,
+			c.ID, i, sk.Level, sk.XP,
 		); err != nil {
 			return err
 		}
@@ -552,8 +553,8 @@ func (db *DB) SaveChar(ctx context.Context, c *CharData) error {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO bank (character_id, slot, obj_index, amount) VALUES (?,?,?,?)`,
-			c.ID, slot.Slot, slot.ObjIndex, slot.Amount,
+			`INSERT INTO bank (character_id, slot, obj_index, amount, enchant) VALUES (?,?,?,?,?)`,
+			c.ID, slot.Slot, slot.ObjIndex, slot.Amount, slot.Enchant,
 		); err != nil {
 			return err
 		}
@@ -714,6 +715,16 @@ func (db *DB) LearnAbility(ctx context.Context, charID int64, abilityID int) err
 	_, err := db.sql.ExecContext(ctx,
 		`INSERT OR IGNORE INTO abilities (character_id, ability_id) VALUES (?,?)`,
 		charID, abilityID,
+	)
+	return err
+}
+
+// LearnSpell persists a newly learned spell for a character.
+func (db *DB) LearnSpell(ctx context.Context, charID int64, spellID int) error {
+	_, err := db.sql.ExecContext(ctx,
+		`INSERT INTO spells (character_id, spell_id)
+		 SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM spells WHERE character_id = ? AND spell_id = ?)`,
+		charID, spellID, charID, spellID,
 	)
 	return err
 }

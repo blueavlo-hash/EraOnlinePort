@@ -17,8 +17,9 @@ type DB struct {
 // Open opens (or creates) the SQLite database at the given path
 // and runs schema migrations.
 func Open(path string, maxConns int) (*DB, error) {
-	// Use URI query params to enable WAL journal mode and foreign keys.
-	dsn := fmt.Sprintf("file:%s?_journal_mode=WAL&_foreign_keys=on&_busy_timeout=5000", path)
+	// Set on every connection. This is modernc.org/sqlite's syntax; it silently
+	// ignores the _journal_mode=... form other drivers use.
+	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_txlock=immediate", path)
 	sqlDB, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s: %w", path, err)
@@ -46,6 +47,7 @@ func (db *DB) migrate() error {
 	}
 	// Additive column migrations (ignored if column already exists).
 	_, _ = db.sql.Exec(`ALTER TABLE inventory ADD COLUMN enchant INTEGER NOT NULL DEFAULT 0`)
+	_, _ = db.sql.Exec(`ALTER TABLE bank ADD COLUMN enchant INTEGER NOT NULL DEFAULT 0`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN bounty INTEGER NOT NULL DEFAULT 0`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN active_title TEXT NOT NULL DEFAULT 'Novice'`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN karma INTEGER NOT NULL DEFAULT 0`)

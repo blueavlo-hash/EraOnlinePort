@@ -267,14 +267,12 @@ func _populate_materials() -> void:
 		if item.is_empty():
 			continue
 		# Get object data — look for items that are valid enchant materials.
-		# Convention: obj type "Material" or "EnchantStone" used as materials.
 		var obj_data: Dictionary = {}
 		if ClassDB.class_exists("GameData") or has_node("/root/GameData"):
 			var gd := get_node_or_null("/root/GameData")
 			if gd != null and gd.has_method("get_object"):
 				obj_data = gd.get_object(item.get("obj_index", 0)) as Dictionary
-		var obj_type: String = obj_data.get("obj_type", "").to_lower()
-		if obj_type != "material" and obj_type != "enchantstone" and obj_type != "stone":
+		if int(obj_data.get("obj_type", 0)) != 9:   # crystals
 			continue
 		any_valid = true
 		var mat_name: String = obj_data.get("name", "Material #%d" % i)

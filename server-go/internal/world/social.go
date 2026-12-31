@@ -147,11 +147,8 @@ func (w *World) handleCarryRequest(p *Player, payload []byte) {
 	p.CarryingID = targetID
 	target.CarriedByID = p.InstanceID
 	// Snap carried player to carrier's tile.
-	target.X = p.X
-	target.Y = p.Y
-
 	w.broadcastCarryState(p, target)
-	w.broadcastMapAndSelf(p.MapID, proto.MsgSMoveChar, buildMoveChar(target.InstanceID, target.X, target.Y, target.Heading))
+	w.shift(target, p.X, p.Y)
 	w.sendTo(target, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s picked you up! Press Drop to escape.", p.CharName)))
 }
 
@@ -184,17 +181,15 @@ func (w *World) handleThrow(p *Player) {
 	}
 
 	// Release.
-	carried.X = nx
-	carried.Y = ny
 	p.CarryingID = 0
 	carried.CarriedByID = 0
 
 	w.broadcastCarryState(p, carried) // broadcast release
-	w.broadcastMapAndSelf(p.MapID, proto.MsgSMoveChar, buildMoveChar(carried.InstanceID, carried.X, carried.Y, carried.Heading))
+	w.shift(carried, nx, ny)
 
 	w.sendTo(carried, proto.MsgSServerMsg, buildServerMsg("You were thrown!"))
 	// 1-tick stun on landing for carried player — comedy effect.
-	applyStatusEffect(carried, FXStun, 0.5, 0)
+	w.applyEffect(carried, FXStun, 0.5, 0, 0)
 }
 
 // handleDropCarried lets the carried player break free.
@@ -249,9 +244,8 @@ func (w *World) releaseCarry(p *Player) {
 // ---------------------------------------------------------------------------
 
 const (
-	pickpocketSuccessBase = 0.35 // 35% base success
-	pickpocketMinSteal    = 0.05 // 5% of target's gold
-	pickpocketMaxSteal    = 0.15 // 15% of target's gold
+	pickpocketMinSteal = 0.05 // 5% of target's gold
+	pickpocketMaxSteal = 0.15 // 15% of target's gold
 )
 
 func (w *World) handlePickpocket(p *Player, payload []byte) {
@@ -268,20 +262,19 @@ func (w *World) handlePickpocket(p *Player, payload []byte) {
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Too far away to pickpocket."))
 		return
 	}
+	if reason := w.whyNotAttack(p, target); reason != "" {
+		w.say(p, reason)
+		return
+	}
+	if !w.ready(p, SkillPickpocketing, 5) {
+		return
+	}
 	if target.Gold <= 0 {
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s has no gold.", target.CharName)))
 		return
 	}
 
-	// AGI bonus: each point of AGI above 10 adds 1%.
-	_, _, _, _, _, _, agi, _ := recalcCombatStats(p.ClassID, p.Level, 0, 0, 0, 0, 0)
-	chance := pickpocketSuccessBase + float64(agi-10)*0.01
-	if chance < 0.05 {
-		chance = 0.05
-	}
-	if chance > 0.80 {
-		chance = 0.80
-	}
+	chance := fmin(0.80, 0.25+float64(p.getSkillLevel(SkillPickpocketing))*0.005)
 
 	wr := proto.NewWriter(5)
 	if rand.Float64() < chance {
@@ -300,11 +293,7 @@ func (w *World) handlePickpocket(p *Player, payload []byte) {
 		w.sendTo(p, proto.MsgSPickpocketResult, wr.Bytes())
 		w.sendTo(target, proto.MsgSServerMsg,
 			buildServerMsg(fmt.Sprintf("You've been pickpocketed! Lost %d gold.", stolen)))
-		// Alert to map in chat (caught = embarrassment).
-		w.broadcastMap(p.MapID, proto.MsgSChat,
-			buildChat(p.InstanceID, proto.ChatSystem,
-				fmt.Sprintf("%s stole %d gold from %s!", p.CharName, stolen, target.CharName),
-				"System"), -1)
+		w.awardSkillXP(p, SkillPickpocketing, 20)
 	} else {
 		// Fail — target is alerted.
 		wr.WriteU8(0)
@@ -313,7 +302,12 @@ func (w *World) handlePickpocket(p *Player, payload []byte) {
 		w.sendTo(target, proto.MsgSServerMsg,
 			buildServerMsg(fmt.Sprintf("%s tried to pickpocket you!", p.CharName)))
 		// Brief stun on thief (caught red-handed).
-		applyStatusEffect(p, FXStun, 1.0, 0)
+		w.reveal(p)
+		w.applyEffect(p, FXStun, 1, 0, 0)
+		w.awardSkillXP(p, SkillPickpocketing, 3)
+		if target.criminalTicks == 0 {
+			w.markCriminal(p, criminalTicks)
+		}
 	}
 }
 
@@ -484,7 +478,7 @@ func (w *World) handleMarryRespond(p *Player, payload []byte) {
 	sendMarryResult(p, proposer.CharName)
 
 	msg := fmt.Sprintf("♥  %s and %s are now married! Congratulations!", proposer.CharName, p.CharName)
-	w.broadcastMap(p.MapID, proto.MsgSServerMsg, buildServerMsg(msg), -1)
+	w.sayNear(p.MapID, p.X, p.Y, msg)
 }
 
 // marryXPBonus returns bonus XP to award for a kill (5% if spouse is on same map).

@@ -15,6 +15,8 @@ type GameData struct {
 	NPCs    map[int]*NPCData
 	Objects map[int]*ObjectData
 	Spells  map[int]*SpellData
+	// Abilities: combat abilities by ID.
+	Abilities map[int]*AbilityData
 	// HardcodedSpawns: map_id → list of extra NPC spawns from npc_spawns.json.
 	HardcodedSpawns map[int][]HardcodedSpawn
 }
@@ -22,8 +24,8 @@ type GameData struct {
 // HardcodedSpawn is one entry from npc_spawns.json.
 // Either NpcIndex > 0 (reference existing NPC def) or Def is non-nil (inline def).
 type HardcodedSpawn struct {
-	X   int
-	Y   int
+	X int
+	Y int
 	// One of these is set:
 	NpcIndex int      // reference to existing NPCData
 	Def      *NPCData // inline definition (custom NPC)
@@ -82,10 +84,14 @@ func Load(dir string) (*GameData, error) {
 
 	spells, err := loadSpells(filepath.Join(dir, "spells.json"))
 	if err != nil {
-		spells = nil
+		return nil, fmt.Errorf("gamedata: load spells.json: %w", err)
 	}
 	for i := range spells {
 		gd.Spells[spells[i].Index] = &spells[i]
+	}
+
+	if err := loadJSON(filepath.Join(dir, "combat_abilities.json"), &gd.Abilities); err != nil {
+		return nil, fmt.Errorf("gamedata: load combat_abilities.json: %w", err)
 	}
 
 	// Load npc_spawns.json (optional — missing file is not an error).
@@ -150,12 +156,15 @@ func (e *exitExport) resolve() tileExit {
 }
 
 type mapTileExport struct {
-	Blocked  any       `json:"blocked"`
-	Layers   []float64 `json:"layers"`
+	Blocked  any         `json:"blocked"`
+	Layers   []float64   `json:"layers"`
 	Exit     *exitExport `json:"exit"`
-	NPCIndex float64   `json:"npc_index"`
-	ObjIndex float64   `json:"obj_index"`
-	ObjAmt   float64   `json:"obj_amount"`
+	NPCIndex float64     `json:"npc_index"`
+	Obj      struct {
+		Index  float64 `json:"index"`
+		Amount float64 `json:"amount"`
+	} `json:"obj"`
+	Locked any `json:"locked"`
 }
 
 func loadMap(path string) (*MapData, error) {
@@ -167,12 +176,12 @@ func loadMap(path string) (*MapData, error) {
 	m := &MapData{
 		Name:      raw.Name,
 		MusicNum:  parseLeadingInt(raw.Music),
-		PKZone:    raw.PKFreeZone,
+		PKFree:    raw.PKFreeZone,
 		NorthExit: int(raw.NorthExit),
 		SouthExit: int(raw.SouthExit),
 		WestExit:  int(raw.WestExit),
 		EastExit:  int(raw.EastExit),
-		Tiles:     make(map[string]MapTile, len(raw.Tiles)),
+		Tiles:     make(map[Pos]MapTile, len(raw.Tiles)),
 	}
 	for key, tile := range raw.Tiles {
 		var layers [3]int
@@ -180,15 +189,21 @@ func loadMap(path string) (*MapData, error) {
 			layers[i] = int(tile.Layers[i])
 		}
 		exit := tile.Exit.resolve()
-		m.Tiles[key] = MapTile{
+		// Keys are "y,x", the loop order of the original files.
+		var pos Pos
+		if _, err := fmt.Sscanf(key, "%d,%d", &pos.Y, &pos.X); err != nil {
+			return nil, fmt.Errorf("bad tile key %q: %w", key, err)
+		}
+		m.Tiles[pos] = MapTile{
 			Blocked:  anyToBool(tile.Blocked),
 			Layers:   layers,
 			ExitMap:  exit.Map,
 			ExitX:    exit.X,
 			ExitY:    exit.Y,
 			NPCIndex: int(tile.NPCIndex),
-			ObjIndex: int(tile.ObjIndex),
-			ObjAmt:   int(tile.ObjAmt),
+			ObjIndex: int(tile.Obj.Index),
+			ObjAmt:   int(tile.Obj.Amount),
+			Locked:   anyToBool(tile.Locked),
 		}
 	}
 	return m, nil
@@ -220,6 +235,7 @@ type npcExport struct {
 	MaxHit     int             `json:"max_hit"`
 	Defense    int             `json:"def"`
 	GiveExp    int             `json:"give_exp"`
+	Level      int             `json:"level"`
 	Inventory  []npcItemExport `json:"inventory"`
 }
 
@@ -262,7 +278,9 @@ func loadNPCs(path string) ([]NPCData, error) {
 			MaxDmg:     entry.MaxHit,
 			Defense:    entry.Defense,
 			ExpReward:  entry.GiveExp,
-			Vendor:     len(entry.Inventory) > 0,
+			Level:      entry.Level,
+			// Monsters' inventories are loot, not stock.
+			Vendor: len(entry.Inventory) > 0 && entry.Hostile == 0 && entry.NPCType < 500,
 		}
 		for i, item := range entry.Inventory {
 			if i >= len(npc.ShopItems) {
@@ -296,6 +314,15 @@ type objectExport struct {
 	WeaponAnim   int    `json:"weapon_anim"`
 	ShieldAnim   int    `json:"shield_anim"`
 	Range        int    `json:"range"`
+
+	Category    string   `json:"category"`
+	ClassForbid []string `json:"class_forbid"`
+	SpellType   int      `json:"spell_type"`
+	MakeItem    int      `json:"make_item"`
+	NeedSteel   int      `json:"need_steel"`
+	NeedPlanks  int      `json:"need_planks"`
+	NeedCloth   int      `json:"need_folded_cloth"`
+	Skill       int      `json:"skill"`
 }
 
 func loadObjects(path string) ([]ObjectData, error) {
@@ -344,6 +371,14 @@ func loadObjects(path string) ([]ObjectData, error) {
 			ShieldAnim:   entry.ShieldAnim,
 			ClothingType: entry.ClothingType,
 			Range:        r,
+			Category:     entry.Category,
+			ClassForbid:  entry.ClassForbid,
+			SpellID:      entry.SpellType,
+			MakeItem:     entry.MakeItem,
+			NeedSteel:    entry.NeedSteel,
+			NeedPlanks:   entry.NeedPlanks,
+			NeedCloth:    entry.NeedCloth,
+			ReqSkill:     entry.Skill,
 		})
 	}
 	return objects, nil
@@ -354,14 +389,36 @@ type spellFileExport struct {
 }
 
 type spellExport struct {
-	Name       string  `json:"name"`
-	Desc       string  `json:"desc"`
-	TargetType int     `json:"target_type"`
-	NeedsMana  int     `json:"needs_mana"`
-	HealHP     int     `json:"heal_hp"`
-	DamageHP   int     `json:"damage_hp"`
-	Cooldown   float64 `json:"cooldown"`
-	Range      int     `json:"range"`
+	Name         string  `json:"name"`
+	Desc         string  `json:"desc"`
+	TargetMsg    string  `json:"target_message"`
+	TargetType   int     `json:"target_type"`
+	NeedsMana    int     `json:"needs_mana"`
+	Cooldown     float64 `json:"cooldown"`
+	Range        int     `json:"range"`
+	AOERadius    int     `json:"aoe_radius"`
+	ChainCount   int     `json:"chain_count"`
+	HealHP       int     `json:"heal_hp"`
+	HealMan      int     `json:"heal_man"`
+	DamageHP     int     `json:"damage_hp"`
+	DamageMan    int     `json:"damage_man"`
+	GiveFood     int     `json:"give_food"`
+	GiveDrink    int     `json:"give_drink"`
+	GiveMoney    int     `json:"give_money"`
+	GiveExp      int     `json:"give_exp"`
+	Invisibility int     `json:"invisibility"`
+	Teleport     int     `json:"teleport"`
+	Resurrection int     `json:"ressurection"`
+	Paralyze     int     `json:"paralyze"`
+	StatusID     int     `json:"status_id"`
+	StatusDur    float64 `json:"status_dur"`
+	EffectType   string  `json:"effect_type"`
+	SummonName   string  `json:"summon_name"`
+	SummonBody   int     `json:"summon_body"`
+	SummonHead   int     `json:"summon_head"`
+	SummonHP     int     `json:"summon_hp"`
+	SummonDmg    int     `json:"summon_dmg"`
+	SummonCount  int     `json:"summon_count"`
 }
 
 func loadSpells(path string) ([]SpellData, error) {
@@ -371,37 +428,42 @@ func loadSpells(path string) ([]SpellData, error) {
 	}
 
 	spells := make([]SpellData, 0, len(raw.Entries))
-	for key, entry := range raw.Entries {
+	for key, e := range raw.Entries {
 		index, err := strconv.Atoi(key)
 		if err != nil {
 			continue
 		}
-
-		effect := 0
-		minEffect := 0
-		maxEffect := 0
-		switch {
-		case entry.DamageHP > 0:
-			effect = 1
-			minEffect = entry.DamageHP
-			maxEffect = entry.DamageHP
-		case entry.HealHP > 0:
-			effect = -1
-			minEffect = entry.HealHP
-			maxEffect = entry.HealHP
-		}
-
 		spells = append(spells, SpellData{
-			Index:     index,
-			Name:      entry.Name,
-			Desc:      entry.Desc,
-			SpellType: entry.TargetType,
-			Effect:    effect,
-			MinEffect: minEffect,
-			MaxEffect: maxEffect,
-			MPCost:    entry.NeedsMana,
-			Cooldown:  int(entry.Cooldown * 1000),
-			Range:     entry.Range,
+			Index:        index,
+			Name:         e.Name,
+			Desc:         e.Desc,
+			TargetMsg:    e.TargetMsg,
+			SpellType:    e.TargetType,
+			MPCost:       e.NeedsMana,
+			Cooldown:     int(e.Cooldown * 1000),
+			Range:        e.Range,
+			AOERadius:    e.AOERadius,
+			ChainCount:   e.ChainCount,
+			DamageHP:     e.DamageHP,
+			DamageMP:     e.DamageMan,
+			HealHP:       e.HealHP,
+			HealMP:       e.HealMan,
+			GiveFood:     e.GiveFood,
+			GiveDrink:    e.GiveDrink,
+			GiveMoney:    e.GiveMoney,
+			GiveExp:      e.GiveExp,
+			Invisibility: e.Invisibility,
+			Teleport:     e.Teleport != 0,
+			Resurrect:    e.Resurrection != 0,
+			Paralyze:     e.Paralyze != 0 || e.StatusID > 0,
+			StatusDur:    e.StatusDur,
+			Push:         e.EffectType == "push",
+			SummonName:   e.SummonName,
+			SummonBody:   e.SummonBody,
+			SummonHead:   e.SummonHead,
+			SummonHP:     e.SummonHP,
+			SummonDmg:    e.SummonDmg,
+			SummonCount:  e.SummonCount,
 		})
 	}
 	return spells, nil
@@ -456,6 +518,7 @@ type npcSpawnRaw struct {
 	Movement   float64   `json:"movement"`
 	Heading    float64   `json:"heading"`
 	Items      []float64 `json:"items"`
+	Abilities  []float64 `json:"abilities"`
 }
 
 // inlineNPCBaseIndex is the starting pseudo-index for inline NPC definitions
@@ -526,6 +589,9 @@ func loadNPCSpawns(path string, knownNPCs map[int]*NPCData) (map[int][]Hardcoded
 					Gold:       int(e.Gold),
 					Vendor:     len(e.Items) > 0,
 					ShopItems:  shopItems,
+				}
+				for _, id := range e.Abilities {
+					def.Abilities = append(def.Abilities, int(id))
 				}
 				result[mapID] = append(result[mapID], HardcodedSpawn{
 					X: x, Y: y, Def: def,

@@ -154,7 +154,24 @@ var _dummy_tile: Vector2i = Vector2i.ZERO
 var _dummy_char: CharData = null
 
 ## Seconds remaining for the player attack animation flash
-var _attack_anim_timer: float = 0.0
+## How long one swing takes, in seconds.
+const SWING_TIME := 0.38
+## The game's art only has weapons being carried, so a swing turns the west-facing
+## picture around the hand. weapon art -> [grip, tip] in that 21x31 picture.
+## Art 1 is a bow and 2 is empty hands: neither is swung.
+const WEAPON_GRIP := {
+	3: [Vector2(13, 18), Vector2(5, 11)],    # axe
+	4: [Vector2(16, 21), Vector2(4, 9)],     # fishing rod
+	5: [Vector2(11, 16), Vector2(2, 25)],
+	6: [Vector2(14, 20), Vector2(4, 10)],    # staff
+	7: [Vector2(11, 17), Vector2(3, 25)],
+	8: [Vector2(11, 17), Vector2(3, 25)],
+	9: [Vector2(11, 17), Vector2(3, 25)],
+	10: [Vector2(14, 20), Vector2(4, 10)],   # staff
+	11: [Vector2(11, 16), Vector2(2, 25)],
+	12: [Vector2(12, 15), Vector2(3, 24)],
+}
+const HEADING_DIR := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
 
 ## AOE aim mode: spell_id > 0 means we're waiting for a right-click ground target
 var _aoe_aim_spell: int = 0       # GROUND_AOE aim: left/right-click ground to fire
@@ -187,7 +204,8 @@ class CharData:
 	var tile_pos: Vector2i
 	var move_offset: Vector2 = Vector2.ZERO  # Float pixels for smooth NPC slide
 	var moving: bool = false
-	var attacking: bool = false   # weapon-only swing, body stays static
+	var swing: float = -1.0       # 0..1 while swinging, otherwise -1
+	var swing_art: int = 0        # weapon art being swung
 	var body_idx: int = 1
 	## Base body index before any armor/clothing override.
 	## Preserved so that unequipping armor restores the original body sprite.
@@ -202,6 +220,7 @@ class CharData:
 	var shield_anims: Array = []  # 4 x GrhAnimator
 	var char_name: String = ""
 	var is_criminal: bool = false
+	var peaceful: bool = false   # not something to fight
 
 
 # ---------------------------------------------------------------------------
@@ -224,6 +243,7 @@ func _ready() -> void:
 	Network.on_chat.connect(_on_net_chat)
 	Network.on_kicked.connect(_on_net_kicked)
 	Network.on_damage.connect(_on_net_damage)
+	Network.on_swing.connect(_start_swing)
 	Network.on_combat_state.connect(_on_net_combat_state)
 	Network.shop_list_received.connect(_on_shop_list)
 	Network.on_ability_shop.connect(_on_ability_shop_received)
@@ -270,6 +290,7 @@ func _ready() -> void:
 	# Skills panel (layer 9, legacy — still toggled with K for power users)
 	_skills_ui = preload("res://scripts/ui/skills_ui.gd").new()
 	add_child(_skills_ui)
+	_skills_ui.use_requested.connect(func(id: int): _on_context_skill(id, _skill_arg(id)))
 
 	# Spellbook (layer 9, legacy — still toggled with B for power users)
 	_spellbook_ui = preload("res://scripts/ui/spellbook_ui.gd").new()
@@ -450,7 +471,6 @@ func _load_map_at(map_id: int, spawn: Vector2i) -> void:
 	var prev_head_v := prev_player.heading    if prev_player != null else 3
 
 	cur_map_id         = map_id
-	_attack_anim_timer = 0.0
 	_tiles     = map.get("tiles", {})
 	# Trust server-provided spawn directly — server validates walkability.
 	# Only fall back to _safe_spawn for offline/debug mode.
@@ -777,22 +797,19 @@ func _build_anims(c: CharData) -> void:
 ## Add or update a character received from the server.
 func set_char(c_idx: int, body: int, head: int, weapon: int, shield: int,
 		tile: Vector2i, heading: int, name_str: String = "", hp: int = 0, max_hp: int = 0,
-		is_criminal: bool = false) -> void:
+		is_criminal: bool = false, peaceful: bool = false) -> void:
 	var c := _make_char(body, head, weapon, shield, tile, heading, hp, max_hp)
 	c.char_name = name_str
 	c.is_criminal = is_criminal
+	c.peaceful = peaceful
+	var before := _chars.get(c_idx, null) as CharData
+	if before != null:   # a change of looks must not cut a swing short
+		c.swing = before.swing
+		c.swing_art = before.swing_art
 	_chars[c_idx] = c
 	# Store combat classification so targeting can skip service/vendor NPCs.
 	if c_idx >= 10001 and not name_str.is_empty():
-		var npc_type := 1  # default: combat
-		for k in GameData.npcs:
-			var nd: Dictionary = GameData.npcs[k]
-			if nd.get("name", "") == name_str:
-				var h: bool = nd.get("hostile", 0) != 0
-				var a: bool = nd.get("attackable", 0) != 0
-				if (not h) and (not a):
-					npc_type = 0  # service NPC — not a combat target
-				break
+		var npc_type := 0 if peaceful else 1   # 0 = never a combat target
 		_map_npc_meta[c_idx] = {"npc_type": npc_type, "name": name_str, "items": []}
 
 
@@ -834,28 +851,11 @@ func _process(delta: float) -> void:
 	_advance_movement(delta)
 	_update_lighting()
 
-	# Drive player attack animation — weapon/shield swing only, body stays static.
-	# Runs BEFORE _tick_anims so flags are set before animators are ticked this frame.
-	if _attack_anim_timer > 0.0:
-		_attack_anim_timer -= delta
-		var p: CharData = _chars.get(_player_idx, null)
-		if p != null:
-			if not p.moving:
-				# Standing still: weapon swings in reverse once (last→first frame),
-				# which shows the strike coming IN rather than pulling away.
-				if not p.attacking:
-					p.attacking = true
-					var di := _hidx(p.heading)
-					for anims in [p.weapon_anims, p.shield_anims]:
-						if di < anims.size():
-							var ga := anims[di] as GrhAnimator
-							var entry := GameData.get_grh(ga.grh_index)
-							ga.frame_counter = entry.get("num_frames", 8)
-							ga.play_once     = true
-							ga.play_reverse  = true
-							ga.started       = true
-			if _attack_anim_timer <= 0.0:
-				p.attacking = false
+	for c in _chars.values() + [_dummy_char]:
+		if c != null and c.swing >= 0.0:
+			c.swing += delta / SWING_TIME
+			if c.swing >= 1.0:
+				c.swing = -1.0
 
 	# Tick walk animations + tile animations at ~30fps (original VB6 rate)
 	_anim_acc += delta
@@ -926,11 +926,6 @@ func _tick_anims() -> void:
 		if c.moving:
 			# Walking: animate body + weapon + shield
 			for anims in [c.body_anims, c.weapon_anims, c.shield_anims]:
-				if di < anims.size():
-					(anims[di] as GrhAnimator).tick()
-		elif c.attacking:
-			# Swing: only weapon + shield; body stays on standing frame
-			for anims in [c.weapon_anims, c.shield_anims]:
 				if di < anims.size():
 					(anims[di] as GrhAnimator).tick()
 	for npc_id in _map_npcs:
@@ -1196,31 +1191,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			npc_ids.append(npc_id)
 			npc_names[npc_id] = "NPC"
 
-	# Check player inventory for tools and craftable blueprints.
-	# obj_type: 48=pickaxe, 17=lumberjack axe, 16=fishing rod, 26=blacksmithing drawing
-	var has_pickaxe := false
-	var has_axe := false
-	var has_fishing_rod := false
-	var blueprint_label: String = ""   # non-empty = player has a usable blueprint
-	for inv_slot in PlayerState.inventory:
-		if (inv_slot as Dictionary).is_empty():
-			continue
-		var obj_data: Dictionary = GameData.get_object((inv_slot as Dictionary).get("obj_index", 0))
-		if obj_data.is_empty():
-			continue
-		var obj_type: int = obj_data.get("obj_type", 0)
-		if obj_type == 48:
-			has_pickaxe = true
-		if obj_type == 17:
-			has_axe = true
-		if obj_type == 16:
-			has_fishing_rod = true
-		elif obj_type == 26 and blueprint_label.is_empty():
-			# Show the output item name (make_item) so it reads "Forge Dagger" etc.
-			var out_idx: int = obj_data.get("make_item", 0)
-			var out_name: String = GameData.get_object(out_idx).get("name", "") if out_idx > 0 else ""
-			blueprint_label = out_name if not out_name.is_empty() else obj_data.get("name", "Item")
-
 	# Check for dropped ground items at this tile.
 	var ground_item: Dictionary = {}
 	for gi_id in _ground_items:
@@ -1230,150 +1200,124 @@ func _unhandled_input(event: InputEvent) -> void:
 			ground_item = {"id": gi_id, "name": obj_data.get("name", "Item"), "index": gi["obj_index"]}
 			break
 
-	# Resource proximity checks — mirrors server _has_resource_near().
-	# Server is authoritative; these just prevent showing useless menu options.
-	var _pc: CharData = _chars.get(_player_idx, null)
-	var player_tile := Vector2i(_pc.tile_pos) if _pc != null else tile
-
-	# Fishing: only show when adjacent to water tile (grh 3500).
-	if has_fishing_rod:
-		var near_water := false
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dy == 0:
-					continue
-				var td: Dictionary = _tiles.get(
-					"%d,%d" % [player_tile.y + dy, player_tile.x + dx], {})
-				var layers: Array = td.get("layers", [0])
-				if layers.size() > 0 and (layers[0] as int) == 3500:
-					near_water = true
-					break
-			if near_water:
-				break
-		if not near_water:
-			has_fishing_rod = false
-
-	# Mining: only show when an ore node (obj_type 32) is within 2 tiles.
-	if has_pickaxe:
-		var near_ore := false
-		for dy in range(-2, 3):
-			for dx in range(-2, 3):
-				var td: Dictionary = _tiles.get(
-					"%d,%d" % [player_tile.y + dy, player_tile.x + dx], {})
-				var tobj: Dictionary = td.get("obj", {})
-				if tobj.is_empty():
-					continue
-				var tobj_data: Dictionary = GameData.get_object(tobj.get("index", 0))
-				if tobj_data.get("obj_type", 0) == 32:
-					near_ore = true
-					break
-			if near_ore:
-				break
-		if not near_ore:
-			has_pickaxe = false
-
-	# Lumberjacking: only show when a wood node (obj_type 20) is within 2 tiles.
-	if has_axe:
-		var near_tree := false
-		for dy in range(-2, 3):
-			for dx in range(-2, 3):
-				var td: Dictionary = _tiles.get(
-					"%d,%d" % [player_tile.y + dy, player_tile.x + dx], {})
-				var tobj: Dictionary = td.get("obj", {})
-				if tobj.is_empty():
-					continue
-				var tobj_data: Dictionary = GameData.get_object(tobj.get("index", 0))
-				if tobj_data.get("obj_type", 0) == 20:
-					near_tree = true
-					break
-			if near_tree:
-				break
-		if not near_tree:
-			has_axe = false
-
-	# Spells are cast via the unified hotbar (aim mode), not the context menu.
-	var target_spells: Array = []
-
-	# Station crafting: scan tiles near the PLAYER for craft stations.
-	# Options appear whenever the player is within range, regardless of what tile was clicked.
-	# obj_type 50=Forge, 51=Anvil, 52=Cooking Stove, 21/34=campfire
-	const STATION_RANGE_CLIENT := 4
-	var near_forge := false
-	var near_anvil := false
-	var near_cook_station := false
-	for dy2 in range(-STATION_RANGE_CLIENT, STATION_RANGE_CLIENT + 1):
-		for dx2 in range(-STATION_RANGE_CLIENT, STATION_RANGE_CLIENT + 1):
-			var std: Dictionary = _tiles.get(
-					"%d,%d" % [player_tile.y + dy2, player_tile.x + dx2], {})
-			var raw_idx = std.get("obj", {}).get("index", 0)
-			if raw_idx == 0:
-				continue
-			var sobj_idx: int = int(raw_idx)
-			var obj_data: Dictionary = GameData.get_object(sobj_idx)
-			match int(obj_data.get("obj_type", 0)):
-				50: near_forge = true
-				51: near_anvil = true
-				21, 34, 52: near_cook_station = true
-
-	var smelt_option: bool = false      # "Smelt Ore" entry
-	var forge_label: String = ""        # "Forge <item>" entry
-	var cook_items: Array  = []         # [{name, raw_obj_index}] one entry per unique raw food type
-
-	# Forge + Anvil both nearby — check inventory for smelting / smithing ingredients
-	if near_forge and near_anvil:
-		var has_ore := false
-		var bs_blueprint_label: String = ""
-		for inv_slot2 in PlayerState.inventory:
-			var isd: Dictionary = inv_slot2 as Dictionary
-			if isd.is_empty(): continue
-			var iod: Dictionary = GameData.get_object(isd.get("obj_index", 0))
-			match int(iod.get("obj_type", 0)):
-				32: has_ore = true   # ore
-				26:  # blacksmithing drawing
-					if bs_blueprint_label.is_empty():
-						var out_idx2: int = iod.get("make_item", 0)
-						var out_name2: String = GameData.get_object(out_idx2).get("name", "") if out_idx2 > 0 else ""
-						bs_blueprint_label = out_name2 if not out_name2.is_empty() else iod.get("name", "Item")
-		if has_ore:
-			smelt_option = true
-		if not bs_blueprint_label.is_empty():
-			forge_label = bs_blueprint_label
-
-	# Cooking station nearby — check inventory for raw food
-	if near_cook_station:
-		var seen_raw: Dictionary = {}   # obj_index → true, deduplicate
-		for inv_slot2 in PlayerState.inventory:
-			var isd: Dictionary = inv_slot2 as Dictionary
-			if isd.is_empty(): continue
-			var iod: Dictionary = GameData.get_object(isd.get("obj_index", 0))
-			var raw_idx2: int = isd.get("obj_index", 0)
-			# obj_type 39 = raw fish/meat; obj_index 117 = raw meat
-			if (int(iod.get("obj_type", 0)) == 39 or raw_idx2 == 117) \
-					and not seen_raw.has(raw_idx2):
-				seen_raw[raw_idx2] = true
-				cook_items.append({
-					"name": iod.get("name", "food"),
-					"raw_obj_index": raw_idx2,
-				})
-
 	var context: Dictionary = {
 		"tile":             tile,
 		"npc_ids":          npc_ids,
 		"npc_names":        npc_names,
 		"local_char_id":    _player_idx,
-		"has_pickaxe":      has_pickaxe,
-		"has_axe":          has_axe,
-		"has_fishing_rod":  has_fishing_rod,
-		"blueprint_label":  blueprint_label,
 		"ground_item":      ground_item,
-		"target_spells":    target_spells,
-		"smelt_option":     smelt_option,
-		"forge_label":      forge_label,
-		"cook_items":       cook_items,
+		"skills":           _skills_at(tile, npc_ids, npc_names),
 	}
 	if _context_menu != null:
 		_context_menu.show_menu(mb.global_position, context)
 	get_viewport().set_input_as_handled()
+
+
+# What can be worked on. The server has the same lists (actions.go).
+const TREE_GRHS := [17, 78, 80, 82, 83, 84, 85, 86, 102, 103, 104, 124, 125, 193, 196, 197]
+const ROCK_GRH  := 24
+const WATER_GRH := 3500
+const WORK_RANGE    := 2
+const STATION_RANGE := 4
+
+
+## Skill entries for the right-click menu: what the player has the tools, material
+## and surroundings for. The server checks it all again.
+func _skills_at(tile: Vector2i, npc_ids: Array, npc_names: Dictionary) -> Array:
+	var out: Array = []
+	var by_type: Dictionary = {}     # obj_type -> [obj_index, ...] carried
+	var amount: Dictionary = {}      # obj_index -> amount carried
+	var instrument := false
+	for s in PlayerState.inventory:
+		if (s as Dictionary).is_empty():
+			continue
+		var oi: int = int(s.get("obj_index", 0))
+		var od: Dictionary = GameData.get_object(oi)
+		var ot: int = int(od.get("obj_type", 0))
+		if not by_type.has(ot):
+			by_type[ot] = []
+		if oi not in by_type[ot]:
+			by_type[ot].append(oi)
+		amount[oi] = amount.get(oi, 0) + int(s.get("amount", 1))
+		instrument = instrument or od.get("category", "") == "Instrument"
+
+	var near_tree := false
+	var near_rock := false
+	var near_water := false
+	var stations: Dictionary = {}    # obj_type -> true
+	for dy in range(-STATION_RANGE, STATION_RANGE + 1):
+		for dx in range(-STATION_RANGE, STATION_RANGE + 1):
+			var t: Dictionary = _tiles.get("%d,%d" % [cam_tile.y + dy, cam_tile.x + dx], {})
+			var st: int = int(GameData.get_object(int(t.get("obj", {}).get("index", 0))).get("obj_type", 0))
+			stations[st] = true
+			if maxi(absi(dx), absi(dy)) > WORK_RANGE:
+				continue
+			var layers: Array = t.get("layers", [])
+			near_water = near_water or (layers.size() > 0 and int(layers[0]) == WATER_GRH)
+			near_tree = near_tree or st == 20 or (layers.size() > 1 and int(layers[1]) in TREE_GRHS)
+			near_rock = near_rock or st == 32 or (layers.size() > 1 and int(layers[1]) == ROCK_GRH)
+	for gi in _ground_items.values():
+		if gi["obj_index"] == 155 and maxi(absi(gi["x"] - cam_tile.x), absi(gi["y"] - cam_tile.y)) <= STATION_RANGE:
+			stations[21] = true
+
+	var add := func(label: String, skill: int, arg: Vector2i = Vector2i.ZERO) -> void:
+		out.append({"label": label, "skill_id": skill, "arg": arg})
+
+	for id in npc_ids:
+		if id >= 10001:
+			var c := _chars.get(id, null) as CharData
+			if c == null:
+				continue
+			var who: String = npc_names.get(id, "NPC")
+			if c.peaceful:
+				add.call("Pickpocket " + who, 13, c.tile_pos)
+			elif _tameable(who):
+				add.call("Tame " + who, 18, c.tile_pos)
+		elif by_type.has(45) and _chars.has(id):
+			add.call("Bandage " + str(npc_names.get(id, "Player")), 23, (_chars[id] as CharData).tile_pos)
+
+	if by_type.has(48) and near_rock:
+		add.call("Mine", 21)
+	if by_type.has(17) and near_tree:
+		add.call("Chop Wood", 5)
+	if by_type.has(16) and near_water:
+		add.call("Fish", 20)
+	if stations.has(21) or stations.has(34) or stations.has(52):
+		for raw in by_type.get(39, []):
+			add.call("Cook " + str(GameData.get_object(raw).get("name", "food")), 1, Vector2i(raw, 0))
+
+	# [skill, drawing type, raw material, verb, allowed here, material needed, its name]
+	for craft in [
+		[9, 26, 154, "Smelt Ore", stations.has(50) and stations.has(51), "need_steel", "steel"],
+		[4, 25, 114, "Saw Planks", by_type.has(22), "need_planks", "planks"],
+		[3, 27, 152, "Prepare Cloth", by_type.has(28), "need_folded_cloth", "folded cloth"],
+	]:
+		if not craft[4]:
+			continue
+		if amount.get(craft[2], 0) >= 2:
+			add.call(craft[3], craft[0])
+		for plan in by_type.get(craft[1], []):
+			var pd: Dictionary = GameData.get_object(plan)
+			var made: String = GameData.get_object(int(pd.get("make_item", 0))).get("name", "")
+			if not made.is_empty():
+				add.call("Make %s (%d %s)" % [made, int(pd.get(craft[5], 0)), craft[6]], craft[0], Vector2i(plan, 0))
+
+	if tile == cam_tile:
+		if by_type.has(45):
+			add.call("Bandage yourself", 23, cam_tile)
+		if instrument:
+			add.call("Play music", 2)
+		if amount.get(114, 0) > 0:
+			add.call("Build a camp fire", 24)
+	return out
+
+
+func _tameable(npc_name: String) -> bool:
+	for k in GameData.npcs:
+		var nd: Dictionary = GameData.npcs[k]
+		if nd.get("name", "") == npc_name:
+			return int(nd.get("tameable", 0)) != 0
+	return false
 
 
 ## F1 = Unstuck (online) / map-1 debug jump (offline). F2-F9 = debug map jumps.
@@ -1517,14 +1461,17 @@ func _try_skill(skill_id: int) -> void:
 		return
 	# Melee / physical — fire immediately
 	if Network.state == Network.State.CONNECTED:
-		# Find nearest attackable character within melee range (server validates range+type)
+		# The selected target if there is one, otherwise the nearest enemy.
+		if _chars.has(_kb_target_id):
+			CombatSystem.use_skill(skill_id, _kb_target_id)
+			return
 		var best_id := -1
 		var best_dist := 999
 		for char_id in _chars:
 			if char_id == _player_idx:
 				continue
 			var c: CharData = _chars[char_id]
-			if not c.active:
+			if not c.active or c.peaceful or (char_id < 10001 and not c.is_criminal):
 				continue
 			var d := maxi(abs(c.tile_pos.x - cam_tile.x), abs(c.tile_pos.y - cam_tile.y))
 			if d < best_dist:
@@ -1628,15 +1575,14 @@ func _handle_input() -> void:
 	var p: CharData = _chars.get(_player_idx, null)
 
 	if dir == Vector2i.ZERO:
-		if p != null and _attack_anim_timer <= 0.0:
+		if p != null:
 			_stop_walk_anims(p)
 		return
 
 	if not _walkable(cam_tile + dir):
 		if p != null:
 			p.heading = heading
-			if _attack_anim_timer <= 0.0:
-				_stop_walk_anims(p)
+			_stop_walk_anims(p)
 		return
 
 	_try_step(dir, heading)
@@ -2319,6 +2265,15 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 	var body_d := GameData.get_body(c.body_idx)
 	var hox: int = body_d.get("head_offset_x", 0)
 	var hoy: int = body_d.get("head_offset_y", 0)
+	var swinging := c.swing >= 0.0
+	var tool := swinging and WEAPON_GRIP.has(c.swing_art)
+	if swinging:
+		# Step into the blow; lean back a little when loosing an arrow.
+		var lean: Vector2 = HEADING_DIR[di] * sin(c.swing * PI) * (-2.0 if c.swing_art == 1 else 5.0)
+		dx += roundi(lean.x)
+		dy += roundi(lean.y)
+		if tool and di == 0:
+			_draw_swing(c, dx, dy)   # facing away: the weapon is behind the body
 
 	var hgrh := GameData.get_head_grh(c.head_idx, di)
 	if hgrh > 0:
@@ -2327,8 +2282,43 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 		_draw_animator(c.body_anims[di] as GrhAnimator, dx, dy)
 	if di < c.shield_anims.size():
 		_draw_animator(c.shield_anims[di] as GrhAnimator, dx, dy)
-	if di < c.weapon_anims.size():
+	if tool:
+		if di != 0:
+			_draw_swing(c, dx, dy)
+	elif di < c.weapon_anims.size():
 		_draw_animator(c.weapon_anims[di] as GrhAnimator, dx, dy)
+
+
+## Draw the weapon sweeping through an arc in front of the character.
+func _draw_swing(c: CharData, dx: int, dy: int) -> void:
+	var walk: Array = GameData.get_weapon_anim(c.swing_art).get("walk", [0, 0, 0, 0])
+	var fd := GameData.get_grh_frame(walk[3], 0)
+	var tex: Texture2D = tex_cache.get_texture(fd.get("file_num", 0))
+	if tex == null:
+		return
+	const SIZE := 1.35
+	var di := _hidx(c.heading)
+	var grip: Vector2 = WEAPON_GRIP[c.swing_art][0]
+	var blade: Vector2 = WEAPON_GRIP[c.swing_art][1] - grip
+	var hand: Vector2 = Vector2(dx + 16, dy + 17) + HEADING_DIR[di] * 6.0
+	var facing: float = HEADING_DIR[di].angle()
+	var side := -1.0 if di == 3 else 1.0          # always from above when seen from the side
+	var sweep := smoothstep(0.15, 0.65, c.swing)  # a short wind-up, the blow, a follow-through
+	var from := facing - side * 1.9
+	var angle := from + side * 3.1 * sweep
+	if sweep > 0.0 and c.swing < 0.9:
+		var tail := maxf(0.0, sweep - 0.55)
+		draw_arc(hand, blade.length() * SIZE, from + side * 3.1 * tail, angle, 12,
+				Color(1.0, 1.0, 1.0, 0.55 * (0.9 - c.swing)), 3.0)
+	var t := Transform2D(angle, hand) \
+			* Transform2D(0.0, Vector2(SIZE, -SIZE * side), 0.0, Vector2.ZERO) \
+			* Transform2D(-blade.angle(), Vector2.ZERO) \
+			* Transform2D(0.0, -grip)
+	var size := Vector2(fd.get("pixel_width", 21), fd.get("pixel_height", 31))
+	draw_set_transform_matrix(t)
+	draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size),
+			Rect2(Vector2(fd.get("sx", 0), fd.get("sy", 0)), size))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 
@@ -2537,7 +2527,7 @@ func _on_net_world_state(map_id: int, x: int, y: int) -> void:
 ## Server sent full char data (spawn or update).
 func _on_net_set_char(char_id: int, body: int, head: int, weapon: int, shield: int,
 		x: int, y: int, heading: int, hp: int, max_hp: int, _char_name: String,
-		_is_criminal: bool = false) -> void:
+		_is_criminal: bool = false, _peaceful: bool = false) -> void:
 	if char_id == Network.local_char_id:
 		# This is us — update our CharData but don't move the camera;
 		# camera is already positioned by local prediction.
@@ -2561,10 +2551,10 @@ func _on_net_set_char(char_id: int, body: int, head: int, weapon: int, shield: i
 		return
 	elif _death_screen != null and _death_screen.is_open():
 		# Death screen is blocking the map load — buffer this char for replay after respawn.
-		_pending_set_chars.append([char_id, body, head, weapon, shield, x, y, heading, hp, max_hp, _char_name, _is_criminal])
+		_pending_set_chars.append([char_id, body, head, weapon, shield, x, y, heading, hp, max_hp, _char_name, _is_criminal, _peaceful])
 	else:
 		# Another player/NPC entering our visible area.
-		set_char(char_id, body, head, weapon, shield, Vector2i(x, y), heading, _char_name, hp, max_hp, _is_criminal)
+		set_char(char_id, body, head, weapon, shield, Vector2i(x, y), heading, _char_name, hp, max_hp, _is_criminal, _peaceful)
 
 
 ## Server moved a character to a new tile.
@@ -2576,6 +2566,10 @@ func _on_net_move_char(char_id: int, x: int, y: int, heading: int) -> void:
 			_reset_prediction()
 			_correct_position(Vector2i(x, y))
 	elif _predicted_maps.is_empty():
+		for args in _pending_set_chars:
+			if args[0] == char_id:
+				args[5] = x
+				args[6] = y
 		move_char_to(char_id, Vector2i(x, y))
 		# Update heading on the char
 		var c := _chars.get(char_id, null) as CharData
@@ -2585,6 +2579,7 @@ func _on_net_move_char(char_id: int, x: int, y: int, heading: int) -> void:
 
 ## Server removed a character (logout, out of range, death).
 func _on_net_remove_char(char_id: int) -> void:
+	_pending_set_chars = _pending_set_chars.filter(func(a): return a[0] != char_id)
 	if _kb_target_id == char_id:
 		_kb_target_id = 0
 		queue_redraw()
@@ -2685,7 +2680,7 @@ func _on_death_respawn_confirmed() -> void:
 	for args in _pending_set_chars:
 		set_char(args[0], args[1], args[2], args[3], args[4],
 				Vector2i(args[5], args[6]), args[7], args[10], args[8], args[9],
-				args[11] if args.size() > 11 else false)
+				args[11], args[12])
 	_pending_set_chars.clear()
 
 
@@ -2842,25 +2837,28 @@ func _get_entity_tile(entity_id: int) -> Vector2i:
 # Equipment changed handler
 # ---------------------------------------------------------------------------
 
-## Trigger a brief weapon-swing animation when any skill fires.
+## Offline practice only: online, the server says when a swing really happened.
 func _on_skill_used(_skill_id: int, target_id: int) -> void:
-	_attack_anim_timer = 0.4   # seconds; covers ~12 walk-anim frames at 30fps
-	# Spawn local arrow projectile when using a ranged weapon
-	var wpn_idx: int = PlayerState.get_equipped("weapon")
-	if wpn_idx > 0:
-		var wpn_data: Dictionary = GameData.get_object(wpn_idx)
-		if wpn_data.get("category", "") == "Archery":
-			var from_pos: Vector2 = _entity_world_pos(_player_idx)
-			var to_pos: Vector2   = _entity_world_pos(target_id)
-			if to_pos != Vector2.ZERO and from_pos != Vector2.ZERO:
-				var dist: float = from_pos.distance_to(to_pos)
-				var flight_time: float = clampf(dist / (12.0 * TILE), 0.15, 0.9)
-				# Arrow: warm gold color; crossbow bolt: cool steel-blue
-				var proj_col := Color(0.85, 0.72, 0.30)
-				_spell_effects.append({
-					"type": "proj", "from": from_pos, "to": to_pos,
-					"color": proj_col, "timer": flight_time, "max_timer": flight_time
-				})
+	if Network.state != Network.State.CONNECTED:
+		_start_swing(_player_idx, target_id, 0)
+
+
+## Show a character attacking, or working with a tool.
+func _start_swing(attacker_id: int, target_id: int, art: int) -> void:
+	var c := _chars.get(attacker_id, null) as CharData
+	if c == null:
+		return
+	c.swing = 0.0
+	c.swing_art = art if art > 0 else c.weapon_idx
+	if target_id == 0 or target_id == attacker_id or c.moving or not (_chars.has(target_id) or target_id == -1):
+		return
+	var d: Vector2i = _get_entity_tile(target_id) - c.tile_pos
+	if d == Vector2i.ZERO:
+		return
+	if absi(d.x) >= absi(d.y):
+		c.heading = 2 if d.x > 0 else 4
+	else:
+		c.heading = 3 if d.y > 0 else 1
 
 
 ## Rebuild player character animations when equipment changes (e.g. after equipping a weapon).
@@ -2905,6 +2903,12 @@ func _on_equipment_changed() -> void:
 # ---------------------------------------------------------------------------
 # Context menu signal handlers
 # ---------------------------------------------------------------------------
+
+## The argument for a skill used from the skills window: crafts and cooking choose
+## for themselves, the rest work on whoever stands closest.
+func _skill_arg(skill_id: int) -> Vector2i:
+	return Vector2i.ZERO if skill_id in [1, 3, 4, 9] else cam_tile
+
 
 func _on_context_skill(skill_id: int, tile: Vector2i) -> void:
 	## Right-click skill use: send to server when online, or print to chat offline.

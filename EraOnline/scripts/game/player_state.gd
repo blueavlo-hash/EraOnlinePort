@@ -439,6 +439,7 @@ func _rebuild_equipment_from_inventory() -> void:
 			equipment[slot] = s["obj_index"]
 
 
+## Where an item is worn. The server uses the same rule (gear.go, gearSlotOf).
 func _get_equip_slot(obj_data: Dictionary) -> String:
 	# ObjType 24 = OBJTYPE_SHIELD in VB6 (category stored as "Armor" in OBJ.dat)
 	if obj_data.get("obj_type", 0) == 24:
@@ -446,15 +447,18 @@ func _get_equip_slot(obj_data: Dictionary) -> String:
 	# ObjType 14 = OBJTYPE_HELMET; equipping changes body animation via clothing_type
 	if obj_data.get("obj_type", 0) == 14:
 		return "helmet"
+	var obj_type: int = obj_data.get("obj_type", 0)
+	if obj_type == 18:
+		return ""   # arrows are used, not worn
 	match obj_data.get("category", ""):
 		"Weapon", "Archery": return "weapon"
+		"Instrument":
+			if obj_type == 2:
+				return "weapon"
 	# Clothing (obj_type 15) and Armor (obj_type 3): any non-zero clothing_type
 	# means equipping changes the body sprite via that clothing_type index.
 	# OBJ2 "Armour" has clothing_type=0 but category="Armor" and obj_type=3.
-	var obj_type: int = obj_data.get("obj_type", 0)
 	if obj_type == 15 or obj_type == 3:
-		return "armor"
-	if obj_data.get("clothing_type", 0) > 0:
 		return "armor"
 	return ""
 

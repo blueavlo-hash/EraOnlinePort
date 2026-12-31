@@ -2,7 +2,6 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const https = require('https')
-const http = require('http')
 const net = require('net')
 const crypto = require('crypto')
 const { spawn } = require('child_process')
@@ -308,24 +307,22 @@ ipcMain.handle('get-news', async () => {
 ipcMain.on('open-url', (_event, url) => shell.openExternal(url))
 
 // ---------------------------------------------------------------------------
-// Helper: plain HTTP POST to the game server's API port (PORT+1 = 6970)
+// Helper: POST to the account API. Always HTTPS with a checked certificate:
+// these requests carry the player's password.
 // ---------------------------------------------------------------------------
-function gameApiPost(serverAddr, serverPort, path, bodyObj) {
+const API_BASE = 'https://jhk789poop.com/eraonline'
+
+function gameApiPost(path, bodyObj) {
   return new Promise((resolve) => {
     const bodyStr = JSON.stringify(bodyObj)
-    const apiPort = (parseInt(serverPort) || 6969) + 1
-    const host    = serverAddr || '5.78.207.11'
     const options = {
-      hostname: host,
-      port:     apiPort,
-      path:     path,
       method:   'POST',
       headers: {
         'Content-Type':   'application/json',
         'Content-Length': Buffer.byteLength(bodyStr),
       },
     }
-    const req = http.request(options, (res) => {
+    const req = https.request(API_BASE + path, options, (res) => {
       let data = ''
       res.on('data', (chunk) => { data += chunk })
       res.on('end', () => {
@@ -343,22 +340,22 @@ function gameApiPost(serverAddr, serverPort, path, bodyObj) {
 // ---------------------------------------------------------------------------
 // IPC: register a new account via game server HTTP API
 // ---------------------------------------------------------------------------
-ipcMain.handle('register-account', async (_event, { username, password, serverAddr, serverPort }) => {
-  return gameApiPost(serverAddr, serverPort, '/api/register', { username, password })
+ipcMain.handle('register-account', async (_event, { username, password }) => {
+  return gameApiPost('/api/register', { username, password })
 })
 
 // ---------------------------------------------------------------------------
 // IPC: verify credentials via game server HTTP API (pre-launch check)
 // ---------------------------------------------------------------------------
-ipcMain.handle('verify-account', async (_event, { username, password, serverAddr, serverPort }) => {
-  return gameApiPost(serverAddr, serverPort, '/api/login', { username, password })
+ipcMain.handle('verify-account', async (_event, { username, password }) => {
+  return gameApiPost('/api/login', { username, password })
 })
 
 // ---------------------------------------------------------------------------
 // IPC: get a single-use launcher auth token from the game server
 // ---------------------------------------------------------------------------
-ipcMain.handle('get-auth-token', async (_event, { username, password, serverAddr, serverPort }) => {
-  return gameApiPost(serverAddr, serverPort, '/api/auth/token', { username, password })
+ipcMain.handle('get-auth-token', async (_event, { username, password }) => {
+  return gameApiPost('/api/auth/token', { username, password })
 })
 
 // ---------------------------------------------------------------------------

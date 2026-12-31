@@ -176,7 +176,7 @@ async function doRegister() {
   playBtn.disabled = true
   setAuthStatus('Creating account...', 'var(--text-dim)')
 
-  const result = await api.registerAccount({ username, password, serverAddr: SERVER_ADDR, serverPort: SERVER_PORT })
+  const result = await api.registerAccount({ username, password })
 
   btnCreateAcct.disabled = false
   playBtn.disabled = false
@@ -473,7 +473,7 @@ async function doLogin() {
   setPlayBtn('launching')
   setAuthStatus('Verifying...', 'var(--text-dim)')
 
-  const result = await api.verifyAccount({ username, password, serverAddr: SERVER_ADDR, serverPort: SERVER_PORT })
+  const result = await api.verifyAccount({ username, password })
 
   if (!result.ok) {
     setPlayBtn(_manifest && !_needsUpdate ? 'login' : 'checking')
@@ -570,7 +570,7 @@ document.getElementById('inp-password').addEventListener('keydown', (e) => {
     document.getElementById('chk-remember').checked = true
     _savedCreds = { username, password }
     // Auto-verify in background — show logged-in state if still valid
-    api.verifyAccount({ username, password, serverAddr: SERVER_ADDR, serverPort: SERVER_PORT })
+    api.verifyAccount({ username, password })
       .then(r => { if (r.ok) showLoggedIn(r.username || username, r.characters || []) })
       .catch(() => {})
   } catch {}

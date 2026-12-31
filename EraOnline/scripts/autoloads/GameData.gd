@@ -30,6 +30,8 @@ func _load_all_data() -> void:
 
 	grh_data    = _load_json("grh_data.json").get("entries", {})
 	objects     = _load_json("objects.json").get("entries", {})
+	for obj in objects.values():
+		obj["value"] = int(obj.get("value", 0))   # stored as text in the file
 	npcs        = _load_json("npcs.json").get("entries", {})
 	spells      = _load_json("spells.json").get("entries", {})
 	bodies      = _load_json("bodies.json").get("entries", {})

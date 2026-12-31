@@ -104,6 +104,7 @@ enum MsgType {
 	S_COMBAT_STATE   = 0x0220,  # in_combat:u8, target_id:i32, swing_cd_ms:u16
 	S_SWING_READY    = 0x0221,  # (no payload) — swing timer expired, attack available
 	S_FLEE_RESULT    = 0x0222,  # success:u8
+	S_SWING          = 0x0224,  # attacker:i32, target:i32 (0 = none), art:u8 (0 = weapon in hand)
 	S_STATUS_EFFECT  = 0x0223,  # target_id:i32, effect_id:u8, duration_ms:u16 (0=clear)
 	S_XP_GAIN        = 0x0215,  # i32 xp_gained
 	S_LEVEL_UP       = 0x0216,  # u8 new_level
@@ -260,7 +261,7 @@ enum MsgType {
 # Protocol constants
 # ---------------------------------------------------------------------------
 
-const PROTOCOL_VERSION  : int = 2
+const PROTOCOL_VERSION  : int = 3
 const NONCE_SIZE        : int = 16
 const HMAC_SIZE         : int = 16    # Truncated HMAC-SHA256 (128-bit tag)
 const PREAUTH_HDR_SIZE  : int = 4     # u16 type + u16 len

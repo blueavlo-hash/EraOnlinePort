@@ -68,6 +68,7 @@ const (
 	MsgSCombatState uint16 = 0x0220 // in_combat:u8, target_id:i32, swing_cd_ms:u16
 	MsgSSwingReady  uint16 = 0x0221 // (no payload) — swing cooldown expired
 	MsgSFleeResult  uint16 = 0x0222 // success:u8
+	MsgSSwing       uint16 = 0x0224 // attacker:i32, target:i32 (0 = none), art:u8 (0 = the weapon in hand)
 
 	MsgSPong        uint16 = 0x02FF // timestamp_ms:i64
 	MsgSKick        uint16 = 0x0F00 // reason:str
@@ -226,7 +227,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 2
+	ProtocolVersion  = 3
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)

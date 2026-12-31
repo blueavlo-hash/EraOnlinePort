@@ -2,6 +2,7 @@ package world
 
 import (
 	"math/rand"
+	"time"
 
 	"github.com/blueavlo-hash/eraonline-server/internal/gamedata"
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
@@ -29,11 +30,22 @@ type NPC struct {
 	RespawnTicks   int // ticks until respawn (0 = alive)
 
 	// Combat.
-	CombatCooldown int // ticks remaining
+	CombatCooldown int   // ticks remaining
 	Target         int32 // player instance ID (0=none)
 
-	// Wander / patrol.
+	Effects   effects
+	CalmTicks int // will not pick a fight until this runs out
+
+	// Movement.
 	WanderTimer int
+	path        []uint8 // steps left of a way round an obstacle
+	pathWait    int     // before looking for a way round again
+
+	// Companions: tamed or summoned creatures.
+	OwnerID  int32
+	PetTicks int // ticks until it leaves
+
+	robbedUntil time.Time
 
 	// Addiction loop flags.
 	IsBoss     bool // spawned by boss timer
@@ -73,6 +85,8 @@ func (n *NPC) BuildSetChar() []byte {
 	w.WriteI16(int16(n.HP))
 	w.WriteI16(int16(n.MaxHP))
 	w.WriteStr(n.Def.Name)
+	// Flags: 1 = criminal, 2 = not something to fight.
+	w.WriteU8(b2u(n.OwnerID != 0 || !(n.Def.Attackable || n.Def.Hostile)) * 2)
 	return w.Bytes()
 }
 

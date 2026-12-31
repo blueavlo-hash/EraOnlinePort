@@ -59,7 +59,7 @@ func use_skill(skill_id: int, target_id: int) -> void:
 	if Network.state != Network.State.CONNECTED:
 		_apply_offline(skill_id, target_id, ab)
 	else:
-		Network.send_attack(target_id)
+		Network.send_attack(target_id, skill_id)
 	skill_used.emit(skill_id, target_id)
 
 

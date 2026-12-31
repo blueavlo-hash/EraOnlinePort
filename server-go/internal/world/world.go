@@ -23,26 +23,29 @@ import (
 // Addiction loop definitions
 // ---------------------------------------------------------------------------
 
+// A boss is a much stronger version of an ordinary monster.
 type bossDef struct {
 	MapID         int
 	NPCIndex      int
 	Name          string
 	SpawnInterval float64 // seconds between spawns
+	HP, Level     int
+	Gold, XP      int
 }
 
 var bossDefs = []bossDef{
-	{3,   47, "The Dark Stalker",   3600},
-	{18,  53, "The Alpha Wolf",     4500},
-	{80,  55, "The Iron Golem",     5400},
-	{115, 45, "The Serpent Queen",  6300},
-	{140, 51, "The Gremlin Warlord",7200},
+	{3, 525, "The Dark Stalker", 3600, 1500, 12, 600, 1500},
+	{18, 500, "The Alpha Wolf", 4500, 1800, 15, 800, 2000},
+	{80, 533, "The Iron Golem", 5400, 2200, 20, 1000, 2600},
+	{115, 501, "The Serpent Queen", 6300, 2600, 22, 1200, 3200},
+	{140, 511, "The Gremlin Warlord", 7200, 3000, 25, 1500, 4000},
 }
 
-// worldEventWaves maps map IDs to NPC indices that spawn during an invasion.
+// worldEventWaves maps map IDs to the monsters that attack during an invasion.
 var worldEventWaves = map[int][]int{
-	3:  {47, 47, 48, 48},
-	18: {53, 53, 47, 48},
-	80: {51, 51, 55, 47},
+	3:  {502, 502, 526, 526},
+	18: {526, 526, 521, 502},
+	80: {521, 521, 523, 526},
 }
 
 type tourneyScore struct {
@@ -95,10 +98,10 @@ type Config struct {
 
 // World is the single-goroutine world state machine.
 type World struct {
-	cfg        Config
-	db         *db.DB
-	gameData   *gamedata.GameData
-	log        *slog.Logger
+	cfg      Config
+	db       *db.DB
+	gameData *gamedata.GameData
+	log      *slog.Logger
 
 	// Inbox receives messages from all conn goroutines.
 	Inbox chan ClientMsg
@@ -109,15 +112,21 @@ type World struct {
 	connToInstance map[uint64]int32
 
 	// NPCs: instanceID → *NPC
-	npcs         map[int32]*NPC
-	nextNPCID    int32
+	npcs      map[int32]*NPC
+	nextNPCID int32
 
 	// Next player instance ID (1–9999, wraps).
 	nextPlayerID int32
 
+	// npcAt counts living NPCs on each {map, x, y}, so they do not stack up.
+	npcAt map[[3]int]int
+
+	// opened holds when a picked strongbox fills up again.
+	opened map[[3]int]time.Time
+
 	// Ground items.
-	groundItems   map[int16]*GroundItem
-	nextGroundID  int16
+	groundItems  map[int16]*GroundItem
+	nextGroundID int16
 
 	// Day/night: minutes elapsed (0–1439) in the current in-game day.
 	gameMinutes float64
@@ -176,26 +185,28 @@ type GroundItem struct {
 // New creates a new World. Call Run() to start the game loop.
 func New(cfg Config, database *db.DB, gd *gamedata.GameData, log *slog.Logger) *World {
 	return &World{
-		cfg:            cfg,
-		db:             database,
-		gameData:       gd,
-		log:            log,
-		Inbox:          make(chan ClientMsg, 4096),
-		players:        make(map[int32]*Player),
-		connToInstance: make(map[uint64]int32),
-		npcs:           make(map[int32]*NPC),
-		nextNPCID:      npcInstanceBase,
-		nextPlayerID:  1,
-		groundItems:   make(map[int16]*GroundItem),
+		cfg:              cfg,
+		db:               database,
+		gameData:         gd,
+		log:              log,
+		Inbox:            make(chan ClientMsg, 4096),
+		players:          make(map[int32]*Player),
+		connToInstance:   make(map[uint64]int32),
+		npcs:             make(map[int32]*NPC),
+		npcAt:            make(map[[3]int]int),
+		opened:           make(map[[3]int]time.Time),
+		nextNPCID:        npcInstanceBase,
+		nextPlayerID:     1,
+		groundItems:      make(map[int16]*GroundItem),
 		pendingTrades:    make(map[int32]int32),
 		duels:            make(map[int32]*DuelState),
 		pendingDuels:     make(map[int32]int32),
 		signs:            make(map[string]*WorldSign),
 		pendingMarriages: make(map[int32]int32),
 		gameMinutes:      480, // start at 8:00 AM so players don't spawn into darkness
-		bossTimers:    make(map[int]float64),
-		bossInstances: make(map[int]int32),
-		tourneyScores: make(map[int32]tourneyScore),
+		bossTimers:       make(map[int]float64),
+		bossInstances:    make(map[int]int32),
+		tourneyScores:    make(map[int32]tourneyScore),
 	}
 }
 
@@ -208,7 +219,6 @@ func (w *World) Run(ctx context.Context) error {
 	autosave := time.NewTicker(w.cfg.AutosaveInterval)
 	defer autosave.Stop()
 
-	combatTicksPerAttack := w.cfg.CombatTickMS / w.cfg.TickRateMS
 	timeIncPerTick := 1440.0 / float64(w.cfg.DayLengthSeconds*1000/w.cfg.TickRateMS)
 
 	w.log.Info("world loop started", "tick_ms", w.cfg.TickRateMS)
@@ -229,7 +239,7 @@ func (w *World) Run(ctx context.Context) error {
 		// Drain inbox before ticking — keeps latency low.
 		case <-ticker.C:
 			w.drainInbox()
-			w.guard("tick", func() { w.tick(timeIncPerTick, combatTicksPerAttack) })
+			w.guard("tick", func() { w.tick(timeIncPerTick) })
 
 		case <-autosave.C:
 			w.saveAll(ctx)
@@ -345,8 +355,6 @@ func (w *World) handleMsg(msg ClientMsg) {
 		w.handleEnchant(p, msg.Payload)
 	case proto.MsgCLeaderboardReq:
 		w.handleLeaderboardReq(p, msg.Payload)
-	case proto.MsgCBuySpell:
-		w.handleBuySpell(p, msg.Payload)
 	case proto.MsgCLearnAbility:
 		w.handleLearnAbility(p, msg.Payload)
 	case proto.MsgCSaveHotbar:
@@ -406,6 +414,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 		SendSeq: info.InitSendSeq,
 	}
 	p.FromCharData(cd, connID, instanceID, info.SendCh)
+	p.grantBasics()
 
 	w.players[instanceID] = p
 	w.connToInstance[connID] = instanceID
@@ -422,6 +431,8 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 		wr.WriteI32(instanceID)
 		w.sendTo(p, proto.MsgSWorldState, wr.Bytes())
 	}
+
+	w.refreshGear(p)
 
 	// Send their full stat set.
 	w.sendTo(p, proto.MsgSStats, p.BuildStats())
@@ -467,10 +478,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 		w.sendTo(p, proto.MsgSTimeOfDay, wr.Bytes())
 	}
 
-	// Announce arrival to everyone on map.
-	setCharPayload := p.BuildSetChar()
-	w.broadcastMap(p.MapID, proto.MsgSSetChar, setCharPayload, instanceID)
-
+	w.showMove(p)
 	w.sendMapContents(p)
 
 	// Send karma state.
@@ -510,6 +518,9 @@ func (w *World) handleLeave(connID uint64) {
 	// Clean up social state.
 	w.cancelDuel(p)
 	w.releaseCarry(p)
+	w.cancelTrade(p, "The other player has left.")
+	w.removePets(p)
+	delete(w.pendingTrades, p.InstanceID)
 	// Remove any pending challenge or proposal from this player.
 	delete(w.pendingDuels, p.InstanceID)
 	delete(w.pendingMarriages, p.InstanceID)
@@ -522,7 +533,7 @@ func (w *World) handleLeave(connID uint64) {
 	}
 
 	// Broadcast removal.
-	w.broadcastMap(p.MapID, proto.MsgSRemoveChar, buildRemoveChar(instanceID), instanceID)
+	w.hideEntity(instanceID)
 
 	delete(w.players, instanceID)
 	delete(w.connToInstance, connID)
@@ -530,7 +541,7 @@ func (w *World) handleLeave(connID uint64) {
 }
 
 // tick runs one world tick: NPC AI, regen, day/night.
-func (w *World) tick(timeIncPerTick float64, combatTicksPerAttack int) {
+func (w *World) tick(timeIncPerTick float64) {
 	w.gameMinutes += timeIncPerTick
 	if w.gameMinutes >= 1440 {
 		w.gameMinutes -= 1440
@@ -544,9 +555,11 @@ func (w *World) tick(timeIncPerTick float64, combatTicksPerAttack int) {
 		w.broadcastAll(proto.MsgSTimeOfDay, wr.Bytes())
 	}
 
+	deltaSec := float64(w.cfg.TickRateMS) / 1000.0
+
 	// NPC AI tick.
 	for _, npc := range w.npcs {
-		w.tickNPC(npc, combatTicksPerAttack)
+		w.tickNPC(npc, deltaSec)
 	}
 
 	// Periodic gameplay tips (~10 min real time = 2400 ticks at 250ms/tick).
@@ -563,25 +576,23 @@ func (w *World) tick(timeIncPerTick float64, combatTicksPerAttack int) {
 
 	// Player vitals, regen, combat cooldown, status effects, and poison.
 	w.regenTicks++
-	runRegen := w.regenTicks%20 == 0 // Gap 9: regen fires every 20 ticks (5 seconds)
-	deltaSec := float64(w.cfg.TickRateMS) / 1000.0
+	runRegen := w.regenTicks%20 == 0 // every 5 seconds
 	for _, p := range w.players {
 		// Decrement combat cooldown; notify player when swing is ready.
 		if p.CombatCooldown > 0 {
 			p.CombatCooldown--
 			if p.CombatCooldown == 0 {
-				p.InCombat = false
 				w.sendTo(p, proto.MsgSSwingReady, nil)
 				w.sendCombatState(p)
 			}
 		}
-		w.tickStatusEffects(p, deltaSec)
+		w.tickTimers(p)
+		w.tickPlayerEffects(p, deltaSec)
 		w.tickVitals(p)
 		if runRegen {
 			w.tickPlayerRegen(p)
 		}
 	}
-	w.tickPoison()
 
 	// Skill action timers.
 	w.tickSkillActions()
@@ -590,10 +601,7 @@ func (w *World) tick(timeIncPerTick float64, combatTicksPerAttack int) {
 	for id, gi := range w.groundItems {
 		gi.Timeout--
 		if gi.Timeout <= 0 {
-			wr := proto.NewWriter(2)
-			wr.WriteI16(gi.ID)
-			w.broadcastMap(gi.MapID, proto.MsgSGroundItemRemove, wr.Bytes(), -1)
-			delete(w.groundItems, id)
+			w.removeGroundItem(id)
 		}
 	}
 
@@ -613,224 +621,106 @@ func (w *World) tick(timeIncPerTick float64, combatTicksPerAttack int) {
 	w.tickDuels(deltaSec)
 }
 
-// tickNPC runs one AI step for an NPC.
-func (w *World) tickNPC(npc *NPC, combatTicksPerAttack int) {
-	if npc.Dead {
-		if npc.RespawnTicks < 0 {
-			return // boss/event NPC — managed externally
-		}
-		npc.RespawnTicks--
-		if npc.RespawnTicks <= 0 {
-			w.respawnNPC(npc)
-		}
-		return
-	}
-
-	if npc.CombatCooldown > 0 {
-		npc.CombatCooldown--
-	}
-
-	// Hostile NPCs: find nearby players.
-	if npc.Def.Hostile && npc.Target == 0 {
-		for _, p := range w.players {
-			if p.MapID != npc.MapID {
-				continue
-			}
-			dx := p.X - npc.X
-			dy := p.Y - npc.Y
-			// Gap 13: aggro range = 8 tiles (Chebyshev distance).
-			if iabs(dx) <= 8 && iabs(dy) <= 8 {
-				npc.Target = p.InstanceID
-				break
-			}
+// tickTimers counts down a player's temporary states.
+func (w *World) tickTimers(p *Player) {
+	for _, t := range []*int{&p.fleeTicks, &p.parryTicks} {
+		if *t > 0 {
+			*t--
 		}
 	}
-
-	// Attack target if in range.
-	if npc.Target != 0 && npc.CombatCooldown == 0 {
-		target, ok := w.players[npc.Target]
-		if !ok || target.MapID != npc.MapID {
-			npc.Target = 0
-		} else {
-			dx := target.X - npc.X
-			dy := target.Y - npc.Y
-			// Attack range = 1 tile (Chebyshev).
-			if iabs(dx) <= 1 && iabs(dy) <= 1 {
-				w.npcAttackPlayer(npc, target)
-				// Gap 14: NPC attack cooldown = 6 ticks (1.5 seconds at 4 TPS).
-				npc.CombatCooldown = 6
-			} else {
-				// Chase target.
-				w.moveNPCToward(npc, target.X, target.Y)
-			}
+	if p.InCombat {
+		if p.combatTicks--; p.combatTicks <= 0 {
+			w.leaveCombat(p)
 		}
-	} else if npc.Def.Movement == 1 { // wandering movement
-		npc.WanderTimer--
-		if npc.WanderTimer <= 0 {
-			npc.WanderTimer = 20 + rand.Intn(40)
-			dir := wanderDirections[rand.Intn(4)]
-			dx, dy := wanderDelta(dir)
-			nx, ny := npc.X+dx, npc.Y+dy
-			if w.isTileWalkable(npc.MapID, nx, ny) {
-				npc.X = nx
-				npc.Y = ny
-				npc.Heading = dir
-				w.broadcastMap(npc.MapID, proto.MsgSMoveChar,
-					buildMoveChar(npc.InstanceID, npc.X, npc.Y, npc.Heading), -1)
-			}
+	}
+	if p.criminalTicks > 0 {
+		if p.criminalTicks--; p.criminalTicks == 0 {
+			w.say(p, "You are no longer a criminal.")
+			w.showLooks(p)
+		}
+	}
+	if p.invisTicks > 0 {
+		if p.invisTicks--; p.invisTicks == 0 && !p.hidden {
+			w.showMove(p)
+			w.showHidden(p)
+			w.say(p, "You are visible again.")
+		}
+	}
+	if p.disguiseTicks > 0 {
+		if p.disguiseTicks--; p.disguiseTicks == 0 {
+			w.showLooks(p)
+			w.say(p, "Your disguise has worn off.")
 		}
 	}
 }
 
-func (w *World) npcAttackPlayer(npc *NPC, p *Player) {
-	pDef := getObjDef(w, p.ShieldSlot) + getObjDef(w, p.ArmorSlot)
-	dmg, evaded := resolveAttack(npc.Def.MinDmg, npc.Def.MaxDmg, 0, 1, pDef, p.Level)
-	if !evaded {
-		p.HP -= dmg
-		if p.HP < 0 {
-			p.HP = 0
-		}
-	}
-	w.broadcastMap(p.MapID, proto.MsgSDamage,
-		buildDamage(p.InstanceID, int16(dmg), evaded), -1)
-
-	// Send health update.
-	{
-		wr := proto.NewWriter(6)
-		wr.WriteI16(int16(p.HP))
-		wr.WriteI16(int16(p.MP))
-		wr.WriteI16(int16(p.Stamina))
-		w.sendTo(p, proto.MsgSHealth, wr.Bytes())
-	}
-
-	if p.HP == 0 {
-		w.playerDied(p, npc.Def.Name)
-		// Gap 19: track death for the player.
-		w.checkAchievements(p, "deaths", 1)
-	}
-}
-
+// playerDied drops the player's gold and up to three carried items where they
+// fell and returns them to the spawn point.
 func (w *World) playerDied(p *Player, killerName string) {
 	w.log.Info("player died", "char", p.CharName, "killer", killerName)
 
-	// Send death packet.
 	wr := proto.NewWriter(4 + len(killerName))
 	wr.WriteStr(killerName)
 	w.sendTo(p, proto.MsgSDeath, wr.Bytes())
 
+	w.cancelTrade(p, "The trade was cancelled.")
+	w.cancelDuel(p)
 	w.releaseCarry(p)
-
-	// Capture old map BEFORE changing MapID.
-	oldMapID := p.MapID
-
-	// Gap 10: Drop ALL gold as a ground item at death location.
-	// Item 31 = Gold Coin in EO3 data.
-	if p.Gold > 0 {
-		w.spawnGroundItem(oldMapID, p.X, p.Y, 31 /* Gold Coin obj_index */, p.Gold)
-		p.Gold = 0
-	}
-
-	// Gap 10: Drop up to 3 random unequipped inventory items at death location.
-	var unequippedSlots []int
-	for i, slot := range p.Inventory {
-		if slot != nil && slot.ObjIndex > 0 && !slot.Equipped {
-			unequippedSlots = append(unequippedSlots, i)
+	w.removePets(p)
+	w.clearEffects(p)
+	w.reveal(p)
+	p.timedAction = nil
+	p.poisonBlows, p.feint = 0, false
+	p.criminalTicks = 0
+	for _, npc := range w.npcs {
+		if npc.Target == p.InstanceID {
+			npc.Target = 0
 		}
 	}
-	// Shuffle to pick random items.
-	for i := len(unequippedSlots) - 1; i > 0; i-- {
-		j := rand.Intn(i + 1)
-		unequippedSlots[i], unequippedSlots[j] = unequippedSlots[j], unequippedSlots[i]
+
+	w.dropItem(p.MapID, p.X, p.Y, goldObjIndex, p.Gold, 0)
+	p.Gold = 0
+	var loose []int
+	for i, s := range p.Inventory {
+		if s != nil && !s.Equipped {
+			loose = append(loose, i)
+		}
 	}
-	dropCount := 3
-	if len(unequippedSlots) < dropCount {
-		dropCount = len(unequippedSlots)
-	}
-	for i := 0; i < dropCount; i++ {
-		si := unequippedSlots[i]
-		slot := p.Inventory[si]
-		w.spawnGroundItem(oldMapID, p.X, p.Y, slot.ObjIndex, slot.Amount)
-		p.Inventory[si] = nil
+	rand.Shuffle(len(loose), func(i, j int) { loose[i], loose[j] = loose[j], loose[i] })
+	for _, i := range loose[:imin(3, len(loose))] {
+		s := p.Inventory[i]
+		w.dropItem(p.MapID, p.X, p.Y, s.ObjIndex, s.Amount, s.Enchant)
+		p.Inventory[i] = nil
 	}
 
-	// Notify old map of removal BEFORE updating position.
-	w.broadcastMap(oldMapID, proto.MsgSRemoveChar, buildRemoveChar(p.InstanceID), p.InstanceID)
-
-	// Respawn at spawn point.
-	p.MapID = w.cfg.SpawnMap
-	p.X = w.cfg.SpawnX
-	p.Y = w.cfg.SpawnY
-	// Gap 11: Respawn with FULL HP/MP/STA (not MaxHP/2).
-	p.HP = p.MaxHP
-	p.MP = p.MaxMP
-	p.Stamina = p.MaxStamina
-	p.InCombat = false
+	w.hideEntity(p.InstanceID)
+	p.MapID, p.X, p.Y = w.cfg.SpawnMap, w.cfg.SpawnX, w.cfg.SpawnY
+	p.HP, p.MP, p.Stamina = p.MaxHP, p.MaxMP, p.MaxStamina
+	if p.Hunger < 50 {
+		p.Hunger = 50
+	}
+	if p.Thirst < 50 {
+		p.Thirst = 50
+	}
 	p.CombatCooldown = 0
-	p.Target = 0
+	w.leaveCombat(p)
 
-	// Send world state + new char position.
-	{
-		wr2 := proto.NewWriter(12)
-		wr2.WriteI32(int32(p.MapID))
-		wr2.WriteI16(int16(p.X))
-		wr2.WriteI16(int16(p.Y))
-		wr2.WriteI32(p.InstanceID)
-		w.sendTo(p, proto.MsgSWorldState, wr2.Bytes())
-	}
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
-	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
-
-	// Announce arrival on new map.
-	w.broadcastMap(p.MapID, proto.MsgSSetChar, p.BuildSetChar(), p.InstanceID)
-
+	st := proto.NewWriter(12)
+	st.WriteI32(int32(p.MapID))
+	st.WriteI16(int16(p.X))
+	st.WriteI16(int16(p.Y))
+	st.WriteI32(p.InstanceID)
+	w.sendTo(p, proto.MsgSWorldState, st.Bytes())
+	w.sendStats(p)
+	w.sendInventory(p)
+	w.sendVitals(p)
+	w.showMove(p)
 	w.sendMapContents(p)
-}
-
-func (w *World) respawnNPC(npc *NPC) {
-	hp := npc.Def.MinHP + rand.Intn(max(1, npc.Def.MaxHP-npc.Def.MinHP+1))
-	npc.HP = hp
-	npc.MaxHP = hp
-	npc.X = npc.SpawnX
-	npc.Y = npc.SpawnY
-	npc.MapID = npc.SpawnMapID
-	npc.Dead = false
-	npc.Target = 0
-	npc.RespawnTicks = 0
-
-	w.broadcastMap(npc.MapID, proto.MsgSSetChar, npc.BuildSetChar(), -1)
-}
-
-func (w *World) moveNPCToward(npc *NPC, tx, ty int) {
-	dx := tx - npc.X
-	dy := ty - npc.Y
-	var dir uint8
-	var nx, ny int
-	if iabs(dx) >= iabs(dy) {
-		if dx > 0 {
-			dir, nx, ny = 2, npc.X+1, npc.Y
-		} else {
-			dir, nx, ny = 4, npc.X-1, npc.Y
-		}
-	} else {
-		if dy > 0 {
-			dir, nx, ny = 3, npc.X, npc.Y+1
-		} else {
-			dir, nx, ny = 1, npc.X, npc.Y-1
-		}
-	}
-	if !w.isTileWalkable(npc.MapID, nx, ny) {
-		return
-	}
-	npc.X = nx
-	npc.Y = ny
-	npc.Heading = dir
-	w.broadcastMap(npc.MapID, proto.MsgSMoveChar,
-		buildMoveChar(npc.InstanceID, nx, ny, dir), -1)
 }
 
 func (w *World) spawnAllNPCs() {
 	for _, mapData := range w.gameData.Maps {
-		for key, tile := range mapData.Tiles {
+		for pos, tile := range mapData.Tiles {
 			if tile.NPCIndex == 0 {
 				continue
 			}
@@ -838,12 +728,7 @@ func (w *World) spawnAllNPCs() {
 			if npcDef == nil {
 				continue
 			}
-			// Parse "y,x" key (pipeline stores tiles as "y,x" to match VB6 loop order).
-			var x, y int
-			fmt.Sscanf(key, "%d,%d", &y, &x)
-			npc := NewNPC(w.nextNPCID, npcDef, mapData.ID, x, y)
-			w.npcs[w.nextNPCID] = npc
-			w.nextNPCID++
+			w.addNPC(npcDef, mapData.ID, pos.X, pos.Y)
 		}
 	}
 	w.log.Info("spawned NPCs", "count", len(w.npcs))
@@ -862,9 +747,7 @@ func (w *World) spawnHardcodedNPCs() {
 			if def == nil {
 				continue
 			}
-			npc := NewNPC(w.nextNPCID, def, mapID, s.X, s.Y)
-			w.npcs[w.nextNPCID] = npc
-			w.nextNPCID++
+			w.addNPC(def, mapID, s.X, s.Y)
 			count++
 		}
 	}
@@ -879,7 +762,7 @@ func (w *World) isTileWalkable(mapID, x, y int) bool {
 	if m == nil {
 		return false
 	}
-	tile, ok := m.Tiles[fmt.Sprintf("%d,%d", y, x)]
+	tile, ok := m.Tile(x, y)
 	if !ok {
 		return true // no tile data = walkable
 	}
@@ -900,12 +783,14 @@ func (w *World) allocPlayerID() int32 {
 }
 
 func (w *World) allocGroundID() int16 {
-	id := w.nextGroundID
-	w.nextGroundID++
-	if w.nextGroundID <= 0 {
-		w.nextGroundID = 1
+	for {
+		if w.nextGroundID++; w.nextGroundID <= 0 {
+			w.nextGroundID = 1
+		}
+		if _, used := w.groundItems[w.nextGroundID]; !used {
+			return w.nextGroundID
+		}
 	}
-	return id
 }
 
 func (w *World) savePlayer(ctx context.Context, p *Player) error {
@@ -954,23 +839,34 @@ func (w *World) tickBosses(delta float64) {
 }
 
 func (w *World) trySpawnBoss(bd bossDef) {
-	npcDef := w.gameData.GetNPC(bd.NPCIndex)
-	if npcDef == nil {
+	base := w.gameData.GetNPC(bd.NPCIndex)
+	x, y, ok := w.openSpot(bd.MapID, 50, 50, 25)
+	if base == nil || !ok {
 		w.bossTimers[bd.MapID] = bd.SpawnInterval
 		return
 	}
-	// Pick a walkable spawn tile near map centre.
-	spawnX, spawnY := 50, 50
-	npc := NewNPC(w.nextNPCID, npcDef, bd.MapID, spawnX, spawnY)
+	def := *base
+	def.Name, def.Level = bd.Name, bd.Level
+	def.MinHP, def.MaxHP = bd.HP, bd.HP
+	def.MinDmg, def.MaxDmg = 8+bd.Level/2, 20+bd.Level
+	def.Gold, def.ExpReward, def.LootChance = bd.Gold, bd.XP, 1
+	def.Hostile, def.Attackable, def.Tameable = true, true, false
+	npc := w.addNPC(&def, bd.MapID, x, y)
 	npc.IsBoss = true
-	w.npcs[w.nextNPCID] = npc
-	w.bossInstances[bd.MapID] = w.nextNPCID
-	w.nextNPCID++
+	w.bossInstances[bd.MapID] = npc.InstanceID
+	w.broadcastAll(proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s has appeared %s!", bd.Name, w.whereIs(bd.MapID, x, y))))
+}
 
-	wr := proto.NewWriter(64)
-	wr.WriteStr(fmt.Sprintf("A powerful %s has appeared on map %d!", bd.Name, bd.MapID))
-	w.broadcastAll(proto.MsgSServerMsg, wr.Bytes())
-	w.broadcastMap(bd.MapID, proto.MsgSSetChar, npc.BuildSetChar(), -1)
+// openSpot finds a random free tile within r of a point from which it is
+// possible to walk around.
+func (w *World) openSpot(mapID, cx, cy, r int) (x, y int, ok bool) {
+	for i := 0; i < 200; i++ {
+		x, y = cx-r+rand.Intn(2*r+1), cy-r+rand.Intn(2*r+1)
+		if w.isTileWalkable(mapID, x, y) && w.npcAt[[3]int{mapID, x, y}] == 0 && w.reachable(mapID, x, y) >= unstuckRegionCap {
+			return x, y, true
+		}
+	}
+	return 0, 0, false
 }
 
 // clearBossInstance checks if a dying NPC is a boss and resets its slot.
@@ -1028,14 +924,18 @@ func (w *World) startWorldEvent() {
 		if def == nil {
 			continue
 		}
-		spawnX := 40 + rand.Intn(20)
-		spawnY := 40 + rand.Intn(20)
-		npc := NewNPC(w.nextNPCID, def, mapID, spawnX, spawnY)
+		x, y, ok := w.openSpot(mapID, 50, 50, 15)
+		if !ok {
+			continue
+		}
+		fighter := *def
+		fighter.Hostile = true
+		npc := w.addNPC(&fighter, mapID, x, y)
 		npc.IsEventNPC = true
-		w.npcs[w.nextNPCID] = npc
-		w.worldEventNPCs = append(w.worldEventNPCs, w.nextNPCID)
-		w.nextNPCID++
-		w.broadcastMap(mapID, proto.MsgSSetChar, npc.BuildSetChar(), -1)
+		w.worldEventNPCs = append(w.worldEventNPCs, npc.InstanceID)
+	}
+	if len(w.worldEventNPCs) == 0 {
+		return
 	}
 
 	w.worldEventActive = true
@@ -1044,11 +944,11 @@ func (w *World) startWorldEvent() {
 
 	wr := proto.NewWriter(32)
 	wr.WriteStr("Invasion!")
-	wr.WriteStr(fmt.Sprintf("Map %d", mapID))
+	wr.WriteStr(w.placeName(mapID))
 	w.broadcastAll(proto.MsgSWorldEventStart, wr.Bytes())
 
 	msg := proto.NewWriter(64)
-	msg.WriteStr(fmt.Sprintf("INVASION! Monsters are attacking on map %d! Defend the town!", mapID))
+	msg.WriteStr(fmt.Sprintf("INVASION! Monsters are attacking %s! Defend the town!", w.placeName(mapID)))
 	w.broadcastAll(proto.MsgSServerMsg, msg.Bytes())
 	w.log.Info("world event started", "map", mapID, "npcs", len(w.worldEventNPCs))
 }
@@ -1056,12 +956,9 @@ func (w *World) startWorldEvent() {
 func (w *World) endWorldEvent(result string) {
 	// Remove any surviving event NPCs.
 	for _, nid := range w.worldEventNPCs {
-		npc, ok := w.npcs[nid]
-		if !ok {
-			continue
+		if npc := w.npcs[nid]; npc != nil {
+			w.removeNPC(npc)
 		}
-		w.broadcastMap(npc.MapID, proto.MsgSRemoveChar, buildRemoveChar(nid), -1)
-		delete(w.npcs, nid)
 	}
 	w.worldEventNPCs = w.worldEventNPCs[:0]
 	w.worldEventActive = false

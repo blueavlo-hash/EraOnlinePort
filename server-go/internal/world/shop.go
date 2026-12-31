@@ -1,10 +1,39 @@
 package world
 
 import (
+	"github.com/blueavlo-hash/eraonline-server/internal/gamedata"
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
 )
 
-const shopSellMult = 0.30 // players sell at 30% of base value
+const (
+	shopSellMult = 0.30 // players sell at 30% of base value, more with Merchant
+	talkRange    = 6    // how close you must be to deal with an NPC
+)
+
+// npcInReach returns a living NPC the player can talk to, or nil.
+func (w *World) npcInReach(p *Player, id int32) *NPC {
+	npc := w.npcs[id]
+	if npc == nil || npc.Dead || !near(p, npc.MapID, npc.X, npc.Y, talkRange) {
+		return nil
+	}
+	return npc
+}
+
+// buyPrice: up to 20% off with Merchant and another 10% with Etiquette.
+func buyPrice(p *Player, obj *gamedata.ObjectData) int {
+	off := imin(100, p.getSkillLevel(SkillMerchant))*2 + imin(100, p.getSkillLevel(SkillEtiquette))
+	return obj.Value - obj.Value*off/1000
+}
+
+// sellPrice is what a shop pays for one: 30% of its value, up to 45% with
+// Merchant. The client shows the same figure (shop_ui.gd).
+func sellPrice(p *Player, obj *gamedata.ObjectData) int {
+	return imax(1, int(float64(obj.Value)*(shopSellMult+float64(imin(100, p.getSkillLevel(SkillMerchant)))*0.0015)))
+}
+
+func (w *World) trainMerchant(p *Player, total int) {
+	w.awardSkillXP(p, SkillMerchant, imin(25, 1+total/50))
+}
 
 func (w *World) handleShopOpen(p *Player, payload []byte) {
 	r := proto.NewReader(payload)
@@ -12,13 +41,13 @@ func (w *World) handleShopOpen(p *Player, payload []byte) {
 	if err != nil {
 		return
 	}
-	npc, ok := w.npcs[npcID]
-	if !ok || npc.MapID != p.MapID {
+	npc := w.npcInReach(p, npcID)
+	if npc == nil {
+		w.say(p, "They are too far away.")
 		return
 	}
-	// npc_type 4 = ability trainer — open ability shop instead of item shop.
-	if npc.Def.NPCType == 4 {
-		w.sendAbilityShop(p)
+	if isTrainer(npc) {
+		w.sendAbilityShop(p, npc)
 		return
 	}
 	if !npc.Def.Vendor {
@@ -41,13 +70,13 @@ func (w *World) sendShopList(p *Player, npc *NPC) {
 		}
 		items = append(items, shopItem{
 			ObjIndex: objIdx,
-			Price:    obj.Value,
+			Price:    buyPrice(p, obj),
 			Name:     obj.Name,
 		})
 	}
 
 	wr := proto.NewWriter(256)
-	wr.WriteStr(npc.Def.ShopName)
+	wr.WriteStr(npc.Def.Name)
 	wr.WriteU8(uint8(len(items)))
 	for _, it := range items {
 		wr.WriteI16(int16(it.ObjIndex))
@@ -81,8 +110,8 @@ func (w *World) handleBuy(p *Player, payload []byte) {
 		amount = 1
 	}
 
-	npc, ok := w.npcs[npcID]
-	if !ok || npc.MapID != p.MapID || !npc.Def.Vendor {
+	npc := w.npcInReach(p, npcID)
+	if npc == nil || !npc.Def.Vendor {
 		w.sendBuyResult(p, false, "Vendor not found.")
 		return
 	}
@@ -106,7 +135,7 @@ func (w *World) handleBuy(p *Player, payload []byte) {
 		return
 	}
 
-	totalCost := obj.Value * int(amount)
+	totalCost := buyPrice(p, obj) * int(amount)
 	if p.Gold < totalCost {
 		w.sendBuyResult(p, false, "Not enough gold.")
 		return
@@ -118,6 +147,7 @@ func (w *World) handleBuy(p *Player, payload []byte) {
 	}
 
 	p.Gold -= totalCost
+	w.trainMerchant(p, totalCost)
 	w.sendBuyResult(p, true, "")
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
 	w.sendTo(p, proto.MsgSStats, p.BuildStats())
@@ -136,8 +166,12 @@ func (w *World) sendBuyResult(p *Player, success bool, reason string) {
 
 func (w *World) handleSell(p *Player, payload []byte) {
 	r := proto.NewReader(payload)
-	_, err := r.ReadI32() // npc_instance_id
+	npcID, err := r.ReadI32()
 	if err != nil {
+		return
+	}
+	if npc := w.npcInReach(p, npcID); npc == nil || !npc.Def.Vendor {
+		w.sendBuyResult(p, false, "Vendor not found.")
 		return
 	}
 	invSlot, err := r.ReadU8()
@@ -160,9 +194,11 @@ func (w *World) handleSell(p *Player, payload []byte) {
 		return
 	}
 
-	sellPrice := imax(1, int(float64(obj.Value)*shopSellMult))
+	// The whole pile is sold, enchantment adding 20% a level.
+	total := sellPrice(p, obj) * item.Amount * (5 + item.Enchant) / 5
 	p.Inventory[invSlot] = nil
-	p.Gold += sellPrice
+	p.Gold += total
+	w.trainMerchant(p, total)
 
 	w.sendBuyResult(p, true, "")
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())

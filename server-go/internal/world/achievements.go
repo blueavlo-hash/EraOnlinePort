@@ -16,7 +16,8 @@ type Achievement struct {
 
 // achievements is the master list matching the original EO3 server.
 // Gap 19: kills_monsters, player_kills, deaths, quests_completed, items_crafted,
-//         bounties_collected, enchant_3_achieved.
+//
+//	bounties_collected, enchant_3_achieved.
 var achievements = []Achievement{
 	// kills_monsters: thresholds 10/25/50/100/250, rewards 50/100/250/500/1000g
 	{1, "Monster Slayer I", "Kill 10 monsters.", "kills_monsters", 10, 50, 0},
@@ -74,15 +75,15 @@ var achievements = []Achievement{
 
 // TitleDef defines one title and the condition to unlock it.
 type TitleDef struct {
-	ID          int
-	Name        string
-	Event       string // achievement event key; "" = default starting title
-	Threshold   int    // progress value at which title unlocks
+	ID        int
+	Name      string
+	Event     string // achievement event key; "" = default starting title
+	Threshold int    // progress value at which title unlocks
 }
 
 // titleDefs lists all 13 titles.
 var titleDefs = []TitleDef{
-	{1, "Novice", "", 0},                       // default starting title
+	{1, "Novice", "", 0}, // default starting title
 	{2, "Warrior", "kills_monsters", 10},
 	{3, "Veteran", "kills_monsters", 50},
 	{4, "Champion", "kills_monsters", 100},
@@ -137,7 +138,7 @@ func (w *World) checkTitles(p *Player) {
 		wr := proto.NewWriter(8 + len(newTitle))
 		wr.WriteI32(p.InstanceID)
 		wr.WriteStr(newTitle)
-		w.broadcastMap(p.MapID, proto.MsgSTitleUpdate, wr.Bytes(), -1)
+		w.toSeers(p.InstanceID, proto.MsgSTitleUpdate, wr.Bytes())
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Your title is now ["+newTitle+"]!"))
 	}
 }
@@ -219,20 +220,12 @@ func (w *World) trackMapVisit(p *Player, mapID int) {
 
 // checkLevelUp checks if the player has enough XP to level up.
 func (w *World) checkLevelUp(p *Player) {
-	if p.Level >= 50 {
-		return
-	}
-	for p.Exp >= xpToNextLevel(p.Level) && p.Level < 50 {
+	for p.Level < 50 && p.Exp >= xpToNextLevel(p.Level) {
 		p.Exp -= xpToNextLevel(p.Level)
 		p.Level++
 
 		// Recompute stats.
-		maxHP, maxMP, maxSTA, minDmg, maxDmg, _, _, _ := recalcCombatStats(
-			p.ClassID, p.Level,
-			getObjMinHit(w, p.WeaponSlot), getObjMaxHit(w, p.WeaponSlot),
-			0, getObjDef(w, p.ShieldSlot), getObjDef(w, p.ArmorSlot),
-		)
-		_, _ = minDmg, maxDmg
+		maxHP, maxMP, maxSTA, _, _, _, _, _ := recalcCombatStats(p.ClassID, p.Level, 0, 0, 0, 0, 0)
 		p.MaxHP = maxHP
 		p.MaxMP = maxMP
 		p.MaxStamina = maxSTA

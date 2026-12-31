@@ -34,6 +34,10 @@ func (w *World) handleDuelRequest(p *Player, payload []byte) {
 	if !ok || target.MapID != p.MapID {
 		return
 	}
+	if !near(p, target.MapID, target.X, target.Y, viewRange) {
+		w.say(p, "They are too far away.")
+		return
+	}
 	if target.InDuel {
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s is already in a duel.", target.CharName)))
 		return
@@ -81,6 +85,11 @@ func (w *World) handleDuelRespond(p *Player, payload []byte) {
 	if !ok {
 		return
 	}
+	if accept != 0 && (challenger.InDuel || p.InDuel || !near(p, challenger.MapID, challenger.X, challenger.Y, viewRange)) {
+		w.say(p, "The duel cannot start now.")
+		w.say(challenger, "The duel cannot start now.")
+		return
+	}
 
 	if accept == 0 {
 		w.sendTo(challenger, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("%s declined your duel.", p.CharName)))
@@ -118,7 +127,7 @@ func (w *World) handleDuelRespond(p *Player, payload []byte) {
 
 	// Announce on-map.
 	msg := fmt.Sprintf("⚔  %s and %s have entered a duel! Place your bets!", challenger.CharName, p.CharName)
-	w.broadcastMap(p.MapID, proto.MsgSServerMsg, buildServerMsg(msg), -1)
+	w.sayNear(p.MapID, p.X, p.Y, msg)
 }
 
 // handleDuelBet lets a spectator bet on an active duel.
@@ -218,6 +227,8 @@ func (w *World) resolveDuel(winnerID int32) {
 		winner.InDuel = false
 		winner.DuelTarget = 0
 		winner.HP = winner.MaxHP // restore winner to full HP
+		w.clearEffects(winner)
+		w.leaveCombat(winner)
 		w.sendTo(winner, proto.MsgSHealth, buildHealth(winner.HP, winner.MP, winner.Stamina))
 		wr := proto.NewWriter(1)
 		wr.WriteU8(1) // won
@@ -227,6 +238,8 @@ func (w *World) resolveDuel(winnerID int32) {
 		loser.InDuel = false
 		loser.DuelTarget = 0
 		loser.HP = imax(1, loser.MaxHP/4) // restore loser to 25% HP
+		w.clearEffects(loser)
+		w.leaveCombat(loser)
 		w.sendTo(loser, proto.MsgSHealth, buildHealth(loser.HP, loser.MP, loser.Stamina))
 		wr := proto.NewWriter(1)
 		wr.WriteU8(0) // lost
@@ -241,14 +254,12 @@ func (w *World) resolveDuel(winnerID int32) {
 	if loser != nil {
 		lName = loser.CharName
 	}
-	mapID := 0
-	if winner != nil {
-		mapID = winner.MapID
-	} else if loser != nil {
-		mapID = loser.MapID
+	if at := winner; at != nil || loser != nil {
+		if at == nil {
+			at = loser
+		}
+		w.sayNear(at.MapID, at.X, at.Y, fmt.Sprintf("⚔  Duel over! %s defeats %s!", wName, lName))
 	}
-	w.broadcastMap(mapID, proto.MsgSServerMsg,
-		buildServerMsg(fmt.Sprintf("⚔  Duel over! %s defeats %s!", wName, lName)), -1)
 
 	// Pay out bets.
 	challengerWon := winnerID == duel.ChallengerID

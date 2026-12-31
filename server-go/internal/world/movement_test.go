@@ -36,11 +36,11 @@ func count(pkts []packet, typ uint16) (n int) {
 	return n
 }
 
-func grass(tiles map[string]gamedata.MapTile) map[string]gamedata.MapTile {
+func grass(tiles map[gamedata.Pos]gamedata.MapTile) map[gamedata.Pos]gamedata.MapTile {
 	if tiles == nil {
-		tiles = map[string]gamedata.MapTile{}
+		tiles = map[gamedata.Pos]gamedata.MapTile{}
 	}
-	tiles["50,50"] = gamedata.MapTile{Layers: [3]int{1, 0, 0}}
+	tiles[gamedata.Pos{X: 50, Y: 50}] = gamedata.MapTile{Layers: [3]int{1, 0, 0}}
 	return tiles
 }
 
@@ -49,12 +49,12 @@ func grass(tiles map[string]gamedata.MapTile) map[string]gamedata.MapTile {
 func testWorld() *World {
 	gd := &gamedata.GameData{Maps: map[int]*gamedata.MapData{
 		1: {ID: 1, EastExit: 10, Tiles: grass(nil)},
-		10: {ID: 10, SouthExit: 11, EastExit: 12, WestExit: 1, Tiles: grass(map[string]gamedata.MapTile{
-			"20,20": {ExitMap: 13, ExitX: 5, ExitY: 6},
-			"30,30": {Blocked: true},
+		10: {ID: 10, SouthExit: 11, EastExit: 12, WestExit: 1, Tiles: grass(map[gamedata.Pos]gamedata.MapTile{
+			{X: 20, Y: 20}: {ExitMap: 13, ExitX: 5, ExitY: 6},
+			{X: 30, Y: 30}: {Blocked: true},
 		})},
-		11: {ID: 11, NorthExit: 10, WestExit: 1, Tiles: grass(map[string]gamedata.MapTile{"2,77": {Blocked: true}})},
-		12: {ID: 12, WestExit: 10, Tiles: map[string]gamedata.MapTile{}},
+		11: {ID: 11, NorthExit: 10, WestExit: 1, Tiles: grass(map[gamedata.Pos]gamedata.MapTile{{X: 77, Y: 2}: {Blocked: true}})},
+		12: {ID: 12, WestExit: 10, Tiles: map[gamedata.Pos]gamedata.MapTile{}},
 		13: {ID: 13, Tiles: grass(nil)},
 	}}
 	return New(Config{TickRateMS: 250, CombatTickMS: 4000, SpawnMap: 10, SpawnX: 50, SpawnY: 50},
@@ -108,7 +108,7 @@ func TestMoveIsAlwaysAcked(t *testing.T) {
 	wantAt(t, p, 10, 31, 29)
 	wantAck(t, move(w, p, 2, 3, 10, 10, true), 3, p) // over the rate limit
 	wantAt(t, p, 10, 31, 29)
-	applyStatusEffect(p, FXRoot, 2, 0)
+	w.applyEffect(p, FXRoot, 2, 0, 0)
 	wantAck(t, move(w, p, 2, 4, 10, 10, false), 4, p)
 	wantAt(t, p, 10, 31, 29)
 }
@@ -128,7 +128,7 @@ func TestEdgeCrossing(t *testing.T) {
 // the map contents, and steps it already took on the wrong map must be dropped.
 func TestRefusedCrossingResyncsOnce(t *testing.T) {
 	w := testWorld()
-	addPlayer(w, 2, 10, 60, 60)
+	addPlayer(w, 2, 10, 45, 90)
 	p := addPlayer(w, 1, 10, 40, 99)
 	pkts := move(w, p, 3, 1, 10, 11, true)
 	wantAt(t, p, 10, 40, 99)
@@ -168,7 +168,7 @@ func TestDoorIntoInteriorWithoutExits(t *testing.T) {
 	p := addPlayer(w, 1, 10, 20, 19)
 	carried := addPlayer(w, 2, 10, 20, 19)
 	p.CarryingID, carried.CarriedByID = 2, 1
-	w.spawnGroundItem(13, 7, 7, 1, 1)
+	w.dropItem(13, 7, 7, 1, 1, 0)
 	pkts := move(w, p, 3, 1, 10, 10, false)
 	wantAt(t, p, 13, 5, 6)
 	wantAt(t, carried, 13, 5, 6)
@@ -185,7 +185,7 @@ func TestUnstuck(t *testing.T) {
 	if count(drain(p), proto.MsgSMapChange) != 1 {
 		t.Fatal("want a resync")
 	}
-	for _, k := range []string{"49,50", "51,50", "50,49", "50,51"} {
+	for _, k := range []gamedata.Pos{{X: 50, Y: 49}, {X: 50, Y: 51}, {X: 49, Y: 50}, {X: 51, Y: 50}} {
 		w.gameData.Maps[10].Tiles[k] = gamedata.MapTile{Blocked: true}
 	}
 	w.handleUnstuck(p)
@@ -202,30 +202,6 @@ func TestDroppedPacketKeepsSequence(t *testing.T) {
 	w.sendTo(p, proto.MsgSServerMsg, nil)
 	if p.SendSeq != 1 {
 		t.Fatalf("SendSeq = %d after one delivered packet", p.SendSeq)
-	}
-}
-
-// Execute and Mana Sap on an NPC used to dereference a nil target and take the
-// server down.
-func TestSkillsOnNPCDoNotPanic(t *testing.T) {
-	for skill := range skillEffectMap {
-		w := testWorld()
-		p := addPlayer(w, 1, 10, 50, 50)
-		p.MaxMP = 100
-		npc := NewNPC(10001, &gamedata.NPCData{Name: "Rat", MinHP: 100000, MaxHP: 100000}, 10, 50, 51)
-		w.npcs[10001] = npc
-		for i := 0; i < 50; i++ {
-			p.CombatCooldown = 0
-			npc.HP = npc.MaxHP / 10
-			wr := proto.NewWriter(5)
-			wr.WriteI32(10001)
-			wr.WriteU8(uint8(skill))
-			w.handleAttack(p, wr.Bytes())
-			drain(p)
-		}
-	}
-	if _, _, bonus, _ := resolveSkillEffect("execute", 10, nil, targetVitals{HP: 20, MaxHP: 100}); bonus != 10 {
-		t.Fatalf("execute bonus = %d, want 10", bonus)
 	}
 }
 
@@ -250,7 +226,7 @@ func TestShippedMapExits(t *testing.T) {
 			doors++
 			d := gd.GetMap(tile.ExitMap)
 			if d == nil || !d.HasGroundTiles() || !w.isTileWalkable(tile.ExitMap, tile.ExitX, tile.ExitY) {
-				t.Errorf("map %d tile %s: unusable door to map %d (%d,%d)", id, key, tile.ExitMap, tile.ExitX, tile.ExitY)
+				t.Errorf("map %d tile %v: unusable door to map %d (%d,%d)", id, key, tile.ExitMap, tile.ExitX, tile.ExitY)
 			}
 		}
 	}

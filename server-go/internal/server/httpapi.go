@@ -35,14 +35,6 @@ func NewHTTPServer(addr string, database *db.DB, w interface{ PlayerCount() int3
 	return &HTTPServer{db: database, world: w, tokens: tokens, log: log, sec: sec, guard: guard, addr: addr}
 }
 
-func remoteIP(r *http.Request) string {
-	// Prefer X-Real-IP (set by proxies), fall back to RemoteAddr.
-	if ip := r.Header.Get("X-Real-IP"); ip != "" {
-		return ip
-	}
-	return seclog.ExtractIP(r.RemoteAddr)
-}
-
 // ListenAndServe starts the HTTP listener. Blocks until ctx is cancelled.
 func (h *HTTPServer) ListenAndServe(ctx context.Context) error {
 	mux := http.NewServeMux()
@@ -97,7 +89,7 @@ func (h *HTTPServer) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := readJSON(r.Body, &body); err != nil {
 		h.sec.Log("api_invalid_payload",
-			"ip", remoteIP(r),
+			"ip", guardIP(r),
 			"listen_port", "6970",
 			"result", "deny",
 			"reason", "bad_json",
@@ -122,7 +114,7 @@ func (h *HTTPServer) handleRegister(w http.ResponseWriter, r *http.Request) {
 		switch err {
 		case db.ErrUsernameTaken:
 			h.sec.Log("auth_fail",
-				"ip", remoteIP(r),
+				"ip", guardIP(r),
 				"listen_port", "6970",
 				"account", body.Username,
 				"result", "deny",
@@ -137,7 +129,7 @@ func (h *HTTPServer) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.sec.Log("auth_success",
-		"ip", remoteIP(r),
+		"ip", guardIP(r),
 		"listen_port", "6970",
 		"account", body.Username,
 		"result", "allow",
@@ -164,7 +156,7 @@ func (h *HTTPServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := readJSON(r.Body, &body); err != nil {
 		h.sec.Log("api_invalid_payload",
-			"ip", remoteIP(r),
+			"ip", guardIP(r),
 			"listen_port", "6970",
 			"result", "deny",
 			"reason", "bad_json",
@@ -189,7 +181,7 @@ func (h *HTTPServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 			reason = "account_banned"
 		}
 		h.sec.Log("api_auth_fail",
-			"ip", remoteIP(r),
+			"ip", guardIP(r),
 			"listen_port", "6970",
 			"account", body.Username,
 			"result", "deny",
@@ -250,7 +242,7 @@ func (h *HTTPServer) handleAuthToken(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := readJSON(r.Body, &body); err != nil {
 		h.sec.Log("api_invalid_payload",
-			"ip", remoteIP(r),
+			"ip", guardIP(r),
 			"listen_port", "6970",
 			"result", "deny",
 			"reason", "bad_json",
@@ -275,7 +267,7 @@ func (h *HTTPServer) handleAuthToken(w http.ResponseWriter, r *http.Request) {
 			reason = "account_banned"
 		}
 		h.sec.Log("api_auth_fail",
-			"ip", remoteIP(r),
+			"ip", guardIP(r),
 			"listen_port", "6970",
 			"account", body.Username,
 			"result", "deny",
@@ -307,7 +299,7 @@ func (h *HTTPServer) handleNotFound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.sec.Log("api_invalid_route",
-		"ip", remoteIP(r),
+		"ip", guardIP(r),
 		"listen_port", "6970",
 		"result", "deny",
 		"reason", r.URL.Path,

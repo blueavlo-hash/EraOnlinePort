@@ -1,10 +1,11 @@
 package world
 
 import (
+	"time"
+
 	"github.com/blueavlo-hash/eraonline-server/internal/db"
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
 )
-
 
 // Player is the in-world representation of a connected character.
 type Player struct {
@@ -68,22 +69,38 @@ type Player struct {
 	Target         int32 // 0 = no target
 
 	// Active status effects (bleed, stun, root, etc.).
-	StatusEffects []*StatusEffect
-	// BleedSourceID is the InstanceID of the player who applied bleed (for kill credit).
-	BleedSourceID int32
+	StatusEffects effects
 
+	combatTicks   int // until the fight counts as over
+	fleeTicks     int // until the next attempt to flee
+	parryTicks    int // Riposte is at its strongest while this runs
+	feint         bool
+	poisonBlows   int // hits left on a poisoned weapon
+	criminalTicks int // anyone may attack while this runs
+	abilityReady  map[int]time.Time
+	spellReady    map[int]time.Time
+	skillReady    map[int]time.Time
+
+	// Hiding and disguise.
+	hidden        bool
+	invisTicks    int
+	disguiseTicks int
+
+	petID  int32 // tamed companion
+	anchor *anchorPoint
+
+	// What this player's client has been told about (see view.go).
+	seen      map[int32]bool
+	seenItems map[int16]bool
+
+	// Looks, worked out from what is worn.
+	weaponAnim, shieldAnim, wornBody int
 	// Vitals (float for sub-tick decay).
 	Hunger float64
 	Thirst float64
 
-	// Poison.
-	poison *PoisonState
-
 	// Starvation tick counter.
 	starveTick int
-
-	// Spells cooldowns: spell_id → expiry time.
-	spellCooldowns SpellCooldown
 
 	// In-progress timed skill action.
 	timedAction *TimedAction
@@ -101,7 +118,7 @@ type Player struct {
 	VisitedMaps         map[int]bool
 
 	// Gap 20: Titles unlocked by the player.
-	TitleIDs    []int
+	TitleIDs []int
 
 	// Active title string displayed before character name.
 	ActiveTitle string
@@ -110,18 +127,18 @@ type Player struct {
 	Bounty int
 
 	// Social / sandbox systems.
-	Karma      int   // -1000..+1000; <-200 = Chaotic, >200 = Lawful
-	MarriedTo  string // CharName of spouse; "" = single
-	CarryingID int32  // InstanceID of player being carried (0 = none)
-	CarriedByID int32 // InstanceID of carrier (0 = none)
+	Karma       int    // -1000..+1000; <-200 = Chaotic, >200 = Lawful
+	MarriedTo   string // CharName of spouse; "" = single
+	CarryingID  int32  // InstanceID of player being carried (0 = none)
+	CarriedByID int32  // InstanceID of carrier (0 = none)
 	InDuel      bool
-	DuelTarget  int32  // InstanceID of duel opponent
-	Disguised   bool   // true when wearing a disguise helm
-	Spectating  bool   // true when on an arena spectator tile
+	DuelTarget  int32 // InstanceID of duel opponent
+	Disguised   bool  // true when wearing a disguise helm
+	Spectating  bool  // true when on an arena spectator tile
 
 	// Login streak (loaded from DB on join, not persisted on Player directly — see handleJoin).
-	LoginStreak    int
-	LastLoginDate  string
+	LoginStreak   int
+	LastLoginDate string
 
 	// Faction reputation.
 	Reputation map[string]int
@@ -133,6 +150,11 @@ type Player struct {
 // FromCharData initialises a Player from a loaded database character.
 func (p *Player) FromCharData(cd *db.CharData, connID uint64, instanceID int32, sendCh chan []byte) {
 	p.ConnID = connID
+	p.seen = make(map[int32]bool)
+	p.seenItems = make(map[int16]bool)
+	p.abilityReady = make(map[int]time.Time)
+	p.spellReady = make(map[int]time.Time)
+	p.skillReady = make(map[int]time.Time)
 	p.Send = sendCh
 	p.charDBID = cd.ID
 	p.AccountID = cd.AccountID
@@ -250,29 +272,28 @@ func (p *Player) ToCharData() *db.CharData {
 }
 
 // BuildSetChar builds the S_SET_CHAR packet payload for this player.
-// When disguised, name is sent as "???" to other players; self always sees real name.
 func (p *Player) BuildSetChar() []byte {
 	return p.buildSetCharNamed(p.CharName)
 }
 
-// BuildSetCharDisguised builds S_SET_CHAR with the name hidden as "???".
-func (p *Player) BuildSetCharDisguised() []byte {
-	return p.buildSetCharNamed("???")
-}
-
 func (p *Player) buildSetCharNamed(name string) []byte {
 	w := proto.NewWriter(64)
+	body := p.BodyIndex
+	if p.wornBody > 0 {
+		body = p.wornBody
+	}
 	w.WriteI32(p.InstanceID)
-	w.WriteI16(int16(p.BodyIndex))
+	w.WriteI16(int16(body))
 	w.WriteI16(int16(p.HeadIndex))
-	w.WriteI16(int16(p.WeaponSlot))
-	w.WriteI16(int16(p.ShieldSlot))
+	w.WriteI16(int16(p.weaponAnim))
+	w.WriteI16(int16(p.shieldAnim))
 	w.WriteI16(int16(p.X))
 	w.WriteI16(int16(p.Y))
 	w.WriteU8(p.Heading)
 	w.WriteI16(int16(p.HP))
 	w.WriteI16(int16(p.MaxHP))
 	w.WriteStr(name)
+	w.WriteU8(b2u(p.criminalTicks > 0))
 	w.WriteStr(p.ActiveTitle)
 	return w.Bytes()
 }
@@ -313,7 +334,7 @@ func (p *Player) BuildInventory() []byte {
 		}
 		w.WriteU8(uint8(slot.Slot + 1)) // client expects 1-based slot numbers
 		w.WriteI16(int16(slot.ObjIndex))
-		w.WriteU16(uint16(slot.Amount))
+		w.WriteU16(uint16(imin(slot.Amount, 65535)))
 		w.WriteU8(eq)
 	}
 	return w.Bytes()
@@ -337,7 +358,7 @@ func (p *Player) BuildSkills() []byte {
 		w.WriteU8(uint8(i))
 		w.WriteI16(int16(sk.Level))
 		w.WriteI32(int32(sk.XP))
-		w.WriteI32(int32(xpToNextLevel(sk.Level))) // placeholder skill XP curve
+		w.WriteI32(int32(skillXPToNext(sk.Level + 1)))
 	}
 	return w.Bytes()
 }

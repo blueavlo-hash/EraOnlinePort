@@ -1,7 +1,6 @@
 package world
 
 import (
-	"fmt"
 	"math/rand"
 
 	"github.com/blueavlo-hash/eraonline-server/internal/gamedata"
@@ -62,19 +61,8 @@ func (w *World) handleMove(p *Player, payload []byte, throttled bool) {
 
 // tryMove applies one step if the rules allow it.
 func (w *World) tryMove(p *Player, dir uint8) {
-	if p.CarriedByID != 0 || hasEffect(p, FXRoot) {
+	if p.CarriedByID != 0 || hasEffect(p, FXRoot) || hasEffect(p, FXStun) {
 		return
-	}
-
-	// Combat lock: while engaged with a melee NPC within range, 55% chance each
-	// step is blocked. Player must use Flee (F) to properly disengage.
-	if p.InCombat {
-		if npc, ok := w.npcs[p.Target]; ok && !npc.Dead && npc.MapID == p.MapID {
-			if iabs(npc.X-p.X) <= 2 && iabs(npc.Y-p.Y) <= 2 && rand.Float64() < 0.55 {
-				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("You are in combat! Use Flee to escape."))
-				return
-			}
-		}
 	}
 
 	// Drunk: 40% chance to stumble in a random direction instead.
@@ -88,9 +76,10 @@ func (w *World) tryMove(p *Player, dir uint8) {
 		return
 	}
 	p.Heading = dir
+	w.cancelAction(p, "You stop what you were doing.")
 
 	if m := w.gameData.GetMap(p.MapID); m != nil {
-		if tile, ok := m.Tiles[fmt.Sprintf("%d,%d", ny, nx)]; ok && tile.ExitMap > 0 {
+		if tile, ok := m.Tile(nx, ny); ok && tile.ExitMap > 0 {
 			if w.warpPlayer(p, tile.ExitMap, tile.ExitX, tile.ExitY) {
 				return
 			}
@@ -100,18 +89,27 @@ func (w *World) tryMove(p *Player, dir uint8) {
 		return
 	}
 
+	oldX, oldY := p.X, p.Y
 	p.X, p.Y = nx, ny
-	w.broadcastMap(p.MapID, proto.MsgSMoveChar,
-		buildMoveChar(p.InstanceID, p.X, p.Y, p.Heading), p.InstanceID)
+	w.sneak(p)
+	w.showMove(p)
+	w.lookAround(p)
 
 	// If carrying someone, drag them along.
 	if carried, ok := w.players[p.CarryingID]; ok && p.CarryingID != 0 {
-		carried.X, carried.Y = p.X, p.Y
-		w.broadcastMapAndSelf(p.MapID, proto.MsgSMoveChar,
-			buildMoveChar(carried.InstanceID, carried.X, carried.Y, carried.Heading))
+		w.shift(carried, p.X, p.Y)
 	}
 
 	w.trackMapVisit(p, p.MapID)
+	w.partingBlow(p, oldX, oldY)
+}
+
+// shift moves a player within their map without their asking.
+func (w *World) shift(p *Player, x, y int) {
+	p.X, p.Y = x, y
+	w.showMove(p)
+	w.sendTo(p, proto.MsgSMoveChar, buildMoveChar(p.InstanceID, x, y, p.Heading))
+	w.lookAround(p)
 }
 
 // edgeExit reports where stepping onto (x, y) crosses to, if anywhere.
@@ -177,12 +175,22 @@ func (w *World) warpPlayer(p *Player, mapID, x, y int) bool {
 
 // relocate places one player and tells everyone concerned.
 func (w *World) relocate(p *Player, mapID, x, y int) {
-	w.broadcastMap(p.MapID, proto.MsgSRemoveChar, buildRemoveChar(p.InstanceID), p.InstanceID)
+	w.cancelTrade(p, "The trade was cancelled.")
+	w.cancelAction(p, "You stop what you were doing.")
+	w.hideEntity(p.InstanceID)
 	p.MapID, p.X, p.Y = mapID, x, y
 	w.sendMapChange(p)
-	w.broadcastMap(p.MapID, proto.MsgSSetChar, p.BuildSetChar(), p.InstanceID)
+	w.showMove(p)
+	for _, npc := range w.npcs {
+		if npc.OwnerID == p.InstanceID && !npc.Dead {
+			w.placeNPC(npc, mapID, x, y)
+		}
+	}
 	w.sendMapContents(p)
 	w.trackMapVisit(p, mapID)
+	if foe := w.players[p.DuelTarget]; p.InDuel && foe != nil && foe.MapID != p.MapID {
+		w.cancelDuel(p)
+	}
 }
 
 func (w *World) sendMapChange(p *Player) {
@@ -203,30 +211,12 @@ func (w *World) sendMoveAck(p *Player, seq uint16) {
 	w.sendTo(p, proto.MsgSMoveAck, wr.Bytes())
 }
 
-// sendMapContents sends everything a player needs to draw the map they are on.
+// sendMapContents sends everything in view afresh. Use it after a packet that
+// makes the client forget what it was showing.
 func (w *World) sendMapContents(p *Player) {
-	for _, other := range w.players {
-		if other.InstanceID != p.InstanceID && other.MapID == p.MapID {
-			w.sendTo(p, proto.MsgSSetChar, other.BuildSetChar())
-		}
-	}
-	for _, npc := range w.npcs {
-		if npc.MapID == p.MapID && !npc.Dead {
-			w.sendTo(p, proto.MsgSSetChar, npc.BuildSetChar())
-		}
-	}
-	for _, gi := range w.groundItems {
-		if gi.MapID != p.MapID {
-			continue
-		}
-		wr := proto.NewWriter(12)
-		wr.WriteI16(gi.ID)
-		wr.WriteI16(int16(gi.ObjIndex))
-		wr.WriteU16(uint16(gi.Amount))
-		wr.WriteI16(int16(gi.X))
-		wr.WriteI16(int16(gi.Y))
-		w.sendTo(p, proto.MsgSGroundItemAdd, wr.Bytes())
-	}
+	p.seen = make(map[int32]bool)
+	p.seenItems = make(map[int16]bool)
+	w.lookAround(p)
 	if m := w.gameData.GetMap(p.MapID); w.raining || (m != nil && m.Rain) {
 		w.sendTo(p, proto.MsgSRainOn, nil)
 	} else {

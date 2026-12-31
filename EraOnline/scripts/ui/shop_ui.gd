@@ -366,7 +366,10 @@ func _populate_sell_items() -> void:
 		var obj: Dictionary = GameData.get_object(item.get("obj_index", 0))
 		if obj.get("value", 0) <= 0:
 			continue
-		var sell_price: int = maxi(1, int(float(obj.get("value", 0)) * 0.3))
+		# Same sum as the server (shop.go): 30% of value, more with Merchant skill.
+		var merchant: int = mini(100, PlayerState.get_skill(8))
+		var each: int = maxi(1, int(float(obj.get("value", 0)) * (0.3 + merchant * 0.0015)))
+		var sell_price: int = each * int(item.get("amount", 1))
 		var row_item := {
 			"name": "%s ×%d" % [obj.get("name", "?"), item.get("amount", 1)],
 			"price": sell_price,

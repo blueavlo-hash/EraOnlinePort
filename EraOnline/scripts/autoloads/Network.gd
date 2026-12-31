@@ -29,7 +29,7 @@ signal char_deleted(success: bool, reason: String)
 signal on_world_state(map_id: int, x: int, y: int)
 signal on_move_char(char_id: int, x: int, y: int, heading: int)
 signal on_set_char(char_id: int, body: int, head: int, weapon: int, shield: int,
-		x: int, y: int, heading: int, hp: int, max_hp: int, char_name: String, is_criminal: bool)
+		x: int, y: int, heading: int, hp: int, max_hp: int, char_name: String, is_criminal: bool, peaceful: bool)
 signal on_remove_char(char_id: int)
 signal on_inventory(items: Array)
 signal on_equip_change(slot: int, obj_index: int, amount: int)
@@ -95,6 +95,7 @@ signal on_time_of_day(hour: float)  # 0.0–24.0 in-game hours
 signal on_projectile(caster_id: int, target_id: int, proj_type: int)
 signal on_combat_state(in_combat: bool, target_id: int, swing_cd_ms: int)
 signal on_swing_ready()
+signal on_swing(attacker_id: int, target_id: int, art: int)
 signal on_flee_result(success: bool)
 
 ## Social / sandbox signals
@@ -903,8 +904,9 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var hp      := r.read_i16()
 			var max_hp  := r.read_i16()
 			var cname    := r.read_str()
-			var is_crim  := r.read_u8() != 0
-			on_set_char.emit(cid, body, head, weapon, shield, cx, cy, heading, hp, max_hp, cname, is_crim)
+			var flags    := r.read_u8()  # 1 = criminal, 2 = not something to fight
+			on_set_char.emit(cid, body, head, weapon, shield, cx, cy, heading, hp, max_hp, cname,
+					flags & 1 != 0, flags & 2 != 0)
 
 		NetProtocol.MsgType.S_REMOVE_CHAR:
 			on_remove_char.emit(r.read_i32())
@@ -1318,6 +1320,9 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 
 		NetProtocol.MsgType.S_COMBAT_STATE:
 			on_combat_state.emit(r.read_u8() != 0, r.read_i32(), int(r.read_u16()))
+
+		NetProtocol.MsgType.S_SWING:
+			on_swing.emit(r.read_i32(), r.read_i32(), r.read_u8())
 
 		NetProtocol.MsgType.S_SWING_READY:
 			on_swing_ready.emit()

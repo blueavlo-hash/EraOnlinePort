@@ -73,7 +73,12 @@ const CATEGORIES: Array = [
 	]],
 ]
 
-const WIN_W  := 580
+## Skills that are used deliberately; the others work by themselves.
+const USABLE := [1, 2, 3, 4, 5, 7, 9, 10, 12, 13, 15, 18, 19, 20, 21, 23, 24, 25, 26, 27]
+
+signal use_requested(skill_id: int)
+
+const WIN_W  := 680
 const WIN_H  := 580
 const SCR_W  := 1280.0
 const SCR_H  := 720.0
@@ -203,6 +208,23 @@ func _build_skill_row(col: VBoxContainer, slot: int, skill_name: String, accent:
 	xp_lbl.add_theme_font_size_override("font_size", 9)
 	row.add_child(xp_lbl)
 	_xp_labels[slot] = xp_lbl
+
+	var use_btn := Button.new()
+	use_btn.text = "Use"
+	use_btn.custom_minimum_size = Vector2(38, 0)
+	use_btn.focus_mode = Control.FOCUS_NONE
+	use_btn.add_theme_font_size_override("font_size", 9)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(accent, 0.45 if state == "hover" else 0.22)
+		st.set_corner_radius_all(2)
+		use_btn.add_theme_stylebox_override(state, st)
+	if slot in USABLE:
+		use_btn.pressed.connect(func(): use_requested.emit(slot))
+	else:
+		use_btn.disabled = true
+		use_btn.modulate.a = 0.0
+	row.add_child(use_btn)
 
 	# XP progress bar (track + fill)
 	var bar_bg := Panel.new()
