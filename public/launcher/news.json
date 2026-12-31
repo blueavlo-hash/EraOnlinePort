@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.35-alpha — One Big World",
+        "body": "The outdoors is now one continuous world. 172 separate maps have been joined together, so you can walk from the northern snow to the southern desert, and across the sea road to the far continent, without a single map change. Press M for a map of the whole world, with your position on it. The minimap now follows you and shows your coordinates. Doors, caves and interiors still work as before. Boss and invasion announcements now give coordinates. Your character is where you left it. This update is required to connect."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.34-alpha — Combat, Crafting, Skills & Weapon Swings",
         "body": "Weapons now really swing, in every direction, and you can see other players and monsters attack. Combat has been rebuilt: abilities, armour, weapon skills, dodging, poison and bleeding all count, town guards respond to crime, and safe zones are safe. Status effects now show above your hotbar. Every skill works: use them from the Skills window, or right-click near a forge, stove, tree, rock or water. Towns now have working forges and stoves, crafting shows what each item needs, and new spell scrolls are for sale. Trading, banking and shops have been fixed. The v0.5.32 balance changes are now live on the server. Your password is now sent encrypted. This update is required to connect."
     },
