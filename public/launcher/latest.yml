@@ -1,8 +1,8 @@
-version: 1.0.20
-path: https://github.com/blueavlo-hash/EraOnlinePort/releases/download/v0.5.25-alpha/Era.Online.Launcher.Setup.1.0.20.exe
-sha512: Wj5SIJB3XSejoRzFqrz1ZQgmPUAGckvAlbdFT6ofS02ajXAHMvjTKQlkXyUbBjiyX8nw3ect+mUnPf9+yuHdIw==
-releaseDate: '2026-04-28T02:50:01.088Z'
+version: 1.0.21
+path: https://github.com/blueavlo-hash/EraOnlinePort/releases/download/v0.5.34-alpha/Era.Online.Launcher.Setup.1.0.21.exe
+sha512: U7WL+mBmwUOxXv06wJtyoCoFHjL+0tvOZq6qPPwcENkWTVC7WSpPO4lDOt1AhsAcYmhmXnXSt7FH07Vrg8jV/g==
+releaseDate: '2026-12-31T22:59:32.058Z'
 files:
-  - url: https://github.com/blueavlo-hash/EraOnlinePort/releases/download/v0.5.25-alpha/Era.Online.Launcher.Setup.1.0.20.exe
-    sha512: Wj5SIJB3XSejoRzFqrz1ZQgmPUAGckvAlbdFT6ofS02ajXAHMvjTKQlkXyUbBjiyX8nw3ect+mUnPf9+yuHdIw==
-    size: 87368369
+  - url: https://github.com/blueavlo-hash/EraOnlinePort/releases/download/v0.5.34-alpha/Era.Online.Launcher.Setup.1.0.21.exe
+    sha512: U7WL+mBmwUOxXv06wJtyoCoFHjL+0tvOZq6qPPwcENkWTVC7WSpPO4lDOt1AhsAcYmhmXnXSt7FH07Vrg8jV/g==
+    size: 87368472

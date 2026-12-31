@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.34-alpha — Combat, Crafting, Skills & Weapon Swings",
+        "body": "Weapons now really swing, in every direction, and you can see other players and monsters attack. Combat has been rebuilt: abilities, armour, weapon skills, dodging, poison and bleeding all count, town guards respond to crime, and safe zones are safe. Status effects now show above your hotbar. Every skill works: use them from the Skills window, or right-click near a forge, stove, tree, rock or water. Towns now have working forges and stoves, crafting shows what each item needs, and new spell scrolls are for sale. Trading, banking and shops have been fixed. The v0.5.32 balance changes are now live on the server. Your password is now sent encrypted. This update is required to connect."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.33-alpha — Movement, Doors & Login Fixes",
         "body": "Walking no longer rubberbands on slower connections: your position is only corrected when you and the server really disagree. Doors and cave entrances now take you where they should instead of leaving you on the wrong map. Crossing between maps slides straight through instead of jumping, and edges that led into unfinished maps are closed. F1 now frees you if you are walled in and otherwise just refreshes the map. A wrong password lets you try again, and repeated failures are locked out for a minute. Fixed a crash caused by using Execute on a monster. This update is required to connect."
     },
