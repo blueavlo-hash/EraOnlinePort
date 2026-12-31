@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -59,6 +61,9 @@ func (c *Conn) connID() string {
 // The send pump runs concurrently.
 func (c *Conn) Run(ctx context.Context) {
 	defer func() {
+		if r := recover(); r != nil {
+			c.log.Error("recovered from panic in connection", "panic", r, "stack", string(debug.Stack()))
+		}
 		// Log close for authenticated sessions.
 		if c.sess.Username != "" {
 			c.srv.sec.Log("conn_close",
@@ -181,7 +186,7 @@ func (c *Conn) doHandshake() error {
 			"result", "deny",
 			"reason", "bad_attestation",
 		)
-		_ = c.writeRaw(proto.FramePreauth(proto.MsgAuthFail, buildStrPayload("Connection refused.")))
+		_ = c.writeRaw(proto.FramePreauth(proto.MsgAuthFail, buildStrPayload("Your game is out of date. Restart the launcher to update.")))
 		return fmt.Errorf("client attestation failed (unrecognized client)")
 	}
 
@@ -197,11 +202,18 @@ func (c *Conn) doHandshake() error {
 	return nil
 }
 
-// doAuth reads AUTH_LOGIN or AUTH_REGISTER and validates credentials.
-func (c *Conn) doAuth(ctx context.Context) error {
-	c.setDeadline(c.srv.cfg.Server.ReadTimeout)
+// errAuthRetry means the attempt was refused and the client may try again on the
+// same connection.
+var errAuthRetry = errors.New("authentication refused")
 
+// loginWait is how long a connection may sit at the login screen.
+const loginWait = 2 * time.Minute
+
+// doAuth reads login attempts until one succeeds. It must only return nil for an
+// authenticated session.
+func (c *Conn) doAuth(ctx context.Context) error {
 	for {
+		c.setDeadline(loginWait)
 		msgType, payload, err := proto.ReadPreAuthPacket(c.raw)
 		if err != nil {
 			return err
@@ -209,11 +221,11 @@ func (c *Conn) doAuth(ctx context.Context) error {
 
 		switch msgType {
 		case proto.MsgAuthLogin:
-			return c.handleAuthLogin(ctx, payload)
+			err = c.handleAuthLogin(ctx, payload)
 		case proto.MsgAuthRegister:
-			return c.handleAuthRegister(ctx, payload)
+			err = c.handleAuthRegister(ctx, payload)
 		case proto.MsgAuthToken:
-			return c.handleAuthToken(ctx, payload)
+			err = c.handleAuthToken(ctx, payload)
 		default:
 			c.srv.sec.Log("protocol_error",
 				"ip", c.remoteIP(),
@@ -226,12 +238,15 @@ func (c *Conn) doAuth(ctx context.Context) error {
 			)
 			return fmt.Errorf("expected AUTH_LOGIN/REGISTER/TOKEN, got 0x%04X", msgType)
 		}
+		if !errors.Is(err, errAuthRetry) {
+			return err
+		}
 	}
 }
 
 func (c *Conn) handleAuthLogin(ctx context.Context, payload []byte) error {
-	if c.sess.IsLocked() {
-		return c.sendAuthFail("Too many failed attempts. Please wait.")
+	if c.srv.guard.Locked(c.remoteIP()) {
+		return c.sendAuthFail("Too many failed attempts. Please wait a minute.")
 	}
 
 	r := proto.NewReader(payload)
@@ -256,11 +271,8 @@ func (c *Conn) handleAuthLogin(ctx context.Context, payload []byte) error {
 
 	account, err := c.srv.db.VerifyAccount(ctx, username, password)
 	if err != nil {
-		c.sess.FailedAttempts++
-		if c.sess.FailedAttempts >= proto.AuthMaxAttempts {
-			c.sess.LockedUntil = time.Now().Add(proto.AuthLockoutSeconds * time.Second)
-		}
-		c.log.Info("auth failed", "username", username, "attempts", c.sess.FailedAttempts)
+		attempts, locked := c.srv.guard.Fail(c.remoteIP())
+		c.log.Info("auth failed", "username", username, "attempts", attempts)
 		reason := "bad_password"
 		if err == db.ErrAccountBanned {
 			reason = "account_banned"
@@ -272,15 +284,15 @@ func (c *Conn) handleAuthLogin(ctx context.Context, payload []byte) error {
 			"account", username,
 			"result", "deny",
 			"reason", reason,
-			"attempts", c.sess.FailedAttempts,
+			"attempts", attempts,
 		)
-		if c.sess.FailedAttempts >= proto.AuthMaxAttempts {
+		if locked {
 			c.srv.sec.Log("account_lockout",
 				"ip", c.remoteIP(),
 				"listen_port", c.listenPort(),
 				"conn_id", c.connID(),
 				"account", username,
-				"attempts", c.sess.FailedAttempts,
+				"attempts", attempts,
 			)
 		}
 		switch err {
@@ -361,6 +373,7 @@ func (c *Conn) handleAuthToken(ctx context.Context, payload []byte) error {
 }
 
 func (c *Conn) completeAuth(account *db.Account) error {
+	c.srv.guard.Success(c.remoteIP())
 	c.sess.AccountID = account.ID
 	c.sess.Username = account.Username
 
@@ -385,18 +398,29 @@ func (c *Conn) completeAuth(account *db.Account) error {
 	)
 
 	// Send AUTH_OK.
-	w := proto.NewWriter(32)
+	// The session key travels inside TLS so that the server secret never has to
+	// be shipped in the client.
+	w := proto.NewWriter(64)
 	w.WriteStr(sessionID)
-	w.WriteStr("") // char_name placeholder (unused at this stage)
+	w.WriteBytes(c.sess.SessionKey)
 	return c.writeRaw(proto.FramePreauth(proto.MsgAuthOK, w.Bytes()))
 }
 
+// sendAuthFail refuses the attempt. It never returns nil, so a refusal cannot be
+// mistaken for a login.
 func (c *Conn) sendAuthFail(reason string) error {
-	return c.writeRaw(proto.FramePreauth(proto.MsgAuthFail, buildStrPayload(reason)))
+	if err := c.writeRaw(proto.FramePreauth(proto.MsgAuthFail, buildStrPayload(reason))); err != nil {
+		return err
+	}
+	return errAuthRetry
 }
 
 // doCharSelect handles the char select / create / delete loop until a char is selected.
 func (c *Conn) doCharSelect(ctx context.Context) error {
+	if c.sess.AccountID == 0 || len(c.sess.SessionKey) == 0 {
+		return fmt.Errorf("char select without an authenticated account")
+	}
+
 	// Send char list.
 	if err := c.sendCharList(ctx); err != nil {
 		return err
@@ -576,7 +600,9 @@ func (c *Conn) readLoop(ctx context.Context) {
 		c.sess.RecvSeq = seq + 1
 		c.sess.Touch()
 
-		// Rate limit check.
+		// Rate limit check. Excess moves are passed on unapplied so the client is
+		// told where it really is.
+		throttled := false
 		if !c.sess.RateLimiter.Allow(msgType) {
 			c.log.Warn("rate limit exceeded", "msg_type", fmt.Sprintf("0x%04X", msgType))
 			c.srv.sec.Log("rate_limit_hit",
@@ -586,13 +612,17 @@ func (c *Conn) readLoop(ctx context.Context) {
 				"account", c.sess.Username,
 				"opcode", fmt.Sprintf("0x%04X", msgType),
 			)
-			continue
+			if msgType != proto.MsgCMove {
+				continue
+			}
+			throttled = true
 		}
 
 		c.srv.world.Inbox <- world.ClientMsg{
 			ConnID:  c.id,
 			MsgType: msgType,
 			Payload: payload,
+			Throttled: throttled,
 		}
 	}
 }

@@ -1,17 +1,23 @@
 package world
 
-import "github.com/blueavlo-hash/eraonline-server/internal/proto"
+import (
+	"fmt"
+
+	"github.com/blueavlo-hash/eraonline-server/internal/proto"
+)
 
 // sendTo sends an authenticated packet to a single player.
 // Must be called from the world goroutine.
 func (w *World) sendTo(p *Player, msgType uint16, payload []byte) {
-	seq := p.SendSeq
-	p.SendSeq++
-	pkt := proto.FrameAuth(msgType, payload, seq, p.sendKey)
+	pkt := proto.FrameAuth(msgType, payload, p.SendSeq, p.sendKey)
 	select {
 	case p.Send <- pkt:
+		// Only packets that are really sent use up a sequence number; the client
+		// disconnects on any gap.
+		p.SendSeq++
 	default:
-		// Channel full — player is too slow. Will be cleaned up by idle timeout.
+		w.log.Warn("send buffer full, packet dropped",
+			"char", p.CharName, "type", fmt.Sprintf("0x%04X", msgType))
 	}
 }
 

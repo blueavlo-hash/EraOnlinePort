@@ -12,162 +12,6 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Movement
-// ---------------------------------------------------------------------------
-
-func (w *World) handleMove(p *Player, payload []byte) {
-	// Cannot move while being carried.
-	if p.CarriedByID != 0 {
-		return
-	}
-
-	r := proto.NewReader(payload)
-	dir, err := r.ReadU8()
-	if err != nil {
-		return
-	}
-	if dir < 1 || dir > 4 {
-		return
-	}
-
-	// Root blocks movement.
-	if hasEffect(p, FXRoot) {
-		return
-	}
-
-	// Combat lock: while engaged with a melee NPC within range, 55% chance each
-	// step is blocked. Player must use Flee (F) to properly disengage.
-	if p.InCombat {
-		if npc, ok := w.npcs[p.Target]; ok && !npc.Dead && npc.MapID == p.MapID {
-			if iabs(npc.X-p.X) <= 2 && iabs(npc.Y-p.Y) <= 2 {
-				if rand.Float64() < 0.55 {
-					w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("You are in combat! Use Flee to escape."))
-					return
-				}
-			}
-		}
-	}
-
-	// Drunk: 40% chance to stumble in a random direction instead.
-	if hasEffect(p, FXDrunk) && rand.Float64() < 0.40 {
-		dir = uint8(1 + rand.Intn(4))
-	}
-
-	dx, dy := wanderDelta(dir)
-	nx, ny := p.X+dx, p.Y+dy
-
-	if !w.isTileWalkable(p.MapID, nx, ny) {
-		return
-	}
-
-	// Check tile exit (warp).
-	m := w.gameData.GetMap(p.MapID)
-	if m != nil {
-		tileKey := fmt.Sprintf("%d,%d", ny, nx)
-		if tile, ok := m.Tiles[tileKey]; ok && tile.ExitMap > 0 {
-			w.warpPlayer(p, tile.ExitMap, tile.ExitX, tile.ExitY)
-			return
-		}
-		// Cardinal map-edge exits — seamless edge-to-edge transitions.
-		// Trigger at the very edge (1 or 100), spawn 1 tile from opposite edge.
-		const (
-			exitN, exitS, exitW, exitE     = 1, 100, 1, 100
-			spawnN, spawnS, spawnW, spawnE = 99, 2, 99, 2
-		)
-		// Cardinal exits — only warp if the destination tile is walkable.
-		if ny <= exitN && m.NorthExit > 1 && w.isTileWalkable(m.NorthExit, nx, spawnN) {
-			w.warpPlayer(p, m.NorthExit, nx, spawnN)
-			return
-		} else if ny >= exitS && m.SouthExit > 1 && w.isTileWalkable(m.SouthExit, nx, spawnS) {
-			w.warpPlayer(p, m.SouthExit, nx, spawnS)
-			return
-		} else if nx <= exitW && m.WestExit > 1 && w.isTileWalkable(m.WestExit, spawnW, ny) {
-			w.warpPlayer(p, m.WestExit, spawnW, ny)
-			return
-		} else if nx >= exitE && m.EastExit > 1 && w.isTileWalkable(m.EastExit, spawnE, ny) {
-			w.warpPlayer(p, m.EastExit, spawnE, ny)
-			return
-		}
-	}
-
-	p.X = nx
-	p.Y = ny
-	p.Heading = dir
-
-	w.broadcastMapAndSelf(p.MapID, proto.MsgSMoveChar,
-		buildMoveChar(p.InstanceID, p.X, p.Y, p.Heading))
-
-	// If carrying someone, drag them along.
-	if p.CarryingID != 0 {
-		if carried, ok := w.players[p.CarryingID]; ok {
-			carried.X = p.X
-			carried.Y = p.Y
-			w.broadcastMapAndSelf(p.MapID, proto.MsgSMoveChar,
-				buildMoveChar(carried.InstanceID, carried.X, carried.Y, carried.Heading))
-		}
-	}
-
-	// Track map visit for explorer achievements.
-	w.trackMapVisit(p, p.MapID)
-}
-
-func (w *World) warpPlayer(p *Player, mapID, x, y int) {
-	oldMap := p.MapID
-
-	// Validate destination.
-	destMap := w.gameData.GetMap(mapID)
-	if destMap == nil || !destMap.HasGroundTiles() || !destMap.HasAnyExit() {
-		mapID = w.cfg.SpawnMap
-		x = w.cfg.SpawnX
-		y = w.cfg.SpawnY
-	}
-
-	// Remove from old map.
-	w.broadcastMap(oldMap, proto.MsgSRemoveChar, buildRemoveChar(p.InstanceID), p.InstanceID)
-
-	p.MapID = mapID
-	p.X = x
-	p.Y = y
-
-	// Send map change to player.
-	wr := proto.NewWriter(8)
-	wr.WriteI32(int32(mapID))
-	wr.WriteI16(int16(x))
-	wr.WriteI16(int16(y))
-	w.sendTo(p, proto.MsgSMapChange, wr.Bytes())
-
-	// Announce on new map.
-	w.broadcastMap(mapID, proto.MsgSSetChar, p.BuildSetChar(), p.InstanceID)
-
-	// Send all existing chars on new map to player.
-	for _, other := range w.players {
-		if other.InstanceID == p.InstanceID || other.MapID != mapID {
-			continue
-		}
-		w.sendTo(p, proto.MsgSSetChar, other.BuildSetChar())
-	}
-	for _, npc := range w.npcs {
-		if npc.MapID == mapID && !npc.Dead {
-			w.sendTo(p, proto.MsgSSetChar, npc.BuildSetChar())
-		}
-	}
-
-	// Rain state.
-	if destMap2 := w.gameData.GetMap(mapID); destMap2 != nil {
-		if destMap2.Rain || w.raining {
-			w.sendTo(p, proto.MsgSRainOn, nil)
-		} else {
-			w.sendTo(p, proto.MsgSRainOff, nil)
-		}
-	}
-
-	w.trackMapVisit(p, mapID)
-
-	// Send quest indicators for NPCs on the new map.
-	w.sendQuestIndicators(p)
-}
-
-// ---------------------------------------------------------------------------
 // Combat
 // ---------------------------------------------------------------------------
 
@@ -236,7 +80,7 @@ func (w *World) handleAttack(p *Player, payload []byte) {
 		if !evaded && dmg > 0 && effect != "" {
 			// NPC status effects: only bleed/root/stun are meaningful on NPCs.
 			// We apply damage bonus effects silently (no status broadcast for NPCs).
-			_, _, bonusDmg, _ := resolveSkillEffect(effect, dmg, p, nil)
+			_, _, bonusDmg, _ := resolveSkillEffect(effect, dmg, p, targetVitals{HP: npc.HP, MaxHP: npc.MaxHP})
 			dmg += bonusDmg
 		}
 		w.broadcastMap(p.MapID, proto.MsgSDamage, buildDamage(targetID, int16(dmg), evaded), -1)
@@ -288,7 +132,7 @@ func (w *World) handleAttack(p *Player, payload []byte) {
 		dmg, evaded := resolveAttack(minDmg, maxDmg, 0, p.Level, targetDef, target.Level)
 
 		if !evaded && dmg > 0 && effect != "" {
-			effectID, effectDur, bonusDmg, manaDrain := resolveSkillEffect(effect, dmg, p, target)
+			effectID, effectDur, bonusDmg, manaDrain := resolveSkillEffect(effect, dmg, p, targetVitals{HP: target.HP, MaxHP: target.MaxHP, MP: target.MP})
 			dmg += bonusDmg
 			if manaDrain > 0 {
 				target.MP = imax(0, target.MP-manaDrain)
@@ -394,81 +238,6 @@ func (w *World) handleFlee(p *Player) {
 		// Send out-of-combat state.
 		w.sendCombatState(p)
 	}
-}
-
-// handleUnstuck teleports the player to the nearest walkable tile on their current map.
-// Rate-limited to 3 uses per minute via the world tick.
-func (w *World) handleUnstuck(p *Player) {
-	// Simple spiral search outward from current position.
-	m := w.gameData.GetMap(p.MapID)
-	if m == nil {
-		return
-	}
-	for radius := 0; radius <= 10; radius++ {
-		for dy := -radius; dy <= radius; dy++ {
-			for dx := -radius; dx <= radius; dx++ {
-				if abs(dx) != radius && abs(dy) != radius {
-					continue // only check the perimeter of each radius
-				}
-				nx, ny := p.X+dx, p.Y+dy
-				if nx < 1 || nx > 100 || ny < 1 || ny > 100 {
-					continue
-				}
-				if w.isTileWalkable(p.MapID, nx, ny) {
-					// Teleport in place (same map, new tile).
-					w.broadcastMap(p.MapID, proto.MsgSRemoveChar, buildRemoveChar(p.InstanceID), p.InstanceID)
-					p.X = nx
-					p.Y = ny
-					wr := proto.NewWriter(8)
-					wr.WriteI32(int32(p.MapID))
-					wr.WriteI16(int16(nx))
-					wr.WriteI16(int16(ny))
-					w.sendTo(p, proto.MsgSMapChange, wr.Bytes())
-					w.broadcastMap(p.MapID, proto.MsgSSetChar, p.BuildSetChar(), p.InstanceID)
-					for _, other := range w.players {
-						if other.InstanceID != p.InstanceID && other.MapID == p.MapID {
-							w.sendTo(p, proto.MsgSSetChar, other.BuildSetChar())
-						}
-					}
-					for _, npc := range w.npcs {
-						if npc.MapID == p.MapID && !npc.Dead {
-							w.sendTo(p, proto.MsgSSetChar, npc.BuildSetChar())
-						}
-					}
-					return
-				}
-			}
-		}
-	}
-	// Nothing found nearby — send to spawn map.
-	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Teleporting to spawn..."))
-	w.broadcastMap(p.MapID, proto.MsgSRemoveChar, buildRemoveChar(p.InstanceID), p.InstanceID)
-	p.MapID = w.cfg.SpawnMap
-	p.X = w.cfg.SpawnX
-	p.Y = w.cfg.SpawnY
-	wr2 := proto.NewWriter(8)
-	wr2.WriteI32(int32(p.MapID))
-	wr2.WriteI16(int16(p.X))
-	wr2.WriteI16(int16(p.Y))
-	w.sendTo(p, proto.MsgSMapChange, wr2.Bytes())
-	w.broadcastMap(p.MapID, proto.MsgSSetChar, p.BuildSetChar(), p.InstanceID)
-	for _, other := range w.players {
-		if other.InstanceID != p.InstanceID && other.MapID == p.MapID {
-			w.sendTo(p, proto.MsgSSetChar, other.BuildSetChar())
-		}
-	}
-	for _, npc := range w.npcs {
-		if npc.MapID == p.MapID && !npc.Dead {
-			w.sendTo(p, proto.MsgSSetChar, npc.BuildSetChar())
-		}
-	}
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }
 
 // sendCombatState sends MsgSCombatState to a player.

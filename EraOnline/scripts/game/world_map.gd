@@ -84,15 +84,23 @@ var _quest_ui: QuestUI = null
 var _quest_dialog_ui: QuestDialogUI = null
 ## Respawn destination held while death screen is showing; applied on player confirm.
 var _pending_respawn: Dictionary = {}
-## Last locally-predicted cardinal exit: {map_id, x, y} — suppresses server echo.
-var _local_exit_prediction: Dictionary = {}
+## Maps we have already switched to but the server has not confirmed yet, oldest
+## first. While this is not empty, other characters' updates are about a map we
+## have left, so they are ignored.
+var _predicted_maps: Array[int] = []
+## Steps sent but not yet acknowledged: {seq, heading}.
+var _pending_moves: Array[Dictionary] = []
+var _move_seq: int = 0
+## Set after stepping onto a door: input waits for the server's answer to this move.
+var _awaited_move: int = -1
+## map_id -> bool, see _has_ground().
+var _ground_cache: Dictionary = {}
 ## Pre-seed reverse neighbor after cardinal exit: {dir, map_id, tiles}.
 var _pending_reverse_neighbor: Dictionary = {}
 ## SetChar packets buffered while the death screen is blocking _load_map_at.
 var _pending_set_chars: Array = []
-## True between a local map-load (prediction or server) and S_WORLD_STATE confirmation.
-## Suppresses stale S_MOVE_CHAR corrections that arrive from the old map after a teleport.
-var _in_map_transition: bool = false
+## Ground items received while the death screen is up, replayed after respawn.
+var _pending_ground_items: Array = []
 var _level_up_ui: Node = null
 
 ## Day/night lighting
@@ -211,6 +219,7 @@ func _ready() -> void:
 	Network.on_move_char.connect(_on_net_move_char)
 	Network.on_remove_char.connect(_on_net_remove_char)
 	Network.on_map_change.connect(_on_net_map_change)
+	Network.on_move_ack.connect(_on_net_move_ack)
 	Network.on_play_sound.connect(_on_net_play_sound)
 	Network.on_chat.connect(_on_net_chat)
 	Network.on_kicked.connect(_on_net_kicked)
@@ -408,6 +417,7 @@ func _ready() -> void:
 	_drunk_overlay.visible = false
 	Network.on_status_applied.connect(_on_status_applied_fx)
 	Network.on_status_removed.connect(_on_status_removed_fx)
+	Network.world_ready()
 
 
 func load_map(map_id: int) -> void:
@@ -450,7 +460,6 @@ func _load_map_at(map_id: int, spawn: Vector2i) -> void:
 		cam_tile = _safe_spawn(spawn, _tiles)
 	_cam_target = Vector2(cam_tile * TILE)
 	_cam_pixel  = _cam_target        # snap camera instantly
-	_in_map_transition = true        # suppress stale old-map S_MOVE_CHAR corrections
 	if is_inside_tree():
 		_camera.position = _cam_pixel  # sync Camera2D immediately
 	_world_floaters.clear()
@@ -520,19 +529,19 @@ func _spawn_tile_ok(t: Vector2i, tiles: Dictionary) -> bool:
 ## Called after each map load and each tile step.
 func _update_neighbors() -> void:
 	var md := GameData.get_map(cur_map_id)
-	# [direction, exit_key, distance_from_that_edge]
+	# [direction, exit_key, distance_from_that_edge, exit_key of the way back]
 	var checks := [
-		["north", "north_exit", cam_tile.y],
-		["south", "south_exit", 101 - cam_tile.y],
-		["west",  "west_exit",  cam_tile.x],
-		["east",  "east_exit",  101 - cam_tile.x],
+		["north", "north_exit", cam_tile.y, "south_exit"],
+		["south", "south_exit", 101 - cam_tile.y, "north_exit"],
+		["west",  "west_exit",  cam_tile.x, "east_exit"],
+		["east",  "east_exit",  101 - cam_tile.x, "west_exit"],
 	]
 	for entry in checks:
 		var dir: String  = entry[0]
 		var key: String  = entry[1]
 		var dist: int    = entry[2]
 		var exit_id: int = md.get(key, 0)
-		if exit_id > 1 and dist <= NEIGHBOR_PRELOAD:
+		if dist <= NEIGHBOR_PRELOAD and _edge_open(cur_map_id, exit_id, entry[3]):
 			if _neighbor_ids.get(dir, 0) != exit_id:
 				var nm := GameData.get_map(exit_id)
 				if not nm.is_empty():
@@ -979,42 +988,11 @@ func _finish_player_move() -> void:
 	if _step_counter % 3 == 0:
 		AudioManager.play_footstep()
 
-	# Cardinal exits (VB6: y<7=North, y>94=South, x<9=West, x>92=East).
-	var md       := GameData.get_map(cur_map_id)
-	var dest_map := 0
-	var dest_x   := cam_tile.x
-	var dest_y   := cam_tile.y
-	if cam_tile.y <= EXIT_N:
-		dest_map = md.get("north_exit", 0); dest_y = SPAWN_N
-	elif cam_tile.y >= EXIT_S:
-		dest_map = md.get("south_exit", 0); dest_y = SPAWN_S
-	elif cam_tile.x <= EXIT_W:
-		dest_map = md.get("west_exit",  0); dest_x = SPAWN_W
-	elif cam_tile.x >= EXIT_E:
-		dest_map = md.get("east_exit",  0); dest_x = SPAWN_E
-	if dest_map > 1:
-		print("[WorldMap] Cardinal exit → map %d @ (%d,%d)" % [dest_map, dest_x, dest_y])
-		_local_exit_prediction = {"map_id": dest_map, "x": dest_x, "y": dest_y}
-		# Pre-seed reverse neighbor so the old map renders behind us immediately.
-		var reverse_dir := ""
-		if cam_tile.y <= EXIT_N:   reverse_dir = "south"
-		elif cam_tile.y >= EXIT_S: reverse_dir = "north"
-		elif cam_tile.x <= EXIT_W: reverse_dir = "east"
-		elif cam_tile.x >= EXIT_E: reverse_dir = "west"
-		_pending_reverse_neighbor = {"dir": reverse_dir, "map_id": cur_map_id, "tiles": _tiles}
-		_load_map_at(dest_map, Vector2i(dest_x, dest_y))
-		return
-
-	# Check tile-based exit on the tile we just arrived at.
-	var tile_data: Dictionary = _tiles.get("%d,%d" % [cam_tile.y, cam_tile.x], {})
-	var exit_d: Dictionary    = tile_data.get("exit", {})
-	if not exit_d.is_empty():
-		dest_map = exit_d.get("map", 0)
-		dest_x   = exit_d.get("x", cam_tile.x)
-		dest_y   = exit_d.get("y", cam_tile.y)
-		if dest_map > 1:
-			print("[WorldMap] Tile exit → map %d @ (%d,%d)" % [dest_map, dest_x, dest_y])
-			_load_map_at(dest_map, Vector2i(dest_x, dest_y))
+	# Online, map changes are handled in _try_step and by the server.
+	if Network.state != Network.State.CONNECTED:
+		var door := _door_at(cam_tile)
+		if not door.is_empty():
+			_load_map_at(int(door["map"]), Vector2i(int(door["x"]), int(door["y"])))
 			return
 
 	# No exit — update neighbors for seamless rendering.
@@ -1629,6 +1607,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _handle_input() -> void:
+	if _awaited_move >= 0 or (_death_screen != null and _death_screen.is_open()):
+		return
 	# Block movement input while camera is still sliding to its target
 	if _cam_pixel.distance_squared_to(_cam_target) > 1.0:
 		return
@@ -1652,26 +1632,20 @@ func _handle_input() -> void:
 			_stop_walk_anims(p)
 		return
 
-	var new_tile := cam_tile + dir
-	if not _walkable(new_tile):
+	if not _walkable(cam_tile + dir):
 		if p != null:
 			p.heading = heading
 			if _attack_anim_timer <= 0.0:
 				_stop_walk_anims(p)
 		return
 
-	cam_tile    = new_tile
-	_cam_target = Vector2(cam_tile * TILE)
-
-	# Notify server — runs alongside local prediction for responsiveness.
-	if Network.state == Network.State.CONNECTED:
-		Network.send_move(heading)
-
+	_try_step(dir, heading)
+	p = _chars.get(_player_idx, null)  # a map crossing replaces the character
 	if p == null:
 		return
 
 	var prev_heading := p.heading
-	p.tile_pos = new_tile
+	p.tile_pos = cam_tile
 	p.heading  = heading
 	p.moving   = true
 
@@ -1685,6 +1659,142 @@ func _handle_input() -> void:
 	for anims in [p.body_anims, p.weapon_anims, p.shield_anims]:
 		if di < anims.size():
 			(anims[di] as GrhAnimator).started = true
+
+
+## Take one step we already know is walkable: move locally, and tell the server.
+func _try_step(dir: Vector2i, heading: int) -> void:
+	var online   := Network.state == Network.State.CONNECTED
+	var from_map := cur_map_id
+	var tile     := cam_tile + dir
+	var door     := _door_at(tile)
+	var edge     := _edge_exit(from_map, tile) if door.is_empty() else {}
+	# A map whose edge leads back to itself cannot be told apart from staying put,
+	# so leave that to the server, like a door.
+	var predict: bool = not edge.is_empty() and int(edge["map"]) != from_map
+
+	if online:
+		_move_seq = (_move_seq + 1) & 0xFFFF
+		Network.send_move(heading, _move_seq, from_map, int(edge["map"]) if predict else from_map)
+		_pending_moves.append({"seq": _move_seq, "heading": heading})
+
+	if not predict:
+		cam_tile    = tile
+		_cam_target = Vector2(cam_tile * TILE)
+		if online and not (door.is_empty() and edge.is_empty()):
+			_awaited_move = _move_seq
+		return
+
+	# Cross the edge. Keep the camera where it is in the world and let it slide on,
+	# so the join is not visible.
+	if online:
+		_predicted_maps.append(int(edge["map"]))
+	var slide_from := _cam_pixel - Vector2(dir * 100 * TILE)
+	_pending_reverse_neighbor = {"dir": edge["back"], "map_id": from_map, "tiles": _tiles}
+	_load_map_at(int(edge["map"]), edge["tile"])
+	_cam_pixel = slide_from
+	_camera.position = _cam_pixel
+
+
+## The door on a tile, or {}. The original maps contain stray exits to (0,0),
+## which the server ignores too.
+func _door_at(tile: Vector2i) -> Dictionary:
+	var e: Dictionary = _tiles.get("%d,%d" % [tile.y, tile.x], {}).get("exit", {})
+	if e.is_empty() or e.get("map", 0) < 1 or e.get("x", 0) < 1 or e.get("y", 0) < 1:
+		return {}
+	return e
+
+
+## Where stepping onto an edge tile leads: {map, tile, back}, or {}.
+## Mirrors edgeExit() in server-go/internal/world/movement.go.
+func _edge_exit(map_id: int, tile: Vector2i) -> Dictionary:
+	var md := GameData.get_map(map_id)
+	for s in [
+		[tile.y <= EXIT_N, "north_exit", "south", Vector2i(tile.x, SPAWN_N)],
+		[tile.y >= EXIT_S, "south_exit", "north", Vector2i(tile.x, SPAWN_S)],
+		[tile.x <= EXIT_W, "west_exit",  "east",  Vector2i(SPAWN_W, tile.y)],
+		[tile.x >= EXIT_E, "east_exit",  "west",  Vector2i(SPAWN_E, tile.y)],
+	]:
+		if not s[0]:
+			continue
+		var dest: int = md.get(s[1], 0)
+		if _edge_open(map_id, dest, s[2] + "_exit") \
+				and _spawn_tile_ok(s[3], GameData.get_map(dest).get("tiles", {})):
+			return {"map": dest, "tile": s[3], "back": s[2]}
+	return {}
+
+
+## Whether an edge really leads to dest. Mirrors edgeOpen() on the server.
+func _edge_open(map_id: int, dest: int, back_key: String) -> bool:
+	if dest <= 0 or not _has_ground(dest):
+		return false
+	return dest != 1 or int(GameData.get_map(dest).get(back_key, 0)) == map_id
+
+
+## False for the unfinished maps that contain no ground at all.
+func _has_ground(map_id: int) -> bool:
+	if not _ground_cache.has(map_id):
+		var found := false
+		var tiles: Dictionary = GameData.get_map(map_id).get("tiles", {})
+		for key in tiles:
+			var layers: Array = tiles[key].get("layers", [])
+			if layers.size() > 0 and layers[0] > 0:
+				found = true
+				break
+		_ground_cache[map_id] = found
+	return _ground_cache[map_id]
+
+
+## The server's answer to one of our steps: start from where it says we were and
+## replay what it has not seen yet. Only a real disagreement moves the player.
+func _on_net_move_ack(seq: int, map_id: int, x: int, y: int, _heading: int) -> void:
+	while not _pending_moves.is_empty() and _seq_reached(seq, _pending_moves[0]["seq"]):
+		_pending_moves.pop_front()
+	if _awaited_move >= 0 and _seq_reached(seq, _awaited_move):
+		_awaited_move = -1
+	if not _predicted_maps.is_empty() or map_id != cur_map_id or not _pending_respawn.is_empty():
+		return
+	var tile := Vector2i(x, y)
+	for m in _pending_moves:
+		var next: Vector2i = tile + _heading_dir(m["heading"])
+		if _spawn_tile_ok(next, _tiles):
+			tile = next
+	_correct_position(tile)
+
+
+## True if acknowledging seq covers other (16-bit counter that wraps).
+func _seq_reached(seq: int, other: int) -> bool:
+	return ((seq - other) & 0xFFFF) < 0x8000
+
+
+func _heading_dir(heading: int) -> Vector2i:
+	match heading:
+		1: return Vector2i(0, -1)
+		2: return Vector2i(1, 0)
+		3: return Vector2i(0, 1)
+		4: return Vector2i(-1, 0)
+	return Vector2i.ZERO
+
+
+## Move the player to where the server says they are, sliding if it is close.
+func _correct_position(tile: Vector2i) -> void:
+	if tile == cam_tile:
+		return
+	var far := maxi(absi(tile.x - cam_tile.x), absi(tile.y - cam_tile.y)) > 3
+	cam_tile    = tile
+	_cam_target = Vector2(cam_tile * TILE)
+	if far:
+		_cam_pixel = _cam_target
+		_update_neighbors()
+	var p := _chars.get(_player_idx, null) as CharData
+	if p != null:
+		p.tile_pos = tile
+
+
+## Forget every prediction: the server has just told us exactly where we are.
+func _reset_prediction() -> void:
+	_predicted_maps.clear()
+	_pending_moves.clear()
+	_awaited_move = -1
 
 
 ## Stop and reset walk animations for all four directions on a character.
@@ -2415,11 +2525,13 @@ func _on_net_world_state(map_id: int, x: int, y: int) -> void:
 	if _death_screen != null and _death_screen.is_open():
 		_pending_respawn = {"map_id": map_id, "x": x, "y": y}
 		_pending_set_chars.clear()  # discard any stale chars from a previous warp
+		_pending_ground_items.clear()
+		_reset_prediction()
 		_death_screen.on_respawn_data_ready()
 		return
 	_pending_set_chars.clear()
+	_reset_prediction()
 	_load_map_at(map_id, Vector2i(x, y))
-	_in_map_transition = false  # server confirmed new position — accept moves again
 
 
 ## Server sent full char data (spawn or update).
@@ -2445,6 +2557,8 @@ func _on_net_set_char(char_id: int, body: int, head: int, weapon: int, shield: i
 			if armor_eq == 0 and helmet_eq == 0:
 				p.base_body_idx = body
 			_build_anims(p)
+	elif not _predicted_maps.is_empty():
+		return
 	elif _death_screen != null and _death_screen.is_open():
 		# Death screen is blocking the map load — buffer this char for replay after respawn.
 		_pending_set_chars.append([char_id, body, head, weapon, shield, x, y, heading, hp, max_hp, _char_name, _is_criminal])
@@ -2456,20 +2570,12 @@ func _on_net_set_char(char_id: int, body: int, head: int, weapon: int, shield: i
 ## Server moved a character to a new tile.
 func _on_net_move_char(char_id: int, x: int, y: int, heading: int) -> void:
 	if char_id == Network.local_char_id:
-		# Discard stale old-map corrections that arrive after a map transition.
-		# _in_map_transition is set in _load_map_at and cleared by _on_net_world_state.
-		if _in_map_transition:
-			return
-		# Server position confirmation — correct if we drifted (e.g. server rejected a move).
-		var server_tile := Vector2i(x, y)
-		if server_tile != cam_tile:
-			cam_tile    = server_tile
-			_cam_target = Vector2(cam_tile * TILE)
-			var p := _chars.get(_player_idx, null) as CharData
-			if p != null:
-				p.tile_pos = server_tile
-				p.heading  = heading
-	else:
+		# Our own steps are answered by S_MOVE_ACK; this is the server moving us
+		# (thrown, or carried by someone).
+		if _predicted_maps.is_empty() and _pending_respawn.is_empty():
+			_reset_prediction()
+			_correct_position(Vector2i(x, y))
+	elif _predicted_maps.is_empty():
 		move_char_to(char_id, Vector2i(x, y))
 		# Update heading on the char
 		var c := _chars.get(char_id, null) as CharData
@@ -2528,15 +2634,12 @@ func _on_net_combat_state(in_combat: bool, target_id: int, _swing_ms: int) -> vo
 
 ## Server warped us to a different map (tile exit, spell, GM warp).
 func _on_net_map_change(map_id: int, x: int, y: int) -> void:
-	# Suppress duplicate if client already predicted this exact transition.
-	if not _local_exit_prediction.is_empty():
-		if _local_exit_prediction.get("map_id") == map_id:
-			_local_exit_prediction = {}
-			_in_map_transition = false
-			return
-		_local_exit_prediction = {}
+	# We are already there if we predicted this crossing.
+	if not _predicted_maps.is_empty() and _predicted_maps[0] == map_id:
+		_predicted_maps.pop_front()
+		return
+	_reset_prediction()
 	_load_map_at(map_id, Vector2i(x, y))
-	_in_map_transition = false
 
 
 ## Server triggered a sound effect.
@@ -2575,6 +2678,9 @@ func _on_death_respawn_confirmed() -> void:
 		_load_map_at(_pending_respawn["map_id"],
 				Vector2i(_pending_respawn["x"], _pending_respawn["y"]))
 		_pending_respawn = {}
+	for gi in _pending_ground_items:
+		_ground_items[gi["id"]] = gi
+	_pending_ground_items.clear()
 	# Replay any SetChar packets that arrived while the death screen was blocking.
 	for args in _pending_set_chars:
 		set_char(args[0], args[1], args[2], args[3], args[4],
@@ -2834,16 +2940,12 @@ func _on_context_walk(tile: Vector2i) -> void:
 		heading = 3 if dy > 0 else 1
 	if dir == Vector2i.ZERO:
 		return
-	var new_tile := cam_tile + dir
-	if not _walkable(new_tile):
+	if _awaited_move >= 0 or not _walkable(cam_tile + dir):
 		return
-	cam_tile    = new_tile
-	_cam_target = Vector2(cam_tile * TILE)
-	if Network.state == Network.State.CONNECTED:
-		Network.send_move(heading)
+	_try_step(dir, heading)
 	var pc := _chars.get(_player_idx, null) as CharData
 	if pc != null:
-		pc.tile_pos = new_tile
+		pc.tile_pos = cam_tile
 		pc.heading  = heading
 		pc.moving   = true
 
@@ -2939,11 +3041,17 @@ func _on_quest_indicators(indicators: Dictionary) -> void:
 
 
 func _on_ground_item_add(id: int, obj_index: int, amount: int, x: int, y: int) -> void:
+	if not _predicted_maps.is_empty():
+		return
+	if not _pending_respawn.is_empty():
+		_pending_ground_items.append({"id": id, "obj_index": obj_index, "amount": amount, "x": x, "y": y})
+		return
 	_ground_items[id] = {"obj_index": obj_index, "amount": amount, "x": x, "y": y}
 	queue_redraw()
 
 
 func _on_ground_item_remove(id: int) -> void:
+	_pending_ground_items = _pending_ground_items.filter(func(gi): return gi["id"] != id)
 	_ground_items.erase(id)
 	queue_redraw()
 

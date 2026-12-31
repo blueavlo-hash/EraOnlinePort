@@ -42,3 +42,8 @@ launcher/state.json
 # .NET build output
 **/bin/
 **/obj/
+
+# Secrets
+server-go/config/server.yaml
+EraOnline/client_identity.json
+.codex-temp-*

@@ -49,6 +49,7 @@ type Server struct {
 	clientIdentitySecret []byte
 
 	tlsCfg *tls.Config
+	guard  *authGuard
 
 	connsMu sync.Mutex
 	conns   map[uint64]*Conn
@@ -75,6 +76,7 @@ func New(cfg *config.Config, database *db.DB, w *world.World, log *slog.Logger, 
 		serverSecret:         []byte(cfg.Server.Secret),
 		clientIdentitySecret: []byte(cfg.Server.ClientIdentitySecret),
 		tlsCfg:               tlsCfg,
+		guard:                newAuthGuard(),
 		conns:                make(map[uint64]*Conn),
 		tokens:               make(map[string]*tokenEntry),
 	}
@@ -84,6 +86,9 @@ func New(cfg *config.Config, database *db.DB, w *world.World, log *slog.Logger, 
 
 	return s, nil
 }
+
+// AuthGuard returns the login limiter, shared with the HTTP API.
+func (s *Server) AuthGuard() *authGuard { return s.guard }
 
 // IssueToken generates a random 32-byte hex token for the given account and stores it
 // with a 5-minute expiry. Returns the token string.
@@ -130,6 +135,7 @@ func (s *Server) expireTokensLoop() {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
+		s.guard.Prune()
 		now := time.Now()
 		s.tokensMu.Lock()
 		for tok, entry := range s.tokens {

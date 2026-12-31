@@ -132,12 +132,27 @@ type mapExport struct {
 	Tiles      map[string]mapTileExport `json:"tiles"`
 }
 
+type exitExport struct {
+	Map float64 `json:"map"`
+	X   float64 `json:"x"`
+	Y   float64 `json:"y"`
+}
+
+type tileExit struct{ Map, X, Y int }
+
+// resolve returns the exit, or a zero value if there is none. The original maps
+// contain stray exits to (0,0), which lead nowhere and are ignored.
+func (e *exitExport) resolve() tileExit {
+	if e == nil || e.Map < 1 || e.X < 1 || e.X > 100 || e.Y < 1 || e.Y > 100 {
+		return tileExit{}
+	}
+	return tileExit{Map: int(e.Map), X: int(e.X), Y: int(e.Y)}
+}
+
 type mapTileExport struct {
 	Blocked  any       `json:"blocked"`
 	Layers   []float64 `json:"layers"`
-	ExitMap  float64   `json:"exit_map"`
-	ExitX    float64   `json:"exit_x"`
-	ExitY    float64   `json:"exit_y"`
+	Exit     *exitExport `json:"exit"`
 	NPCIndex float64   `json:"npc_index"`
 	ObjIndex float64   `json:"obj_index"`
 	ObjAmt   float64   `json:"obj_amount"`
@@ -164,12 +179,13 @@ func loadMap(path string) (*MapData, error) {
 		for i := 0; i < len(tile.Layers) && i < len(layers); i++ {
 			layers[i] = int(tile.Layers[i])
 		}
+		exit := tile.Exit.resolve()
 		m.Tiles[key] = MapTile{
 			Blocked:  anyToBool(tile.Blocked),
 			Layers:   layers,
-			ExitMap:  int(tile.ExitMap),
-			ExitX:    int(tile.ExitX),
-			ExitY:    int(tile.ExitY),
+			ExitMap:  exit.Map,
+			ExitX:    exit.X,
+			ExitY:    exit.Y,
 			NPCIndex: int(tile.NPCIndex),
 			ObjIndex: int(tile.ObjIndex),
 			ObjAmt:   int(tile.ObjAmt),

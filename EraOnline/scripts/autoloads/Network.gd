@@ -37,6 +37,8 @@ signal on_stats(stats: Dictionary)
 signal on_health(hp: int, mp: int, sta: int)
 signal on_damage(char_id: int, damage: int, evaded: bool)
 signal on_chat(char_id: int, chat_type: int, message: String, char_name: String)
+## Authoritative result of one numbered C_MOVE.
+signal on_move_ack(seq: int, map_id: int, x: int, y: int, heading: int)
 signal on_map_change(map_id: int, x: int, y: int)
 signal on_play_sound(sound_num: int)
 signal on_kicked(reason: String)
@@ -122,12 +124,9 @@ const PING_INTERVAL     : float = 5.0
 const TIMEOUT_SECS      : float = 30.0
 ## Reconnect delays (seconds) for up to 3 automatic retries.
 const RECONNECT_DELAYS  : Array = [1.0, 2.0, 4.0]
-## Must match server.secret in server.yaml (used to derive session keys).
-const SERVER_SECRET_STR : String = "edd8389eff853f4c924c06e2d7bd874f3c8b17ba3f53803da6130650cca2c808"
-## Must match server.client_identity_secret in server.yaml.
-## The server verifies this during the handshake — prevents non-official clients.
-## Change this and update server.yaml whenever you release a new client binary.
-const CLIENT_IDENTITY_SECRET : String = "1490c6bf1917f84d6bb0b31e95ea60fa"
+## Identifies the official client. The value is not in the repository: see
+## client_identity.example.json. It must match server.client_identity_secret.
+const CLIENT_IDENTITY_PATH : String = "res://client_identity.json"
 
 
 # ---------------------------------------------------------------------------
@@ -173,6 +172,8 @@ var _server_nonce   : PackedByteArray = PackedByteArray()
 var _client_nonce   : PackedByteArray = PackedByteArray()
 var _session_id     : String = ""
 
+## True between S_WORLD_STATE at login and the world scene being ready.
+var _holding_packets : bool = false
 var _send_seq       : int = 0
 var _recv_seq       : int = 0
 var _send_queue     : Array = []   # Array[PackedByteArray]
@@ -286,13 +287,22 @@ func register_account(username: String, password: String) -> void:
 	state = State.AUTHENTICATING
 
 
+## Called by the world scene once its signal handlers are connected.
+func world_ready() -> void:
+	_holding_packets = false
+
+
 # ---------------------------------------------------------------------------
 # Public API — game actions
 # ---------------------------------------------------------------------------
 
-func send_move(direction: int) -> void:
+## from_map is the map the step was taken on, to_map where we predict it ends.
+func send_move(direction: int, seq: int, from_map: int, to_map: int) -> void:
 	var w := NetProtocol.PacketWriter.new()
 	w.write_u8(direction)
+	w.write_u16(seq)
+	w.write_u16(from_map)
+	w.write_u16(to_map)
 	_send_auth(NetProtocol.MsgType.C_MOVE, w.get_bytes())
 
 
@@ -735,7 +745,7 @@ func _parse_preauth_packets() -> void:
 
 func _parse_auth_packets() -> void:
 	# Need at least the 8-byte header before we know total packet size
-	while _recv_buf.size() >= NetProtocol.AUTH_HDR_SIZE:
+	while not _holding_packets and _recv_buf.size() >= NetProtocol.AUTH_HDR_SIZE:
 		var r := NetProtocol.PacketReader.new(_recv_buf)
 		var seq         := r.read_u32()
 		var msg_type    := r.read_u16()
@@ -770,6 +780,16 @@ func _parse_auth_packets() -> void:
 # Message dispatch
 # ---------------------------------------------------------------------------
 
+func _load_client_identity() -> String:
+	var f := FileAccess.open(CLIENT_IDENTITY_PATH, FileAccess.READ)
+	if f != null:
+		var data = JSON.parse_string(f.get_as_text())
+		if data is Dictionary and data.get("client_identity_secret", "") != "":
+			return data["client_identity_secret"]
+	push_error("[Network] %s is missing or empty; the server will refuse this client" % CLIENT_IDENTITY_PATH)
+	return ""
+
+
 func _dispatch_preauth(msg_type: int, payload: PackedByteArray) -> void:
 	var r := NetProtocol.PacketReader.new(payload)
 	match msg_type:
@@ -781,8 +801,8 @@ func _dispatch_preauth(msg_type: int, payload: PackedByteArray) -> void:
 			print("[Network] SERVER_HELLO v%d — sending CLIENT_HELLO" % version)
 			# Generate our nonce.
 			_client_nonce = Crypto.new().generate_random_bytes(NetProtocol.NONCE_SIZE)
-			# Compute client proof: HMAC-SHA256(CLIENT_IDENTITY_SECRET, challenge || server_nonce)[0:16]
-			var secret_bytes := CLIENT_IDENTITY_SECRET.to_utf8_buffer()
+			# Compute client proof: HMAC-SHA256(client identity, challenge || server_nonce)[0:16]
+			var secret_bytes := _load_client_identity().to_utf8_buffer()
 			var msg := PackedByteArray()
 			msg.append_array(client_challenge)
 			msg.append_array(_server_nonce)
@@ -799,14 +819,13 @@ func _dispatch_preauth(msg_type: int, payload: PackedByteArray) -> void:
 
 		NetProtocol.MsgType.AUTH_OK:
 			_session_id   = r.read_str()
-			local_char_id = r.read_i32()
-			var char_name := r.read_str()
-			# Derive session key — must match server derivation
-			var secret := SERVER_SECRET_STR.to_utf8_buffer()
-			_session_key = NetProtocol.derive_session_key(secret,
-					_client_nonce, _server_nonce, _session_id)
+			_session_key  = r.read_bytes(NetProtocol.HMAC_SIZE)
+			if r.error or _session_key.size() != NetProtocol.HMAC_SIZE:
+				_teardown("Bad login response from server", false)
+				return
 			_send_seq = 0
 			_recv_seq = 0
+			_holding_packets = false
 			state = State.CHAR_SELECT
 			# Token consumed — clear it and delete session.dat so that if the
 			# scene reloads (e.g. return from world) load_launcher_token() won't
@@ -814,8 +833,7 @@ func _dispatch_preauth(msg_type: int, payload: PackedByteArray) -> void:
 			launcher_token = ""
 			DirAccess.remove_absolute(
 					ProjectSettings.globalize_path("user://session.dat"))
-			print("[Network] Auth OK as '%s' char_id=%d — awaiting char list" % [
-				char_name, local_char_id])
+			print("[Network] Auth OK — awaiting char list")
 
 		NetProtocol.MsgType.AUTH_FAIL:
 			var reason := r.read_str()
@@ -859,6 +877,9 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 		NetProtocol.MsgType.S_WORLD_STATE:
 			if state == State.CHAR_SELECT:
 				state = State.CONNECTED
+				# The world scene is only loaded after this; hold the rest of the
+				# packets until it can receive them (see world_ready).
+				_holding_packets = true
 				print("[Network] Entering world — state CONNECTED")
 			var map_id  := r.read_i32()
 			var wx      := r.read_i16()
@@ -925,6 +946,9 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var _ch_msg := r.read_str()
 			var _ch_name := r.read_str()  # empty string if packet too short (backwards compat)
 			on_chat.emit(_ch_id, _ch_type, _ch_msg, _ch_name)
+
+		NetProtocol.MsgType.S_MOVE_ACK:
+			on_move_ack.emit(r.read_u16(), r.read_u16(), r.read_i16(), r.read_i16(), r.read_u8())
 
 		NetProtocol.MsgType.S_MAP_CHANGE:
 			on_map_change.emit(r.read_i32(), r.read_i16(), r.read_i16())

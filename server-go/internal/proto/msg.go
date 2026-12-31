@@ -28,12 +28,12 @@ const (
 	MsgClientHello  uint16 = 0x0002 // C→S: client_nonce:bytes[16], client_proof:bytes[16]
 	MsgAuthLogin    uint16 = 0x0010 // C→S: username:str, password:str
 	MsgAuthRegister uint16 = 0x0011 // C→S: username:str, password:str
-	MsgAuthOK       uint16 = 0x0012 // S→C: session_id:str, char_name:str (empty)
+	MsgAuthOK       uint16 = 0x0012 // S→C: session_id:str, session_key:bytes[16]
 	MsgAuthFail     uint16 = 0x0013 // S→C: reason:str
 	MsgAuthToken    uint16 = 0x0015 // C→S: token:str (launcher pre-auth token, replaces AUTH_LOGIN)
 
 	// Client → Server (authenticated)
-	MsgCMove         uint16 = 0x0100 // direction:u8 (1=N 2=E 3=S 4=W)
+	MsgCMove         uint16 = 0x0100 // direction:u8 (1=N 2=E 3=S 4=W), seq:u16, from_map:u16, to_map:u16 (predicted)
 	MsgCAttack       uint16 = 0x0101 // target_id:i32, skill_id:u8 (0=basic)
 	MsgCFlee         uint16 = 0x010B // (no payload) — attempt to break combat
 	MsgCUnstuck      uint16 = 0x010C // (no payload) — teleport to nearest walkable tile
@@ -64,6 +64,7 @@ const (
 	MsgSMapChange   uint16 = 0x020A // map_id:i32, x:i16, y:i16
 	MsgSPlaySound   uint16 = 0x020B // sound_num:u8
 	MsgSSetStats    uint16 = 0x020C // count:u16, count×(key:str, value:i32)
+	MsgSMoveAck     uint16 = 0x020D // seq:u16, map_id:u16, x:i16, y:i16, heading:u8 — authoritative result of C_MOVE
 	MsgSCombatState uint16 = 0x0220 // in_combat:u8, target_id:i32, swing_cd_ms:u16
 	MsgSSwingReady  uint16 = 0x0221 // (no payload) — swing cooldown expired
 	MsgSFleeResult  uint16 = 0x0222 // success:u8
@@ -225,7 +226,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 1
+	ProtocolVersion  = 2
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)
@@ -250,6 +251,7 @@ type RateLimit struct {
 var RateLimits = map[uint16]RateLimit{
 	MsgCMove:         {15, 20},
 	MsgCAttack:       {2, 4},
+	MsgCUnstuck:      {0.1, 2},
 	MsgCPickup:       {5, 10},
 	MsgCDrop:         {5, 10},
 	MsgCEquip:        {5, 10},

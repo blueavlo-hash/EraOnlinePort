@@ -25,13 +25,14 @@ type HTTPServer struct {
 	tokens tokenIssuer
 	log    *slog.Logger
 	sec    *seclog.Logger
+	guard  *authGuard
 	addr   string
 }
 
 // NewHTTPServer creates the HTTP API server.
 // Pass the game Server as `tokens` so the HTTP token endpoint can issue launcher tokens.
-func NewHTTPServer(addr string, database *db.DB, w interface{ PlayerCount() int32 }, tokens tokenIssuer, log *slog.Logger, sec *seclog.Logger) *HTTPServer {
-	return &HTTPServer{db: database, world: w, tokens: tokens, log: log, sec: sec, addr: addr}
+func NewHTTPServer(addr string, database *db.DB, w interface{ PlayerCount() int32 }, tokens tokenIssuer, guard *authGuard, log *slog.Logger, sec *seclog.Logger) *HTTPServer {
+	return &HTTPServer{db: database, world: w, tokens: tokens, log: log, sec: sec, guard: guard, addr: addr}
 }
 
 func remoteIP(r *http.Request) string {
@@ -175,8 +176,14 @@ func (h *HTTPServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
+	ip := guardIP(r)
+	if h.guard.Locked(ip) {
+		jsonError(w, "Too many failed attempts. Please wait a minute.", http.StatusTooManyRequests)
+		return
+	}
 	account, err := h.db.VerifyAccount(ctx, body.Username, body.Password)
 	if err != nil {
+		h.guard.Fail(ip)
 		reason := "bad_credentials"
 		if err == db.ErrAccountBanned {
 			reason = "account_banned"
@@ -198,6 +205,8 @@ func (h *HTTPServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+
+	h.guard.Success(ip)
 
 	chars, err := h.db.ListChars(ctx, account.ID)
 	if err != nil {
@@ -253,8 +262,14 @@ func (h *HTTPServer) handleAuthToken(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
+	ip := guardIP(r)
+	if h.guard.Locked(ip) {
+		jsonError(w, "Too many failed attempts. Please wait a minute.", http.StatusTooManyRequests)
+		return
+	}
 	account, err := h.db.VerifyAccount(ctx, body.Username, body.Password)
 	if err != nil {
+		h.guard.Fail(ip)
 		reason := "bad_credentials"
 		if err == db.ErrAccountBanned {
 			reason = "account_banned"
@@ -278,6 +293,7 @@ func (h *HTTPServer) handleAuthToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.guard.Success(ip)
 	token := h.tokens.IssueToken(account.ID, account.Username)
 
 	w.Header().Set("Content-Type", "application/json")

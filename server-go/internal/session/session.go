@@ -52,8 +52,6 @@ type Session struct {
 	RecvSeq uint32
 
 	// Auth tracking.
-	FailedAttempts  int
-	LockedUntil     time.Time
 	AccountID       int64
 	Username        string
 
@@ -95,11 +93,6 @@ func (s *Session) Touch() { s.LastActivity.Store(time.Now().UnixNano()) }
 func (s *Session) IdleFor() time.Duration {
 	last := time.Unix(0, s.LastActivity.Load())
 	return time.Since(last)
-}
-
-// IsLocked returns true if the session is in auth lockout.
-func (s *Session) IsLocked() bool {
-	return s.LockedUntil.After(time.Now())
 }
 
 // NextSendSeq increments and returns the next outbound sequence number.

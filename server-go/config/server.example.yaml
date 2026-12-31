@@ -32,19 +32,19 @@ server:
   max_players: 500
 
   # *** MUST CHANGE BEFORE DEPLOYMENT ***
-  # Server-wide HMAC-SHA256 secret. Used to derive per-session authentication
+  # Server-only HMAC-SHA256 secret, never shipped in the client. Used to derive per-session
   # keys. Changing this after launch will invalidate all active sessions.
   # Minimum 32 characters. Generate with: openssl rand -hex 32
-  secret: "edd8389eff853f4c924c06e2d7bd874f3c8b17ba3f53803da6130650cca2c808"
+  secret: ""
 
   # *** MUST CHANGE BEFORE DEPLOYMENT ***
   # Client identity secret — this value must also be set in the Godot client
-  # (Network.gd, constant CLIENT_IDENTITY_SECRET). Clients that send the wrong
+  # (EraOnline/client_identity.json, not in git). Clients that send the wrong
   # value are rejected at the TLS handshake stage before any auth is attempted.
   # This is NOT a substitute for proper TLS but provides an easy first filter
   # against random port scanners. Minimum 16 characters.
   # Generate with: openssl rand -hex 16
-  client_identity_secret: "1490c6bf1917f84d6bb0b31e95ea60fa"
+  client_identity_secret: ""
 
   # Per-connection read timeout. Connections that send nothing for this long
   # are closed. Increase for slow/mobile clients; decrease to shed idle load.

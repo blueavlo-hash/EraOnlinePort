@@ -87,7 +87,7 @@ func main() {
 	}
 
 	// Create HTTP API (pass srv so it can issue launcher tokens).
-	httpSrv := server.NewHTTPServer(cfg.Server.HTTPAddr, database, w, srv, log.With("component", "http"), sec)
+	httpSrv := server.NewHTTPServer(cfg.Server.HTTPAddr, database, w, srv, srv.AuthGuard(), log.With("component", "http"), sec)
 
 	// Root context.
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

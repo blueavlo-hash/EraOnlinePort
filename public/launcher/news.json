@@ -1,5 +1,10 @@
 [
     {
+        "date": "DEC 2026",
+        "title": "v0.5.33-alpha — Movement, Doors & Login Fixes",
+        "body": "Walking no longer rubberbands on slower connections: your position is only corrected when you and the server really disagree. Doors and cave entrances now take you where they should instead of leaving you on the wrong map. Crossing between maps slides straight through instead of jumping, and edges that led into unfinished maps are closed. F1 now frees you if you are walled in and otherwise just refreshes the map. A wrong password lets you try again, and repeated failures are locked out for a minute. Fixed a crash caused by using Execute on a monster. This update is required to connect."
+    },
+    {
         "date": "MAY 2026",
         "title": "v0.5.32-alpha — Balance Pass, Beginner Zones & Survival Rework",
         "body": "Major balance update across the entire game. XP curve flattened for a more comfortable level 1–50 grind. Mage overhaul: Inner Flame cost cut in half, Arcane Bolt buffed into a proper tier-2 spell, Frost Nova now deals real damage, and a new Static Shock spell fills the quick-cast role. All 4 bows now deal damage (Archers were previously unplayable). Warriors now gain MP per level. Hunger and thirst drain roughly twice as fast — food and water actually matter now — and starvation hits 3 HP every 20 seconds. Bandages can now be used to restore HP. New beginner zones south and west of the starting city (maps 51, 32, 47) with giant snakes and bandits scaled for new players. Dragon XP quintupled. Drop tables added to Necromancers, Cyclops, Minotaurs, and Dragons. New players now receive a guided welcome message when first entering the world. Dozens of item data fixes: food restore values corrected, weapon level caps capped at 45, Gold Coin reclassified, stale VB6 fields removed."

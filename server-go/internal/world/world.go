@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand"
+	"runtime/debug"
 	"sort"
 	"sync/atomic"
 	"time"
@@ -66,6 +67,9 @@ type ClientMsg struct {
 	// PlayerKey is non-nil only for the JoinMsg / LeaveMsg meta-messages.
 	JoinInfo  *JoinInfo
 	LeaveConn bool
+	// Throttled marks a C_MOVE that exceeded the rate limit. It is not applied,
+	// but the client still gets an ack so it can correct its position.
+	Throttled bool
 }
 
 // JoinInfo carries all the data needed to bring a player into the world.
@@ -220,12 +224,12 @@ func (w *World) Run(ctx context.Context) error {
 			return nil
 
 		case msg := <-w.Inbox:
-			w.handleMsg(msg)
+			w.guard("message", func() { w.handleMsg(msg) })
 
 		// Drain inbox before ticking — keeps latency low.
 		case <-ticker.C:
 			w.drainInbox()
-			w.tick(timeIncPerTick, combatTicksPerAttack)
+			w.guard("tick", func() { w.tick(timeIncPerTick, combatTicksPerAttack) })
 
 		case <-autosave.C:
 			w.saveAll(ctx)
@@ -233,12 +237,23 @@ func (w *World) Run(ctx context.Context) error {
 	}
 }
 
+// guard runs fn and logs a panic instead of letting one bad packet or tick take
+// the whole server down.
+func (w *World) guard(what string, fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			w.log.Error("recovered from panic", "in", what, "panic", r, "stack", string(debug.Stack()))
+		}
+	}()
+	fn()
+}
+
 // drainInbox processes all pending messages without blocking.
 func (w *World) drainInbox() {
 	for {
 		select {
 		case msg := <-w.Inbox:
-			w.handleMsg(msg)
+			w.guard("message", func() { w.handleMsg(msg) })
 		default:
 			return
 		}
@@ -269,7 +284,7 @@ func (w *World) handleMsg(msg ClientMsg) {
 
 	switch msg.MsgType {
 	case proto.MsgCMove:
-		w.handleMove(p, msg.Payload)
+		w.handleMove(p, msg.Payload, msg.Throttled)
 	case proto.MsgCAttack:
 		w.handleAttack(p, msg.Payload)
 	case proto.MsgCFlee:
@@ -452,48 +467,14 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 		w.sendTo(p, proto.MsgSTimeOfDay, wr.Bytes())
 	}
 
-	// Send rain state if applicable.
-	if m != nil && m.Rain {
-		w.sendTo(p, proto.MsgSRainOn, nil)
-	}
-
 	// Announce arrival to everyone on map.
 	setCharPayload := p.BuildSetChar()
 	w.broadcastMap(p.MapID, proto.MsgSSetChar, setCharPayload, instanceID)
 
-	// Send all existing chars on map to new player.
-	for _, other := range w.players {
-		if other.InstanceID == instanceID || other.MapID != p.MapID {
-			continue
-		}
-		w.sendTo(p, proto.MsgSSetChar, other.BuildSetChar())
-	}
-	for _, npc := range w.npcs {
-		if npc.MapID == p.MapID && !npc.Dead {
-			w.sendTo(p, proto.MsgSSetChar, npc.BuildSetChar())
-		}
-	}
-	// Send existing ground items.
-	for _, gi := range w.groundItems {
-		if gi.MapID == p.MapID {
-			wr := proto.NewWriter(12)
-			wr.WriteI16(gi.ID)
-			wr.WriteI16(int16(gi.ObjIndex))
-			wr.WriteU16(uint16(gi.Amount))
-			wr.WriteI16(int16(gi.X))
-			wr.WriteI16(int16(gi.Y))
-			w.sendTo(p, proto.MsgSGroundItemAdd, wr.Bytes())
-		}
-	}
-
-	// Send quest indicators for NPCs on this map.
-	w.sendQuestIndicators(p)
+	w.sendMapContents(p)
 
 	// Send karma state.
 	w.sendKarmaUpdate(p)
-
-	// Send sign positions on this map.
-	w.sendSignsForMap(p)
 
 	// Daily login streak.
 	w.checkDailyLogin(p)
@@ -737,6 +718,8 @@ func (w *World) playerDied(p *Player, killerName string) {
 	wr.WriteStr(killerName)
 	w.sendTo(p, proto.MsgSDeath, wr.Bytes())
 
+	w.releaseCarry(p)
+
 	// Capture old map BEFORE changing MapID.
 	oldMapID := p.MapID
 
@@ -800,18 +783,7 @@ func (w *World) playerDied(p *Player, killerName string) {
 	// Announce arrival on new map.
 	w.broadcastMap(p.MapID, proto.MsgSSetChar, p.BuildSetChar(), p.InstanceID)
 
-	// Send all existing players and NPCs on the spawn map to the respawning player.
-	for _, other := range w.players {
-		if other.InstanceID == p.InstanceID || other.MapID != p.MapID {
-			continue
-		}
-		w.sendTo(p, proto.MsgSSetChar, other.BuildSetChar())
-	}
-	for _, npc := range w.npcs {
-		if npc.MapID == p.MapID && !npc.Dead {
-			w.sendTo(p, proto.MsgSSetChar, npc.BuildSetChar())
-		}
-	}
+	w.sendMapContents(p)
 }
 
 func (w *World) respawnNPC(npc *NPC) {

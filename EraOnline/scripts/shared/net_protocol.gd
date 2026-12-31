@@ -34,12 +34,12 @@ enum MsgType {
 	CLIENT_HELLO   = 0x0002,  # C→S: client_nonce:bytes[16]
 	AUTH_LOGIN     = 0x0010,  # C→S: username:str, password:str
 	AUTH_REGISTER  = 0x0011,  # C→S: username:str, password:str
-	AUTH_OK        = 0x0012,  # S→C: session_id:str, char_name:str
+	AUTH_OK        = 0x0012,  # S→C: session_id:str, session_key:bytes[16]
 	AUTH_FAIL      = 0x0013,  # S→C: reason:str
 	AUTH_TOKEN     = 0x0015,  # C→S: token:str (launcher pre-auth token, replaces AUTH_LOGIN)
 
 	## Client → Server (authenticated, HMAC-protected)
-	C_MOVE         = 0x0100,  # direction:u8 (1=N 2=E 3=S 4=W)
+	C_MOVE         = 0x0100,  # direction:u8 (1=N 2=E 3=S 4=W), seq:u16, from_map:u16, to_map:u16 (predicted)
 	C_ATTACK       = 0x0101,  # target_id:i32, skill_id:u8 (0=basic)
 	C_PICKUP       = 0x0102,  # ground_item_id:i16
 	C_DROP         = 0x0103,  # slot:u8, amount:u16
@@ -66,6 +66,7 @@ enum MsgType {
 	S_MAP_CHANGE   = 0x020A,  # map_id:i32, x:i16, y:i16
 	S_PLAY_SOUND   = 0x020B,  # sound_num:u8
 	S_SET_STATS    = 0x020C,  # count:u16, then count×(key:str, value:i32) — partial stat patch
+	S_MOVE_ACK     = 0x020D,  # seq:u16, map_id:u16, x:i16, y:i16, heading:u8 — authoritative result of C_MOVE
 	S_PONG         = 0x02FF,  # timestamp_ms:i64
 	S_KICK         = 0x0F00,  # reason:str
 	S_SERVER_MSG   = 0x0F01,  # message:str
@@ -259,7 +260,7 @@ enum MsgType {
 # Protocol constants
 # ---------------------------------------------------------------------------
 
-const PROTOCOL_VERSION  : int = 1
+const PROTOCOL_VERSION  : int = 2
 const NONCE_SIZE        : int = 16
 const HMAC_SIZE         : int = 16    # Truncated HMAC-SHA256 (128-bit tag)
 const PREAUTH_HDR_SIZE  : int = 4     # u16 type + u16 len

@@ -174,9 +174,13 @@ var skillEffectMap = map[uint8]string{
 	8: "cleave",     // Cleave
 }
 
+// targetVitals is what a skill effect needs to know about its target, player or
+// NPC. NPCs have no mana, so MP stays 0 for them.
+type targetVitals struct{ HP, MaxHP, MP int }
+
 // resolveSkillEffect applies a named skill modifier on top of an attack.
 // Returns (effectID, effectDurSec, bonusDmg, manaDrain).
-func resolveSkillEffect(effect string, dmg int, attacker, target *Player) (effectID int, effectDur float64, bonusDmg int, manaDrain int) {
+func resolveSkillEffect(effect string, dmg int, attacker *Player, target targetVitals) (effectID int, effectDur float64, bonusDmg int, manaDrain int) {
 	switch effect {
 	case "bleed":
 		return FXBleed, 6.0, 0, 0
