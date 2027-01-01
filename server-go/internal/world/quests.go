@@ -44,6 +44,7 @@ type QuestDef struct {
 	FactionName     string
 	FactionRep      int
 	CompletionMsg   string
+	Where           string // shown in the quest tracker
 }
 
 // QuestRewardItem is an item rewarded on quest completion.
@@ -59,38 +60,54 @@ var questDefs = []QuestDef{
 	// -----------------------------------------------------------------------
 	{
 		ID: 1, Name: "A Warrior's Beginning",
-		Desc:            "You look capable, adventurer. Prove yourself by defeating some of the creatures plaguing our lands.",
+		Desc:            "Welcome, adventurer! Chickens and snakes have overrun the field outside our west gate. Clear out five of them, and I will see you properly equipped.",
 		GiverNameMatch:  "mayor",
 		TurninNameMatch: "mayor",
 		LevelReq:        1,
-		Objectives:      []QuestObjective{{Label: "Kill hostile NPCs", Required: 5, Type: QuestObjKill}},
-		RewardGold:      100, RewardXP: 200,
+		Objectives:      []QuestObjective{{Label: "Defeat creatures", Required: 5, Type: QuestObjKill}},
+		Where:           "Follow the street west, out of the gate and over the brown road.",
+		RewardGold:      100, RewardXP: 200, RewardItems: []QuestRewardItem{{7, 1}, {286, 5}},
 		FactionName: "haven", FactionRep: 75,
-		CompletionMsg: "Well done, warrior. You are ready for greater challenges.",
+		CompletionMsg: "Well done! Take this axe and these bandages. You will need both.",
+	},
+	{
+		ID: 21, Name: "A Hot Meal",
+		Desc:            "Fighting is hungry work. Our cook keeps a camp fire on the green, just south of here. Say hello, and you will not leave empty-handed.",
+		GiverNameMatch:  "mayor",
+		TurninNameMatch: "cook",
+		Prereqs:         []int{1},
+		LevelReq:        1,
+		Objectives:      []QuestObjective{{Label: "Speak to the cook", Required: 1, Type: QuestObjDeliver}},
+		Where:           "The cook is by the camp fire at 944, 956. Walk west, then take the path down at 926, 950.",
+		RewardGold:      20, RewardXP: 50, RewardItems: []QuestRewardItem{{117, 5}, {22, 2}},
+		FactionName: "haven", FactionRep: 25,
+		CompletionMsg: "The Mayor sent you? Here, have some meat. Talk to me again and I will teach you to cook it.",
 	},
 	{
 		ID: 2, Name: "Gather Resources",
-		Desc:            "Good work. Now learn to gather resources. Bring me materials.",
+		Desc:            "Good work. Now learn to live off the land. Chop some wood with the axe I gave you and bring me five logs. Ore will do as well.",
 		GiverNameMatch:  "mayor",
 		TurninNameMatch: "mayor",
 		Prereqs:         []int{1},
 		LevelReq:        1,
-		Objectives:      []QuestObjective{{Label: "Gather ore or logs", Required: 5, Type: QuestObjGather, ObjTypes: []int{32, 20}}},
-		RewardGold:      50, RewardXP: 100, RewardItems: []QuestRewardItem{{3, 1}},
+		Objectives:      []QuestObjective{{Label: "Gather logs or ore", Required: 5, Type: QuestObjGather, ObjTypes: []int{32, 20}}},
+		Where:           "Stand by the trees at the west gate and use Lumberjacking.",
+		RewardGold:      50, RewardXP: 200, RewardItems: []QuestRewardItem{{306, 1}},
 		FactionName: "haven", FactionRep: 75,
-		CompletionMsg: "Excellent! These materials will serve you well.",
+		CompletionMsg: "Excellent! Take this pickaxe. Our blacksmith always needs ore.",
 	},
 	{
 		ID: 4, Name: "The Elder's Errand",
-		Desc:            "I need you to deliver this letter to the Blacksmith. He must know of the danger approaching.",
+		Desc:            "Please take this letter to Master Blacksmith Aldric, in the north of the city. He must know of the danger approaching.",
 		GiverNameMatch:  "mayor",
 		TurninNameMatch: "master blacksmith",
 		Prereqs:         []int{2},
 		LevelReq:        2,
-		Objectives:      []QuestObjective{{Label: "Deliver the letter to the Blacksmith", Required: 1, Type: QuestObjDeliver}},
-		RewardGold:      75, RewardXP: 150,
+		Objectives:      []QuestObjective{{Label: "Deliver the letter to Aldric", Required: 1, Type: QuestObjDeliver}},
+		Where:           "Aldric is by the forge at 938, 843, north of here near the arena.",
+		RewardGold:      75, RewardXP: 300,
 		FactionName: "haven", FactionRep: 50,
-		CompletionMsg: "Thank you for the message. The Elder was right to send you.",
+		CompletionMsg: "Thank you for the message. The Mayor was right to send you.",
 	},
 	{
 		ID: 5, Name: "Clearing the Road",
@@ -99,7 +116,8 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "mayor",
 		Prereqs:         []int{4},
 		LevelReq:        3,
-		Objectives:      []QuestObjective{{Label: "Kill hostile creatures", Required: 20, Type: QuestObjKill}},
+		Objectives:      []QuestObjective{{Label: "Defeat creatures", Required: 20, Type: QuestObjKill}},
+		Where:           "Snakes and spiderlings roam the woods west of the gate. Orcs and trolls are to the north-west.",
 		RewardGold:      200, RewardXP: 400,
 		FactionName: "haven", FactionRep: 100,
 		CompletionMsg: "The roads are safer now. Thank you, adventurer.",
@@ -112,6 +130,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{5},
 		LevelReq:        5,
 		Objectives:      []QuestObjective{{Label: "Kill Serpents", Required: 5, Type: QuestObjKillSpecific, ParamStr: "serpent"}},
+		Where:           "Serpent men live far to the south, around 930, 1250. Be at least level 10.",
 		RewardGold:      300, RewardXP: 600,
 		FactionName: "haven", FactionRep: 150,
 		CompletionMsg: "The ancient threat is no more. The village owes you a great debt.",
@@ -127,6 +146,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "master blacksmith",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Gather ore", Required: 10, Type: QuestObjGather, ObjTypes: []int{32}}},
+		Where:           "There are rocks in the field outside the west gate. Carry a pickaxe and use Mining.",
 		RewardGold:      80, RewardXP: 160,
 		FactionName: "ironhaven", FactionRep: 100,
 		CompletionMsg: "Good haul! Now let me show you what to do with all this ore.",
@@ -139,18 +159,20 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{7},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Smelt ore into steel", Required: 3, Type: QuestObjCraft, ParamStr: "smelt"}},
-		RewardGold:      120, RewardXP: 240,
+		Where:           "Use the forge next to Aldric, with ore in your pack.",
+		RewardGold:      120, RewardXP: 240, RewardItems: []QuestRewardItem{{168, 1}},
 		FactionName: "ironhaven", FactionRep: 150,
 		CompletionMsg: "Fine steel! Now you are ready to forge real weapons.",
 	},
 	{
 		ID: 9, Name: "First Weapon",
-		Desc:            "Use a blacksmithing blueprint to forge your first weapon. Show me what you can do!",
+		Desc:            "Use the axe drawing I gave you to forge your first piece. It takes 20 steel, so keep smelting.",
 		GiverNameMatch:  "master blacksmith",
 		TurninNameMatch: "master blacksmith",
 		Prereqs:         []int{8},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Forge a weapon or armour", Required: 1, Type: QuestObjCraft, ParamStr: "forge"}},
+		Where:           "Stand by the forge and anvil and use the drawing Aldric gave you.",
 		RewardGold:      200, RewardXP: 300, RewardItems: []QuestRewardItem{{5, 1}},
 		FactionName: "ironhaven", FactionRep: 175,
 		CompletionMsg: "An excellent piece of work! You have the makings of a true smith.",
@@ -163,6 +185,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{9},
 		LevelReq:        5,
 		Objectives:      []QuestObjective{{Label: "Forge weapons or armour", Required: 5, Type: QuestObjCraft, ParamStr: "forge"}},
+		Where:           "Any forge and anvil will do. Drawings are sold by blacksmiths.",
 		RewardGold:      500, RewardXP: 800,
 		FactionName: "ironhaven", FactionRep: 200,
 		CompletionMsg: "The militia is armed and ready. You have done great service for this town.",
@@ -178,6 +201,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "cook",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Cook food items", Required: 3, Type: QuestObjCook}},
+		Where:           "Stand by the camp fire and use Cooking.",
 		RewardGold:      75, RewardXP: 150,
 		FactionName: "thornwall", FactionRep: 100,
 		CompletionMsg: "Delicious! You have real talent in the kitchen.",
@@ -190,6 +214,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{3},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Cook food for the village", Required: 10, Type: QuestObjCook}},
+		Where:           "Any camp fire or stove will do. Chickens, pigs and deer drop meat.",
 		RewardGold:      150, RewardXP: 250,
 		FactionName: "thornwall", FactionRep: 150,
 		CompletionMsg: "The village will eat well this winter, thanks to you!",
@@ -212,22 +237,24 @@ var questDefs = []QuestDef{
 	// -----------------------------------------------------------------------
 	{
 		ID: 13, Name: "Pest Control",
-		Desc:            "Giant spiders have been terrorizing travellers on the road. Kill ten of them.",
+		Desc:            "Spiderlings have been terrorizing travellers on the road. Kill ten of them.",
 		GiverNameMatch:  "guard",
 		TurninNameMatch: "guard",
 		LevelReq:        2,
-		Objectives:      []QuestObjective{{Label: "Kill Spiders", Required: 10, Type: QuestObjKillSpecific, ParamStr: "spider"}},
+		Objectives:      []QuestObjective{{Label: "Kill spiderlings", Required: 10, Type: QuestObjKillSpecific, ParamStr: "spider"}},
+		Where:           "Spiderlings live in the woods west of the city, around 850, 940.",
 		RewardGold:      120, RewardXP: 250,
 		FactionName: "thornwall", FactionRep: 100,
 		CompletionMsg: "Well done! The roads are safe again for now.",
 	},
 	{
 		ID: 14, Name: "Into the Wilderness",
-		Desc:            "We need scouts in the eastern forest. Explore the area and report back.",
+		Desc:            "We need scouts in the far western woods. Walk out there and report back.",
 		GiverNameMatch:  "guard",
 		TurninNameMatch: "guard",
 		LevelReq:        1,
-		Objectives:      []QuestObjective{{Label: "Explore the Eastern Forest", Required: 1, Type: QuestObjExplore, Param: 6}},
+		Objectives:      []QuestObjective{{Label: "Scout the far western woods", Required: 1, Type: QuestObjExplore, Param: 48}},
+		Where:           "Walk west from the gate until you pass 800 on the map.",
 		RewardGold:      50, RewardXP: 100,
 		FactionName: "thornwall", FactionRep: 75,
 		CompletionMsg: "Good scouting! Now we know what lurks out there.",
@@ -240,6 +267,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{13, 14},
 		LevelReq:        5,
 		Objectives:      []QuestObjective{{Label: "Kill Trolls", Required: 5, Type: QuestObjKillSpecific, ParamStr: "troll"}},
+		Where:           "Trolls live north-west of the city, around 835, 848.",
 		RewardGold:      250, RewardXP: 500,
 		FactionName: "thornwall", FactionRep: 175,
 		CompletionMsg: "Those trolls won't be bothering anyone anymore. Exceptional work!",
@@ -576,7 +604,20 @@ func (w *World) sendQuestUpdate(p *Player, questID int) {
 	wr := proto.NewWriter(64)
 	wr.WriteU16(uint16(questID))
 	wr.WriteStr(progress)
+	wr.WriteStr(qd.Name)
+	where := qd.Where
+	if w.questCanTurnIn(p, qd) && qd.Objectives[0].Type != QuestObjDeliver {
+		where = "Done! Return to the " + qd.TurninNameMatch + "."
+	}
+	wr.WriteStr(where)
 	w.sendTo(p, proto.MsgSQuestUpdate, wr.Bytes())
+}
+
+// sendQuestLog tells a player who has just joined about the quests they are on.
+func (w *World) sendQuestLog(p *Player) {
+	for id := range p.ActiveQuests {
+		w.sendQuestUpdate(p, id)
+	}
 }
 
 func (w *World) sendQuestIndicators(p *Player) {
@@ -646,6 +687,7 @@ func (w *World) onKillNPC(p *Player, npcName string) {
 			w.sendQuestUpdate(p, questID)
 			if w.questCanTurnIn(p, qd) {
 				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
+				w.sendQuestIndicators(p)
 			}
 		}
 	}
@@ -671,6 +713,7 @@ func (w *World) onCraftItem(p *Player, action string) {
 			w.sendQuestUpdate(p, questID)
 			if w.questCanTurnIn(p, qd) {
 				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
+				w.sendQuestIndicators(p)
 			}
 		}
 	}
@@ -695,6 +738,7 @@ func (w *World) onCookItem(p *Player) {
 			w.sendQuestUpdate(p, questID)
 			if w.questCanTurnIn(p, qd) {
 				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
+				w.sendQuestIndicators(p)
 			}
 		}
 	}
@@ -716,6 +760,7 @@ func (w *World) onExploreMap(p *Player, mapID int) {
 					w.sendQuestUpdate(p, questID)
 					if w.questCanTurnIn(p, qd) {
 						w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
+						w.sendQuestIndicators(p)
 					}
 				}
 			}

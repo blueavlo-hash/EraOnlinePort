@@ -1,0 +1,168 @@
+{
+ "plain": {
+  "10": "grass",
+  "52": "snow",
+  "118": "sand",
+  "55": "dirt",
+  "56": "cobble",
+  "110": "rock",
+  "3500": "water",
+  "320": "water",
+  "333": "lava"
+ },
+ "edges": {
+  "90": [
+   "dirt",
+   "grass"
+  ],
+  "91": [
+   "dirt",
+   "grass"
+  ],
+  "92": [
+   "dirt",
+   "grass"
+  ],
+  "93": [
+   "dirt",
+   "grass"
+  ],
+  "94": [
+   "dirt",
+   "grass"
+  ],
+  "95": [
+   "dirt",
+   "grass"
+  ],
+  "96": [
+   "dirt",
+   "grass"
+  ],
+  "97": [
+   "dirt",
+   "grass"
+  ],
+  "98": [
+   "dirt",
+   "grass"
+  ],
+  "99": [
+   "dirt",
+   "grass"
+  ],
+  "100": [
+   "dirt",
+   "grass"
+  ],
+  "101": [
+   "dirt",
+   "grass"
+  ],
+  "7": [
+   "clay",
+   "grass"
+  ],
+  "8": [
+   "clay",
+   "grass"
+  ],
+  "9": [
+   "clay",
+   "grass"
+  ],
+  "11": [
+   "clay",
+   "grass"
+  ],
+  "12": [
+   "clay",
+   "grass"
+  ],
+  "13": [
+   "clay",
+   "grass"
+  ],
+  "14": [
+   "clay",
+   "grass"
+  ],
+  "66": [
+   "sand",
+   "grass"
+  ],
+  "68": [
+   "sand",
+   "cobble"
+  ],
+  "69": [
+   "sand",
+   "cobble"
+  ],
+  "70": [
+   "sand",
+   "cobble"
+  ],
+  "71": [
+   "sand",
+   "cobble"
+  ],
+  "72": [
+   "sand",
+   "cobble"
+  ],
+  "73": [
+   "sand",
+   "cobble"
+  ],
+  "74": [
+   "sand",
+   "cobble"
+  ],
+  "150": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "151": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "152": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "153": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "154": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "156": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "157": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "158": [
+   "sand",
+   "grass",
+   "water"
+  ],
+  "161": [
+   "sand",
+   "grass",
+   "water"
+  ]
+ }
+}

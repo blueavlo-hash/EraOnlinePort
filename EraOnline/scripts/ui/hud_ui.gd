@@ -206,10 +206,12 @@ func _build_hud() -> void:
 	_xp_fill.size = Vector2(0, XP_H); _xp_fill.position = Vector2(0, 0)
 	hud.add_child(_xp_fill)
 	_xp_label = Label.new(); _xp_label.text = "XP: 0 / 300"
-	_xp_label.add_theme_font_size_override("font_size", 9)
-	_xp_label.add_theme_color_override("font_color", Color(0.80, 0.65, 1.0, 0.85))
+	_xp_label.add_theme_font_size_override("font_size", 10)
+	_xp_label.add_theme_color_override("font_color", Color(0.90, 0.80, 1.0, 1.0))
 	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_xp_label.size = Vector2(240, XP_H); _xp_label.position = Vector2(VW - 244, 0)
+	_xp_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_xp_label.add_theme_constant_override("outline_size", 3)
+	_xp_label.size = Vector2(240, 14); _xp_label.position = Vector2(VW - 248, -16)
 	hud.add_child(_xp_label)
 	var sep := ColorRect.new(); sep.color = Color(C_PANEL_EDGE.r, C_PANEL_EDGE.g, C_PANEL_EDGE.b, 0.40)
 	sep.size = Vector2(VW, 1); sep.position = Vector2(0, XP_H)
@@ -249,22 +251,21 @@ func _build_hud() -> void:
 	_level_label.add_theme_font_size_override("font_size", 14)
 	_level_label.add_theme_color_override("font_color", C_GOLD)
 	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_level_label.size = Vector2(RIGHT_W - 12, 18); _level_label.position = Vector2(6, 5)
+	_level_label.size = Vector2(RIGHT_W - 12, 18); _level_label.position = Vector2(6, 0)
 	right.add_child(_level_label)
 
 	_gold_label = Label.new(); _gold_label.text = "Gold:  500"
 	_gold_label.add_theme_font_size_override("font_size", 11)
 	_gold_label.add_theme_color_override("font_color", C_GOLD_DIM)
-	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_gold_label.size = Vector2(RIGHT_W - 12, 14); _gold_label.position = Vector2(6, 25)
+	_gold_label.size = Vector2(90, 14); _gold_label.position = Vector2(8, 19)
 	right.add_child(_gold_label)
 
 	var div := ColorRect.new(); div.color = C_SECTION_EDG
-	div.size = Vector2(RIGHT_W - 20, 1); div.position = Vector2(10, 42)
+	div.size = Vector2(RIGHT_W - 20, 1); div.position = Vector2(10, 37)
 	right.add_child(div)
 
-	_build_vital_bar(right, 6, 43,  "Food",  C_HNG_FILL, C_HNG_BG)
-	_build_vital_bar(right, 6, 57,  "Water", C_THR_FILL, C_THR_BG)
+	_build_vital_bar(right, 6, 40,  "Food",  C_HNG_FILL, C_HNG_BG)
+	_build_vital_bar(right, 6, 54,  "Water", C_THR_FILL, C_THR_BG)
 
 	# Tooltip panel (hidden until hover)
 	_tooltip = Panel.new()
@@ -273,16 +274,16 @@ func _build_hud() -> void:
 	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_tooltip)
 
-	# Karma label — top-right corner
+	# Karma, on the same line as the gold
 	_karma_label = Label.new()
-	_karma_label.text = "Karma: 0  [Neutral]"
+	_karma_label.text = "Neutral (0)"
 	_karma_label.add_theme_font_size_override("font_size", 10)
 	_karma_label.add_theme_color_override("font_color", C_TEXT_DIM)
 	_karma_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_karma_label.size     = Vector2(200, 16)
-	_karma_label.position = Vector2(VW - 204, 4)
+	_karma_label.size     = Vector2(110, 14)
+	_karma_label.position = Vector2(RIGHT_W - 118, 20)
 	_karma_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_karma_label)
+	right.add_child(_karma_label)
 
 	# Carry indicator — above HUD, centred
 	_carry_label = Label.new()
@@ -386,7 +387,7 @@ func _build_stat_bar(parent: Control, x: int, y: int, lbl_text: String,
 	var vl := Label.new(); vl.text = "0 / 0"; vl.add_theme_font_size_override("font_size", 10)
 	vl.add_theme_color_override("font_color", Color(1, 1, 1, 0.92))
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	vl.size = Vector2(BAR_W, BAR_H); vl.position = Vector2(bx, y); parent.add_child(vl)
+	vl.size = Vector2(BAR_W, BAR_H); vl.position = Vector2(bx, y - 2); parent.add_child(vl)
 	match lbl_text:
 		"HP":  _hp_fill  = fi_r; _hp_label  = vl
 		"MP":  _mp_fill  = fi_r; _mp_label  = vl
@@ -397,7 +398,7 @@ func _build_vital_bar(parent: Control, x: int, y: int, lbl_text: String,
 		fill_c: Color, bg_c: Color) -> void:
 	var lbl := Label.new(); lbl.text = lbl_text
 	lbl.add_theme_font_size_override("font_size", 9); lbl.add_theme_color_override("font_color", C_TEXT_DIM)
-	lbl.size = Vector2(28, MINI_H); lbl.position = Vector2(x, y); lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.size = Vector2(28, MINI_H); lbl.position = Vector2(x, y - 5); lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	parent.add_child(lbl)
 	var bx := x + 30
 	var bg_r := ColorRect.new(); bg_r.color = bg_c; bg_r.size = Vector2(MINI_W, MINI_H); bg_r.position = Vector2(bx, y); parent.add_child(bg_r)
@@ -407,7 +408,7 @@ func _build_vital_bar(parent: Control, x: int, y: int, lbl_text: String,
 	var pct := Label.new(); pct.text = "100%"; pct.add_theme_font_size_override("font_size", 9)
 	pct.add_theme_color_override("font_color", Color(1, 1, 1, 0.80))
 	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pct.size = Vector2(MINI_W - 2, MINI_H); pct.position = Vector2(bx, y); parent.add_child(pct)
+	pct.size = Vector2(MINI_W - 4, MINI_H); pct.position = Vector2(bx, y - 5); parent.add_child(pct)
 	match lbl_text:
 		"Food":  _hunger_fill = fi_r; _hunger_label = pct; _hunger_lbl_left = lbl
 		"Water": _thirst_fill = fi_r; _thirst_label = pct; _thirst_lbl_left = lbl
@@ -895,7 +896,7 @@ func _on_karma_update(karma: int, alignment: int) -> void:
 	var idx: int = clampi(alignment, 0, 2)
 	var align_str: String = strs[idx]
 	var align_color: Color = cols[idx]
-	_karma_label.text = "Karma: %d  [%s]" % [karma, align_str]
+	_karma_label.text = "%s (%d)" % [align_str, karma]
 	_karma_label.add_theme_color_override("font_color", align_color)
 
 

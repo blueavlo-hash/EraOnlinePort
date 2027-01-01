@@ -72,6 +72,7 @@ var raining: bool = false
 var tex_cache: TextureCache
 
 var _anim_acc:      float = 0.0
+var _ground_art := GroundArt.new()
 var _tile_anim_tick: int  = 0   # global tick counter for tile GRH animation
 
 ## Footstep counter — incremented each tile step; AudioManager rotates variants.
@@ -1909,9 +1910,11 @@ func _draw() -> void:
 			var t: Dictionary = _tiles.get("%d,%d" % [ty, tx], {})
 			var layers: Array = t.get("layers", [])
 			if layers.size() > 0 and layers[0] > 0:
-				_draw_grh(layers[0], tx * TILE, ty * TILE, false)
+				_draw_ground(layers[0], tx, ty)
+				if layers.size() > 1 and _ground_art.has(layers[1]):
+					_draw_ground(layers[1], tx, ty)
 			elif in_world and t.is_empty():
-				_draw_grh(SEA_GRH, tx * TILE, ty * TILE, false)
+				_draw_ground(SEA_GRH, tx, ty)
 	if _neighbor_tiles.has("north"):
 		_draw_neighbor_layer1(_neighbor_tiles["north"], 0, -100 * TILE)
 	if _neighbor_tiles.has("south"):
@@ -1940,7 +1943,7 @@ func _draw() -> void:
 			var wy := ty * TILE
 
 			# Layer 2 (walls/objects above floor, transparent, centered)
-			if layers.size() > 1 and layers[1] > 0:
+			if layers.size() > 1 and layers[1] > 0 and not _ground_art.has(layers[1]):
 				_draw_grh(layers[1], wx, wy, true)
 
 			# Object on this tile (dropped items, furniture)
@@ -2488,6 +2491,22 @@ func _draw_grh(grh_index: int, wx: int, wy: int, centered: bool) -> void:
 	_blit(fd, wx, wy, centered)
 
 
+## Draw one ground tile: from the large seamless pictures if there is one for it,
+## otherwise the tile itself.
+func _draw_ground(grh_index: int, tx: int, ty: int) -> void:
+	var at := Rect2(tx * TILE, ty * TILE, TILE, TILE)
+	var under: String = _ground_art.liquid(grh_index)
+	if under != "":
+		@warning_ignore("integer_division")
+		draw_texture_rect_region(_ground_art.sheet(under), at,
+				GroundArt.liquid_rect(tx, ty, _tile_anim_tick / GroundArt.LIQUID_SPEED))
+	var tex: Texture2D = _ground_art.solid(grh_index)
+	if tex != null:
+		draw_texture_rect_region(tex, at, GroundArt.solid_rect(tx, ty))
+	elif under == "":
+		_draw_grh(grh_index, tx * TILE, ty * TILE, false)
+
+
 ## Draw the current frame of a GrhAnimator.
 func _draw_animator(anim: GrhAnimator, wx: int, wy: int) -> void:
 	if anim == null or anim.grh_index <= 0:
@@ -2519,7 +2538,11 @@ func _draw_neighbor_layer1(ntiles: Dictionary, offset_x: int, offset_y: int) -> 
 		for tx in range(r[0], r[1] + 1):
 			var layers: Array = ntiles.get("%d,%d" % [ty, tx], {}).get("layers", [])
 			if layers.size() > 0 and layers[0] > 0:
-				_draw_grh(layers[0], tx * TILE + offset_x, ty * TILE + offset_y, false)
+				@warning_ignore("integer_division")
+				_draw_ground(layers[0], tx + offset_x / TILE, ty + offset_y / TILE)
+				if layers.size() > 1 and _ground_art.has(layers[1]):
+					@warning_ignore("integer_division")
+					_draw_ground(layers[1], tx + offset_x / TILE, ty + offset_y / TILE)
 
 
 ## Render Layer 2 + objects + layer-3 rain of a neighbor map (transparent, centered).
@@ -2531,7 +2554,7 @@ func _draw_neighbor_layer2(ntiles: Dictionary, offset_x: int, offset_y: int) -> 
 			var layers: Array = t.get("layers", [])
 			var wx := tx * TILE + offset_x
 			var wy := ty * TILE + offset_y
-			if layers.size() > 1 and layers[1] > 0:
+			if layers.size() > 1 and layers[1] > 0 and not _ground_art.has(layers[1]):
 				_draw_grh(layers[1], wx, wy, true)
 			var obj: Dictionary = t.get("obj", {})
 			if not obj.is_empty():
@@ -3115,13 +3138,6 @@ func _on_net_quest_offer(mode: int, quest_id: int, npc_name: String, quest_name:
 		# Offer mode
 		_quest_dialog_ui.show_offer(npc_name, quest_id, quest_name, desc,
 				objectives, rewards)
-		# Pre-register in journal so the quest name is known before accept
-		if _quest_ui != null:
-			var obj_parts: Array = []
-			for obj in objectives:
-				var od: Dictionary = obj as Dictionary
-				obj_parts.append(od.get("label", "") + ": 0/" + str(od.get("count", od.get("required", 1))))
-			_quest_ui.update_quest(quest_id, quest_name, "\n".join(obj_parts), false)
 
 
 func _on_quest_dialog_accepted(quest_id: int) -> void:
@@ -3135,12 +3151,9 @@ func _on_quest_dialog_turnin(quest_id: int) -> void:
 func _on_net_quest_update(quest_id: int, progress: Dictionary) -> void:
 	## Server pushed progress update — refresh the journal.
 	var obj_str: String = progress.get("objectives_str", "")
-	# We may not know the quest name here if journal doesn't have it yet;
-	# QuestUI handles the case gracefully.
 	if _quest_ui != null:
-		_quest_ui.update_quest(quest_id,
-				_quest_ui._quests.get(quest_id, {}).get("name", "Quest"),
-				obj_str, false)
+		_quest_ui.update_quest(quest_id, progress.get("name", "Quest"), obj_str, false,
+				progress.get("where", ""))
 
 
 func _on_net_quest_complete(quest_id: int, reward_gold: int, reward_xp: int) -> void:

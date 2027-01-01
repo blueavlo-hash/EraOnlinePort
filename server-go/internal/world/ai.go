@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	npcSwingTicks  = 6  // 1.5 s
+	npcSwingTicks  = 8  // 2 s
 	npcSightRange  = 8  // hostile NPCs notice players this close
 	npcLeashRange  = 25 // tiles from its spawn before an NPC gives up
 	npcGiveUpRange = 14 // a target this far away has got away

@@ -18,7 +18,7 @@ extends CanvasLayer
 # Constants
 # ---------------------------------------------------------------------------
 
-const C_BG_TRANS := Color(0.04, 0.03, 0.02, 0.80)
+const C_BG_TRANS := Color(0.04, 0.03, 0.02, 0.60)
 const C_BORDER   := Color(0.40, 0.30, 0.12, 1.0)
 const C_GOLD     := Color(0.85, 0.65, 0.15, 1.0)
 const C_TEXT     := Color(0.90, 0.85, 0.72, 1.0)
@@ -52,6 +52,10 @@ var _send_btn:   Button   = null
 var _input_open:    bool = false
 var _chat_expanded: bool = true
 var _toggle_btn:    Button = null
+var _fade:          Tween = null
+
+## The history fades away this long after the last message.
+const FADE_AFTER := 12.0
 
 # ---------------------------------------------------------------------------
 # Lifecycle
@@ -65,6 +69,7 @@ func _ready() -> void:
 	# never fire, so no null-check needed on Network itself).
 	Network.on_chat.connect(_on_net_chat)
 	Network.on_server_msg.connect(_on_server_msg)
+	_history_panel.modulate.a = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +188,19 @@ func add_message_colored(text: String, color: Color) -> void:
 	_append_message(text, color)
 
 
+## Show the history, and let it fade again unless the player is typing.
+func _wake() -> void:
+	if _fade != null:
+		_fade.kill()
+	_history_panel.modulate.a = 1.0
+	if not _input_open:
+		_fade = create_tween()
+		_fade.tween_interval(FADE_AFTER)
+		_fade.tween_property(_history_panel, "modulate:a", 0.0, 1.5)
+
+
 func _append_message(text: String, col: Color) -> void:
+	_wake()
 
 	var lbl := Label.new()
 	lbl.text = text
@@ -235,6 +252,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _on_chat_toggle() -> void:
 	_chat_expanded = not _chat_expanded
+	_wake()
 	_scroll.visible       = _chat_expanded
 	_toggle_btn.text      = "−" if _chat_expanded else "+"
 	if _chat_expanded:
@@ -254,6 +272,7 @@ func _open_input() -> void:
 		_on_chat_toggle()
 
 	_input_open = true
+	_wake()
 	_input_row.visible = true
 	_line_edit.text = ""
 	_line_edit.grab_focus()
@@ -269,6 +288,7 @@ func _open_input() -> void:
 
 func _close_input() -> void:
 	_input_open = false
+	_wake()
 	_input_row.visible = false
 	_line_edit.text = ""
 	_line_edit.release_focus()

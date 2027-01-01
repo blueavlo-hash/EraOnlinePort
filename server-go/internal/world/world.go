@@ -486,6 +486,8 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	// Send karma state.
 	w.sendKarmaUpdate(p)
 
+	w.sendQuestLog(p)
+
 	// Daily login streak.
 	w.checkDailyLogin(p)
 
@@ -493,10 +495,11 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	if p.Level == 1 {
 		welcomeMsgs := []string{
 			"Welcome to Era Online! You are " + p.CharName + ".",
-			"Controls: Arrow keys or WASD to move. Click to attack. Press C for character stats, I for inventory.",
+			"Move with the arrow keys or WASD. Click a creature to attack it. C shows your character, I your inventory, M the map.",
+			"Start here: right-click the Mayor, the one nearby with a yellow !, and choose Talk.",
 			"Survival: Keep your hunger and thirst above 0 or you will starve. Eat food and drink water you find.",
 			"Tip: Press F1 if you ever get stuck on a tile.",
-			"Explore the world and slay enemies to gain experience and level up. Good luck!",
+			"Your quests are listed under the small map. Good luck!",
 		}
 		for _, msg := range welcomeMsgs {
 			w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(msg))

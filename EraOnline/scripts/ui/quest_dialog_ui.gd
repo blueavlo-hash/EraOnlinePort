@@ -146,11 +146,12 @@ func _ready() -> void:
 func _center_panel() -> void:
 	if _panel == null:
 		return
+	# The text needs a frame to wrap before the real height is known.
+	_panel.size = Vector2.ZERO
+	await get_tree().process_frame
+	_panel.size = Vector2.ZERO
 	var vp := get_viewport().get_visible_rect().size
-	_panel.position = Vector2(
-		(vp.x - _panel.custom_minimum_size.x) / 2.0,
-		(vp.y - 300.0) / 2.0
-	)
+	_panel.position = ((vp - _panel.size) / 2.0).floor()
 
 
 ## Show an offer dialog for a quest the player can accept.

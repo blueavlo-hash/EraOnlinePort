@@ -1182,7 +1182,9 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 		NetProtocol.MsgType.S_QUEST_UPDATE:
 			var uqid       := r.read_u16()
 			var obj_str    := r.read_str()
-			on_quest_update.emit(uqid, {"objectives_str": obj_str})
+			var qu_name    := r.read_str()
+			var qu_where   := r.read_str()
+			on_quest_update.emit(uqid, {"objectives_str": obj_str, "name": qu_name, "where": qu_where})
 
 		NetProtocol.MsgType.S_QUEST_COMPLETE:
 			var cqid  := r.read_u16()

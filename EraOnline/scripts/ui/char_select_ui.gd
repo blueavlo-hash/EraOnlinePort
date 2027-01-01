@@ -23,9 +23,9 @@ const MAX_CHARS   := 3
 const CLASS_NAMES := ["Warrior", "Mage", "Rogue", "Archer"]
 const CLASS_STATS := [
 	"HP: 150  MP: 30\nSTR: 18  AGI: 10",
-	"HP: 80   MP: 120\nINT: 18  AGI: 10",
-	"HP: 100  MP: 60\nSTR: 14  AGI: 18",
-	"HP: 100  MP: 80\nSTR: 12  AGI: 16",
+	"HP: 100  MP: 120\nINT: 18  AGI: 10",
+	"HP: 115  MP: 60\nSTR: 14  AGI: 18",
+	"HP: 110  MP: 80\nSTR: 12  AGI: 16",
 ]
 ## Body index per class (matches ServerCombat.base_stats)
 const CLASS_BODY  := [1, 2, 3, 4]

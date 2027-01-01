@@ -23,6 +23,10 @@ var _quest_list:   VBoxContainer  = null
 ## quest_id(int) → { name, desc, objectives_str, completed, reward_gold, reward_xp }
 var _quests: Dictionary = {}
 
+## Short list of the current quests, always on screen while the journal is shut.
+var _tracker: VBoxContainer = null
+const TRACKED := 3
+
 
 func _ready() -> void:
 	layer = 6
@@ -82,6 +86,12 @@ func _ready() -> void:
 	_quest_list.add_theme_constant_override("separation", 6)
 	_scroll.add_child(_quest_list)
 
+	_tracker = VBoxContainer.new()
+	_tracker.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tracker.add_theme_constant_override("separation", 1)
+	add_child(_tracker)
+
 	_reposition()
 	get_viewport().size_changed.connect(_reposition)
 
@@ -89,10 +99,6 @@ func _ready() -> void:
 	if Engine.has_singleton("Network") or has_node("/root/Network"):
 		var net = get_node_or_null("/root/Network")
 		if net:
-			if net.has_signal("on_quest_offer"):
-				net.on_quest_offer.connect(_on_net_quest_offer)
-			if net.has_signal("on_quest_update"):
-				net.on_quest_update.connect(_on_net_quest_update)
 			if net.has_signal("on_quest_complete"):
 				net.on_quest_complete.connect(_on_net_quest_complete)
 
@@ -105,6 +111,7 @@ func _reposition() -> void:
 		vp_size.x - PANEL_WIDTH - MARGIN_RIGHT,
 		MARGIN_TOP
 	)
+	_tracker.position = _panel.position
 
 
 func _input(event: InputEvent) -> void:
@@ -147,18 +154,21 @@ func _find_by_class_name(node: Node, cname: String) -> Node:
 func _toggle_visible() -> void:
 	_visible_flag = !_visible_flag
 	_panel.visible = _visible_flag
+	_tracker.visible = not _visible_flag
 
 
 ## Called externally to show/hide the journal.
 func set_journal_visible(v: bool) -> void:
 	_visible_flag = v
 	_panel.visible = v
+	_tracker.visible = not v
 
 
 ## Add or update a quest entry. Called when the player accepts or makes progress.
 func update_quest(quest_id: int, quest_name: String, objectives_str: String,
-		completed: bool) -> void:
+		completed: bool, where: String = "") -> void:
 	_quests[quest_id] = {
+		"where":          where,
 		"name":           quest_name,
 		"objectives_str": objectives_str,
 		"completed":      completed,
@@ -172,7 +182,37 @@ func clear_quests() -> void:
 	_rebuild_list()
 
 
+func _rebuild_tracker() -> void:
+	for child in _tracker.get_children():
+		child.queue_free()
+	var shown := 0
+	for qid in _quests:
+		var e: Dictionary = _quests[qid]
+		if e.get("completed", false) or shown >= TRACKED:
+			continue
+		shown += 1
+		_track_line(e.get("name", ""), 12, Color(1.0, 0.85, 0.3))
+		_track_line(e.get("objectives_str", ""), 11, Color(0.95, 0.95, 0.95))
+		_track_line(e.get("where", ""), 10, Color(0.80, 0.80, 0.72))
+
+
+func _track_line(text: String, size: int, col: Color) -> void:
+	if text == "":
+		return
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 4)
+	_tracker.add_child(l)
+
+
 func _rebuild_list() -> void:
+	_rebuild_tracker()
 	# Remove existing children
 	for child in _quest_list.get_children():
 		child.queue_free()
@@ -250,25 +290,6 @@ func _make_quest_entry(entry: Dictionary, completed: bool) -> Control:
 # ---------------------------------------------------------------------------
 # Network signal handlers
 # ---------------------------------------------------------------------------
-
-func _on_net_quest_offer(_mode: int, quest_id: int, _npc_name: String, quest_name: String,
-		_desc: String, objectives: Array, _rewards: Dictionary) -> void:
-	# Build objectives string from array (only for offer mode — turnin has no new objectives)
-	var obj_parts: Array = []
-	for obj in objectives:
-		var od: Dictionary = obj as Dictionary
-		obj_parts.append(od.get("label", "") + ": 0/" + str(od.get("count", od.get("required", 1))))
-	var obj_str: String = "\n".join(obj_parts)
-	update_quest(quest_id, quest_name, obj_str, false)
-
-
-func _on_net_quest_update(quest_id: int, progress: Dictionary) -> void:
-	if not _quests.has(quest_id):
-		return
-	var entry: Dictionary = _quests[quest_id] as Dictionary
-	var obj_str: String = progress.get("objectives_str", entry.get("objectives_str", ""))
-	update_quest(quest_id, entry.get("name", ""), obj_str, false)
-
 
 func _on_net_quest_complete(quest_id: int, _reward_gold: int, _reward_xp: int) -> void:
 	if not _quests.has(quest_id):

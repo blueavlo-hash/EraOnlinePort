@@ -25,9 +25,9 @@ type statBlock struct {
 var classStats = map[int]statBlock{
 	// Original EO3 base stats (level 1).
 	ClassWarrior:  {150, 30, 150, 18, 10, 8, 10},
-	ClassMage:     {80, 120, 100, 8, 10, 18, 5},
-	ClassRogue:    {100, 60, 120, 14, 18, 10, 7},
-	ClassArcher:   {100, 80, 110, 12, 16, 12, 8},
+	ClassMage:     {100, 120, 100, 8, 10, 18, 5},
+	ClassRogue:    {115, 60, 120, 14, 18, 10, 7},
+	ClassArcher:   {110, 80, 110, 12, 16, 12, 8},
 	ClassBard:     {85, 80, 70, 7, 9, 11, 6},
 	ClassDruid:    {95, 90, 75, 8, 8, 12, 8},
 	ClassPaladin:  {110, 60, 75, 11, 7, 8, 11},
@@ -43,9 +43,9 @@ type levelGain struct {
 
 var classLevelGains = map[int]levelGain{
 	ClassWarrior:  {15, 2, 12, 1}, // +1 STR, +2 MP/level (enough for skills at high level)
-	ClassMage:     {5, 8, 7, 3},   // +1 INT
-	ClassRogue:    {8, 4, 10, 2},  // +1 AGI
-	ClassArcher:   {8, 6, 8, 2},   // +1 AGI
+	ClassMage:     {9, 8, 7, 3},   // +1 INT
+	ClassRogue:    {12, 4, 10, 2},  // +1 AGI
+	ClassArcher:   {11, 6, 8, 2},   // +1 AGI
 	ClassBard:     {6, 5, 7, 3},
 	ClassDruid:    {7, 6, 7, 3},
 	ClassPaladin:  {10, 3, 9, 1},
@@ -74,9 +74,10 @@ func resolveAttack(minDmg, maxDmg, atkLevel, def, defLevel int, evade float64) (
 }
 
 // xpToNextLevel returns XP required to reach the next level.
-// Formula: 1500 * 1.25^(level-1) — gentler curve for a level-50 cap.
+// 1500 * 1.25^(level-1), with the first nine levels discounted: level 1 costs a
+// tenth of that, level 2 two tenths and so on.
 func xpToNextLevel(level int) int {
-	return int(1500.0 * math.Pow(1.25, float64(level-1)))
+	return int(1500.0 * math.Pow(1.25, float64(level-1)) * fmin(1, float64(level)/10))
 }
 
 // recalcCombatStats recomputes a player's derived combat stats using fixed
@@ -109,10 +110,11 @@ func recalcCombatStats(classID, level, weaponMinHit, weaponMaxHit, weaponDef, sh
 		int_ += levelsGained
 	}
 
-	minDmg = str_ + weaponMinHit + levelsGained/3
-	maxDmg = str_ + weaponMaxHit + levelsGained/3
+	// Each class hits with the stat it trains.
+	power := imax(str_, imax(agi, int_))
+	minDmg = power + weaponMinHit + levelsGained/3
+	maxDmg = power + weaponMaxHit + levelsGained/3
 	defense = weaponDef + shieldDef + armorDef + levelsGained/4
-	_ = int_ // available for future spell-damage scaling
 	return
 }
 

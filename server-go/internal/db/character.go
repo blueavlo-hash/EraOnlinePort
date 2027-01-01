@@ -143,9 +143,9 @@ type startStats struct{ hp, mp, sta int }
 
 var classStartStats = map[int]startStats{
 	dbClassWarrior:  {150, 30, 150},
-	dbClassMage:     {80, 120, 100},
-	dbClassRogue:    {100, 60, 120},
-	dbClassArcher:   {100, 80, 110},
+	dbClassMage:     {100, 120, 100},
+	dbClassRogue:    {115, 60, 120},
+	dbClassArcher:   {110, 80, 110},
 	dbClassBard:     {85, 80, 70},
 	dbClassDruid:    {95, 90, 75},
 	dbClassPaladin:  {110, 60, 75},

@@ -230,10 +230,13 @@ func (w *World) spellOnNPC(p *Player, npc *NPC, spell *gamedata.SpellData) bool 
 	return false
 }
 
-// spellDamage varies by 15% either way; armour absorbs half as much as it does
+// spellDamage varies by 15% either way and grows 5% a level for casters; armour absorbs half as much as it does
 // from weapons.
 func (w *World) spellDamage(p *Player, spell *gamedata.SpellData, def int) int {
 	dmg := float64(spellPower(p, spell.DamageHP)) * (0.85 + rand.Float64()*0.3)
+	if archetype(p.ClassID) == ClassMage {
+		dmg *= 1 + float64(p.Level-1)*0.05
+	}
 	d := float64(def) * 0.3
 	return imax(1, int(dmg*(1-d/(d+30))+0.5))
 }
