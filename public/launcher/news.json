@@ -1,6 +1,11 @@
 [
     {
         "date": "JAN 2027",
+        "title": "v0.5.45-alpha — Doors and windows",
+        "body": "Every house front has new doors, windows and shutters, with lamplight behind the glass. Barn doors, crypt doors and iron fences are redrawn too. Flee works again and is now on R."
+    },
+    {
+        "date": "JAN 2027",
         "title": "v0.5.44-alpha — Town life, quests and menus",
         "body": "Shopkeepers and guildmasters now stand in their own shops and halls. Signs, cobbles and the dead are redrawn, and the new forge art finally shows for everyone who installed early. Click things on the ground to pick them up, or press F to take everything in reach. New right-click menu, quest journal with map markers, 13 guild quests, and rebuilt character, shop and bank windows."
     },
