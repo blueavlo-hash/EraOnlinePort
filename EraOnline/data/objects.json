@@ -3496,7 +3496,7 @@
     "116": {
       "name": "Camp Fire",
       "category": "Diverse",
-      "grh_index": 911,
+      "grh_index": 14103,
       "obj_type": 21,
       "value": "0",
       "pickable": 0,
@@ -4570,7 +4570,7 @@
     "155": {
       "name": "a camp fire",
       "category": "Diverse",
-      "grh_index": 9001,
+      "grh_index": 14103,
       "obj_type": 34,
       "value": "0",
       "pickable": 0,
