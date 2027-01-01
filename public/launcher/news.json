@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.37-alpha — New Forges and Stoves",
+        "body": "Forges, anvils, stoves and camp fires have new artwork, with fires that flicker. They have also been moved to better spots in each town, with the forge and anvil close together."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.36-alpha — Roads That Meet",
         "body": "Roads and shorelines now line up where the old maps join. Roads that stopped a few steps short of each other have been bent to meet, coastlines no longer cut off in a straight line, and grass blends into sand at the desert's edge."
     },
