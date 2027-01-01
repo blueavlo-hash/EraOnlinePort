@@ -1,6 +1,11 @@
 [
     {
         "date": "JAN 2027",
+        "title": "v0.5.46-alpha — Pets and mounts",
+        "body": "Tame an animal and keep it for good: name it, feed it and train it. Horses, camels and bears can be ridden. The new stable keeper waits outside the west gate. Press P to see your animals. Put one on a lead to trade or sell it."
+    },
+    {
+        "date": "JAN 2027",
         "title": "v0.5.45-alpha — Doors and windows",
         "body": "Every house front has new doors, windows and shutters, with lamplight behind the glass. Barn doors, crypt doors and iron fences are redrawn too. Flee works again and is now on R."
     },
