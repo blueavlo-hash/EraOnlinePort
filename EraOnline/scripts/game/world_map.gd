@@ -1817,6 +1817,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_pickup"):
 		if Network.state == Network.State.CONNECTED:
 			_pick_up_near()
+	elif event.is_action_pressed("ui_flee"):
+		if Network.state == Network.State.CONNECTED:
+			Network.send_flee()
 	elif event.is_action_pressed("ui_leaderboard"):
 		if _leaderboard_ui != null:
 			_leaderboard_ui.toggle()
@@ -1839,10 +1842,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_work_ui.press()
 		else:
 			_attack_kb_target()
-		get_viewport().set_input_as_handled()
-	elif key.physical_keycode == KEY_F:
-		if Network.state == Network.State.CONNECTED:
-			Network.send_flee()
 		get_viewport().set_input_as_handled()
 
 

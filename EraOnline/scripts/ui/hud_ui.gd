@@ -610,7 +610,7 @@ func _build_combat_bar() -> void:
 		_status_icons.append(icon)
 
 	# Flee hint (right edge)
-	var fl := Label.new(); fl.text = "[F] Flee"
+	var fl := Label.new(); fl.text = "[%s] Flee" % OS.get_keycode_string(GameSettings.keybindings.get("ui_flee", KEY_R))
 	fl.add_theme_font_size_override("font_size", 10)
 	fl.add_theme_color_override("font_color", Color(0.80, 0.65, 0.30, 1.0))
 	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

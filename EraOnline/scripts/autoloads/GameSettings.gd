@@ -13,6 +13,7 @@ const DEFAULT_KEYS := {
 	"ui_inventory":  KEY_I,
 	"ui_interact":   KEY_E,
 	"ui_pickup":     KEY_F,
+	"ui_flee":       KEY_R,
 	"ui_leaderboard": KEY_L,
 }
 
@@ -25,6 +26,7 @@ const ACTION_LABELS := {
 	"ui_inventory":  "Inventory",
 	"ui_interact":   "Interact / Shop",
 	"ui_pickup":     "Pick Up Item",
+	"ui_flee":       "Flee From a Fight",
 	"ui_leaderboard":"Leaderboard",
 }
 
