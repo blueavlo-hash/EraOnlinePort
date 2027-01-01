@@ -1,6 +1,11 @@
 [
     {
         "date": "JAN 2027",
+        "title": "v0.5.44-alpha — Town life, quests and menus",
+        "body": "Shopkeepers and guildmasters now stand in their own shops and halls. Signs, cobbles and the dead are redrawn, and the new forge art finally shows for everyone who installed early. Click things on the ground to pick them up, or press F to take everything in reach. New right-click menu, quest journal with map markers, 13 guild quests, and rebuilt character, shop and bank windows."
+    },
+    {
+        "date": "JAN 2027",
         "title": "v0.5.43-alpha — Herbalism and Alchemy",
         "body": "Seven kinds of herbs now grow in the world: click one to walk over and pick it. Alchemy is a new craft, brewed at any fire with a mortar and pestle from a mage: healing, mana and stamina potions, antidotes, venoms, and elixirs that last ten minutes. Press H to drink your best healing potion."
     },
