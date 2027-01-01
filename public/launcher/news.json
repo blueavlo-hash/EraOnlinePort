@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.36-alpha — Roads That Meet",
+        "body": "Roads and shorelines now line up where the old maps join. Roads that stopped a few steps short of each other have been bent to meet, coastlines no longer cut off in a straight line, and grass blends into sand at the desert's edge."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.35-alpha — One Big World",
         "body": "The outdoors is now one continuous world. 172 separate maps have been joined together, so you can walk from the northern snow to the southern desert, and across the sea road to the far continent, without a single map change. Press M for a map of the whole world, with your position on it. The minimap now follows you and shows your coordinates. Doors, caves and interiors still work as before. Boss and invasion announcements now give coordinates. Your character is where you left it. This update is required to connect."
     },
