@@ -339,6 +339,20 @@ func (w *World) tickPet(npc *NPC, rooted bool) {
 	if pet != nil && pet.Peaceful {
 		foe = nil
 	}
+	if away == 0 && !rooted { // step aside, next to the foe if there is one
+		dirs := rand.Perm(4)
+		for _, near := range []bool{true, false} {
+			for _, d := range dirs {
+				dx, dy := wanderDelta(wanderDirections[d])
+				if near && (foe == nil || dist(npc.X+dx, npc.Y+dy, foe.X, foe.Y) > 1) {
+					continue
+				}
+				if w.stepNPC(npc, wanderDirections[d]) {
+					return
+				}
+			}
+		}
+	}
 	switch {
 	case foe != nil && dist(foe.X, foe.Y, npc.X, npc.Y) <= 1:
 		if npc.CombatCooldown == 0 {

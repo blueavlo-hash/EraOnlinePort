@@ -413,6 +413,10 @@ func (w *World) useLead(p *Player, slot int, obj *gamedata.ObjectData) {
 	if k == nil {
 		return
 	}
+	if p.InCombat || p.InDuel {
+		w.say(p, "Not in the middle of a fight.")
+		return
+	}
 	if len(p.Pets) >= petSlots(p) {
 		w.say(p, fmt.Sprintf("You cannot look after more than %d animals.", petSlots(p)))
 		return
@@ -424,7 +428,7 @@ func (w *World) useLead(p *Player, slot int, obj *gamedata.ObjectData) {
 	pet := w.keepPet(p, obj.Pet, p.Inventory[slot].Enchant+1)
 	p.takeFromSlot(slot)
 	w.sendInventory(p)
-	if !p.InCombat && p.mount == 0 {
+	if p.mount == 0 {
 		w.bringPet(p, pet)
 	}
 	w.say(p, "The "+strings.ToLower(k.Name)+" is yours now. Press P to name it.")

@@ -211,6 +211,12 @@ func TestPetOnALead(t *testing.T) {
 	if len(p.Pets) != 0 || p.mount != 0 || p.Inventory[0] == nil || p.Inventory[0].Enchant != 11 {
 		t.Fatal("not on a lead")
 	}
+	p.InCombat = true
+	w.handleUseItem(p, []byte{0})
+	if len(p.Pets) != 0 || p.Inventory[0] == nil {
+		t.Fatal("taken off the lead in a fight")
+	}
+	p.InCombat = false
 	w.handleUseItem(p, []byte{0})
 	if len(p.Pets) != 1 || p.Pets[0].Level != 12 || p.Inventory[0] != nil || p.petID == 0 {
 		t.Fatal("not taken off it")
@@ -283,5 +289,25 @@ func TestPetsAreSaved(t *testing.T) {
 	}
 	if c, err = d.LoadChar(ctx, 1, "Keeper"); err != nil || len(c.Pets) != 2 || *c.Pets[0] != want || c.Pets[1].Name != "Nugget" {
 		t.Fatal("pets were not kept", err, c.Pets)
+	}
+}
+
+func TestPetsStandBesideTheirOwner(t *testing.T) {
+	w, p, _ := withPet(t, 531)
+	npc := w.npcs[p.petID]
+	w.placeNPC(npc, p.MapID, p.X, p.Y)
+	foe := monster(w, 20, 50, 51, 100000)
+	foe.Target = p.InstanceID
+	ticks(w, 2)
+	on := 0
+	for i := 0; i < 60; i++ {
+		ticks(w, 1)
+		on += int(b2u(npc.X == p.X && npc.Y == p.Y))
+	}
+	if on > 3 { // passing through is fine, staying is not
+		t.Fatal("standing on its owner for", on)
+	}
+	if foe.HP == foe.MaxHP {
+		t.Fatal("does not fight from there")
 	}
 }
