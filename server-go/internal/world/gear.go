@@ -34,6 +34,8 @@ const (
 	objTypeForge      = 50
 	objTypeAnvil      = 51
 	objTypeStove      = 52
+	objTypeMeals      = 53 // recipe, never an item
+	objTypeGem        = 55
 )
 
 const goldObjIndex = 31 // gold lying on the ground

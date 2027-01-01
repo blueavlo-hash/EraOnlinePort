@@ -103,8 +103,15 @@ type Player struct {
 	// Starvation tick counter.
 	starveTick int
 
+	// Crafting. fed is the strength of the meal still at work (see FXFed).
+	Craft       int
+	CraftChosen int64
+	Recipes     map[int]bool
+	fed         int
+
 	// In-progress timed skill action.
 	timedAction *TimedAction
+	workRun     int // rounds of the same work in a row
 
 	// Trade state (nil if not trading).
 	activeTrade *TradeState
@@ -226,6 +233,10 @@ func (p *Player) FromCharData(cd *db.CharData, connID uint64, instanceID int32, 
 	}
 	p.Karma = cd.Karma
 	p.MarriedTo = cd.MarriedTo
+	p.Craft, p.CraftChosen, p.Recipes = cd.Craft, cd.CraftChosen, cd.Recipes
+	if p.Recipes == nil {
+		p.Recipes = map[int]bool{}
+	}
 }
 
 // ToCharData writes the in-world player state back to a db.CharData for saving.
@@ -269,6 +280,9 @@ func (p *Player) ToCharData() *db.CharData {
 		ActiveTitle:    p.ActiveTitle,
 		Karma:          p.Karma,
 		MarriedTo:      p.MarriedTo,
+		Craft:          p.Craft,
+		CraftChosen:    p.CraftChosen,
+		Recipes:        p.Recipes,
 	}
 }
 
@@ -337,6 +351,7 @@ func (p *Player) BuildInventory() []byte {
 		w.WriteI16(int16(slot.ObjIndex))
 		w.WriteU16(uint16(imin(slot.Amount, 65535)))
 		w.WriteU8(eq)
+		w.WriteU8(uint8(slot.Enchant))
 	}
 	return w.Bytes()
 }

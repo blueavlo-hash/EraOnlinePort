@@ -87,7 +87,12 @@ var _spellbook_ui: Node = null
 var _spell_hotbar_ui: Node = null
 var _character_panel: Node = null
 var _context_menu: ContextMenuUI = null
-var _skill_progress_ui: Node = null
+var _work_ui: WorkUI = null
+var _craft_ui: CraftUI = null
+var _market_ui: MarketUI = null
+var _bits: Array = []                   # chips and sparks flying
+var _approach: Array[Vector2i] = []     # steps left to what we want to work on
+var _on_arrival := Callable()
 var _pause_menu: PauseMenuUI = null
 var _death_screen: DeathScreenUI = null
 # Bank UI
@@ -206,6 +211,10 @@ class CharData:
 	var moving: bool = false
 	var swing: float = -1.0       # 0..1 while swinging, otherwise -1
 	var swing_art: int = 0        # weapon art being swung
+	var work: int = 0             # skill being worked at, 0 = none
+	var work_tile: Vector2i
+	var work_t: float = 0.0       # seconds since it began
+	var work_sign: float = 0.0    # a bite or a glint: seconds it still shows
 	var body_idx: int = 1
 	## Base body index before any armor/clothing override.
 	## Preserved so that unequipping armor restores the original body sprite.
@@ -244,6 +253,19 @@ func _ready() -> void:
 	Network.on_kicked.connect(_on_net_kicked)
 	Network.on_damage.connect(_on_net_damage)
 	Network.on_swing.connect(_start_swing)
+	Network.on_work.connect(_on_work)
+	Network.on_prompt.connect(func(_skill: int, ms: int) -> void:
+		var me := _chars.get(_player_idx, null) as CharData
+		if me != null and me.work != 0:
+			me.work_sign = ms / 1000.0
+			if me.work == 21 or me.work == 20:
+				_chips(_work_spot(me), 9 if me.work == 21 else 20, 9)
+			AudioManager.play_sound(SND_UI_CLICK))
+	Network.on_craft_hit.connect(func(_blow: int, points: int) -> void:
+		var me := _chars.get(_player_idx, null) as CharData
+		if me != null and me.work != 0:
+			me.work_t = WORK_BEAT * 0.46       # the next blow falls now
+			_chips(_work_spot(me), me.work, 4 + points / 7, true))
 	Network.on_combat_state.connect(_on_net_combat_state)
 	Network.shop_list_received.connect(_on_shop_list)
 	Network.on_ability_shop.connect(_on_ability_shop_received)
@@ -290,7 +312,7 @@ func _ready() -> void:
 	# Skills panel (layer 9, legacy — still toggled with K for power users)
 	_skills_ui = preload("res://scripts/ui/skills_ui.gd").new()
 	add_child(_skills_ui)
-	_skills_ui.use_requested.connect(func(id: int): _on_context_skill(id, _skill_arg(id)))
+	_skills_ui.use_requested.connect(func(id: int): _use_from_list(id))
 
 	# Spellbook (layer 9, legacy — still toggled with B for power users)
 	_spellbook_ui = preload("res://scripts/ui/spellbook_ui.gd").new()
@@ -312,7 +334,7 @@ func _ready() -> void:
 	# Right-click context menu
 	_context_menu = ContextMenuUI.new()
 	add_child(_context_menu)
-	_context_menu.skill_requested.connect(_on_context_skill)
+	_context_menu.skill_requested.connect(_go_and_work)
 	_context_menu.walk_requested.connect(_on_context_walk)
 	_context_menu.examine_requested.connect(_on_context_examine)
 	_context_menu.pickup_requested.connect(_on_context_pickup)
@@ -324,8 +346,15 @@ func _ready() -> void:
 	_context_menu.marry_requested.connect(_on_context_marry)
 
 	# Skill progress bar (layer 11 — above HUD)
-	_skill_progress_ui = preload("res://scripts/ui/skill_progress_ui.gd").new()
-	add_child(_skill_progress_ui)
+	_work_ui = WorkUI.new()
+	add_child(_work_ui)
+	_craft_ui = CraftUI.new()
+	add_child(_craft_ui)
+	_craft_ui.work_requested.connect(_go_and_work)
+	_craft_ui.craft_requested.connect(func(skill: int, recipe: int, gem: int) -> void:
+		_go_and(_work_place(skill, false), func() -> void: Network.send_craft(recipe, gem)))
+	_market_ui = MarketUI.new()
+	add_child(_market_ui)
 	Network.on_skill_progress.connect(_on_skill_progress)
 
 	# Death screen (layer 19 — below pause menu)
@@ -350,6 +379,7 @@ func _ready() -> void:
 	# Bank UI
 	_bank_ui = preload("res://scripts/ui/bank_ui.gd").new()
 	add_child(_bank_ui)
+	_bank_ui.market_requested.connect(func() -> void: _market_ui.open())
 
 	# Trade UI
 	_trade_ui = preload("res://scripts/ui/trade_ui.gd").new()
@@ -892,6 +922,9 @@ func set_char(c_idx: int, body: int, head: int, weapon: int, shield: int,
 	if before != null:   # a change of looks must not cut a swing short
 		c.swing = before.swing
 		c.swing_art = before.swing_art
+		c.work = before.work
+		c.work_tile = before.work_tile
+		c.work_t = before.work_t
 	_chars[c_idx] = c
 	# Store combat classification so targeting can skip service/vendor NPCs.
 	if c_idx >= 10001 and not name_str.is_empty():
@@ -944,6 +977,9 @@ func _process(delta: float) -> void:
 			c.swing += delta / SWING_TIME
 			if c.swing >= 1.0:
 				c.swing = -1.0
+		if c != null and c.work != 0:
+			_advance_work(c, delta)
+	_advance_bits(delta)
 
 	# Tick walk animations + tile animations at ~30fps (original VB6 rate)
 	_anim_acc += delta
@@ -1309,6 +1345,8 @@ const ROCK_GRH  := 24
 const WATER_GRH := 3500
 const WORK_RANGE    := 2
 const STATION_RANGE := 4
+const FORGE_RANGE   := 6   # the forge may stand a little further off than the anvil
+const COAL          := 336
 
 
 ## Skill entries for the right-click menu: what the player has the tools, material
@@ -1335,11 +1373,12 @@ func _skills_at(tile: Vector2i, npc_ids: Array, npc_names: Dictionary) -> Array:
 	var near_rock := false
 	var near_water := false
 	var stations: Dictionary = {}    # obj_type -> true
-	for dy in range(-STATION_RANGE, STATION_RANGE + 1):
-		for dx in range(-STATION_RANGE, STATION_RANGE + 1):
+	for dy in range(-FORGE_RANGE, FORGE_RANGE + 1):
+		for dx in range(-FORGE_RANGE, FORGE_RANGE + 1):
 			var t: Dictionary = _tiles.get("%d,%d" % [cam_tile.y + dy, cam_tile.x + dx], {})
 			var st: int = int(GameData.get_object(int(t.get("obj", {}).get("index", 0))).get("obj_type", 0))
-			stations[st] = true
+			if st == 50 or maxi(absi(dx), absi(dy)) <= STATION_RANGE:
+				stations[st] = true
 			if maxi(absi(dx), absi(dy)) > WORK_RANGE:
 				continue
 			var layers: Array = t.get("layers", [])
@@ -1376,21 +1415,20 @@ func _skills_at(tile: Vector2i, npc_ids: Array, npc_names: Dictionary) -> Array:
 		for raw in by_type.get(39, []):
 			add.call("Cook " + str(GameData.get_object(raw).get("name", "food")), 1, Vector2i(raw, 0))
 
-	# [skill, drawing type, raw material, verb, allowed here, material needed, its name]
 	for craft in [
-		[9, 26, 154, "Smelt Ore", stations.has(50) and stations.has(51), "need_steel", "steel"],
-		[4, 25, 114, "Saw Planks", by_type.has(22), "need_planks", "planks"],
-		[3, 27, 152, "Prepare Cloth", by_type.has(28), "need_folded_cloth", "folded cloth"],
+		[9, 154, "Smelt ore", stations.has(50) and stations.has(51)],
+		[4, 114, "Saw planks", by_type.has(22)],
+		[3, 152, "Prepare cloth", by_type.has(28)],
 	]:
-		if not craft[4]:
+		if not craft[3]:
 			continue
-		if amount.get(craft[2], 0) >= 2:
-			add.call(craft[3], craft[0])
-		for plan in by_type.get(craft[1], []):
-			var pd: Dictionary = GameData.get_object(plan)
-			var made: String = GameData.get_object(int(pd.get("make_item", 0))).get("name", "")
-			if not made.is_empty():
-				add.call("Make %s (%d %s)" % [made, int(pd.get(craft[5], 0)), craft[6]], craft[0], Vector2i(plan, 0))
+		if amount.get(craft[1], 0) >= 2:
+			add.call(craft[2], craft[0])
+			if craft[0] == 9 and amount.get(COAL, 0) > 0:
+				add.call("Smelt ore with coal", 9, Vector2i(COAL, 0))
+		add.call("Craft: %s..." % WorkUI.SKILL_NAMES[craft[0]], -int(craft[0]))
+	if stations.has(21) or stations.has(34) or stations.has(52):
+		add.call("Craft: Meals...", -1)
 
 	if tile == cam_tile:
 		if by_type.has(45):
@@ -1589,6 +1627,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _chat_ui != null and _chat_ui.is_input_open():
 		return
 
+	if key.physical_keycode == KEY_ESCAPE and (_craft_ui.visible or _market_ui.visible):
+		_craft_ui.close()
+		_market_ui.close()
+		return
+
 	if key.physical_keycode == KEY_ESCAPE:
 		# Cancel aim modes first; only open pause if nothing was cancelled.
 		if _aoe_aim_spell != 0 or _pending_cast_spell != 0 or _pending_ability != 0:
@@ -1637,8 +1680,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_TAB:
 		_cycle_target()
 		get_viewport().set_input_as_handled()
+	elif key.physical_keycode == KEY_B:
+		_craft_ui.toggle()
+		AudioManager.play_sound(SND_UI_CLICK)
 	elif key.physical_keycode == KEY_SPACE:
-		_attack_kb_target()
+		if _work_ui.busy():
+			_work_ui.press()
+		else:
+			_attack_kb_target()
 		get_viewport().set_input_as_handled()
 	elif key.physical_keycode == KEY_F:
 		if Network.state == Network.State.CONNECTED:
@@ -1667,9 +1716,22 @@ func _handle_input() -> void:
 
 	var p: CharData = _chars.get(_player_idx, null)
 
+	if dir != Vector2i.ZERO:
+		_approach.clear()
+		_on_arrival = Callable()
+	elif not _approach.is_empty():
+		dir = _approach.pop_front()
+		heading = 2 if dir.x > 0 else 4 if dir.x < 0 else 3 if dir.y > 0 else 1
+		if not _walkable(cam_tile + dir):    # someone stepped in the way
+			_approach.clear()
+
 	if dir == Vector2i.ZERO:
 		if p != null:
 			_stop_walk_anims(p)
+		if _on_arrival.is_valid():
+			var then := _on_arrival
+			_on_arrival = Callable()
+			then.call()
 		return
 
 	if not _walkable(cam_tile + dir):
@@ -2015,6 +2077,8 @@ func _draw() -> void:
 				Vector2(center.x - 40, center.y - float(radius) * TILE - 16),
 				sp.get("name", "Spell"), HORIZONTAL_ALIGNMENT_CENTER, 80, 11,
 				Color(col.r, col.g, col.b, pulse))
+
+	_draw_bits()
 
 	# --- Spell visual effects ---
 	for fx in _spell_effects:
@@ -2379,6 +2443,9 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 	var hoy: int = body_d.get("head_offset_y", 0)
 	var swinging := c.swing >= 0.0
 	var tool := swinging and GameData.get_weapon_anim(c.swing_art).has("swing")
+	var working := c.work != 0 and not swinging
+	if working and di == 0:
+		_draw_work(c, dx, dy)
 	if swinging:
 		# Step into the blow; lean back a little when loosing an arrow.
 		var lean: Vector2 = HEADING_DIR[di] * sin(c.swing * PI) * (-2.0 if c.swing_art == 1 else 5.0)
@@ -2398,33 +2465,43 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 	if tool:
 		if di != 0:
 			_draw_swing(c, dx, dy)
+	elif working:
+		if di != 0:
+			_draw_work(c, dx, dy)
 	elif di < c.weapon_anims.size():
 		_draw_animator(c.weapon_anims[di] as GrhAnimator, dx, dy)
 
 
 ## Draw the weapon sweeping through an arc in front of the character.
 func _draw_swing(c: CharData, dx: int, dy: int) -> void:
-	var art: Dictionary = GameData.get_weapon_anim(c.swing_art)["swing"]   # the weapon lying flat
-	var fd := GameData.get_grh_frame(int(art["grh"]), 0)
-	var tex: Texture2D = tex_cache.get_texture(fd.get("file_num", 0))
-	if tex == null:
-		return
-	const SIZE := 1.15
 	var di := _hidx(c.heading)
-	var grip := Vector2(art["grip"][0], art["grip"][1])
-	var blade := Vector2(art["tip"][0], art["tip"][1]) - grip
-	var hand: Vector2 = Vector2(dx + 16, dy + 17) + HEADING_DIR[di] * 6.0
 	var facing: float = HEADING_DIR[di].angle()
 	var side := -1.0 if di == 3 else 1.0          # always from above when seen from the side
 	var sweep := smoothstep(0.15, 0.65, c.swing)  # a short wind-up, the blow, a follow-through
 	var from := facing - side * 1.9
-	var angle := from + side * 3.1 * sweep
-	if sweep > 0.0 and c.swing < 0.9:
-		var tail := maxf(0.0, sweep - 0.55)
-		draw_arc(hand, blade.length() * SIZE, from + side * 3.1 * tail, angle, 12,
-				Color(1.0, 1.0, 1.0, 0.55 * (0.9 - c.swing)), 3.0)
+	var trail := maxf(0.0, sweep - 0.55) if sweep > 0.0 and c.swing < 0.9 else -1.0
+	_draw_tool(c.swing_art, di, Vector2(dx, dy), from + side * 3.1 * sweep,
+			from + side * 3.1 * trail if trail >= 0.0 else INF, 0.55 * (0.9 - c.swing))
+
+
+## Draw a weapon or tool held out at an angle. trail is the angle its white trace
+## starts at, INF for none. Returns where its tip is.
+func _draw_tool(art_id: int, di: int, at: Vector2, angle: float, trail := INF, trail_alpha := 0.0, reach := 6.0, size_by := 1.15, shift := Vector2.ZERO) -> Vector2:
+	var art: Dictionary = GameData.get_weapon_anim(art_id).get("swing", {})   # the weapon lying flat
+	if art.is_empty():
+		return at
+	var fd := GameData.get_grh_frame(int(art["grh"]), 0)
+	var tex: Texture2D = tex_cache.get_texture(fd.get("file_num", 0))
+	if tex == null:
+		return at
+	var side := -1.0 if di == 3 else 1.0
+	var grip := Vector2(art["grip"][0], art["grip"][1])
+	var blade := Vector2(art["tip"][0], art["tip"][1]) - grip
+	var hand: Vector2 = at + Vector2(16, 17) + HEADING_DIR[di] * reach + shift
+	if trail != INF:
+		draw_arc(hand, blade.length() * size_by, trail, angle, 12, Color(1.0, 1.0, 1.0, trail_alpha), 3.0)
 	var t := Transform2D(angle, hand) \
-			* Transform2D(0.0, Vector2(SIZE, -SIZE * side), 0.0, Vector2.ZERO) \
+			* Transform2D(0.0, Vector2(size_by, -size_by * side), 0.0, Vector2.ZERO) \
 			* Transform2D(-blade.angle(), Vector2.ZERO) \
 			* Transform2D(0.0, -grip)
 	var size := Vector2(fd.get("pixel_width", 21), fd.get("pixel_height", 31))
@@ -2432,7 +2509,187 @@ func _draw_swing(c: CharData, dx: int, dy: int) -> void:
 	draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size),
 			Rect2(Vector2(fd.get("sx", 0), fd.get("sy", 0)), size))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	return hand + Vector2.from_angle(angle) * blade.length() * size_by
 
+
+# ---------------------------------------------------------------------------
+# People at work
+# ---------------------------------------------------------------------------
+
+## Skill -> the tool in hand (weapon_anims.json; drawn by tools/art/make_tools.py).
+const WORK_TOOL := {21: 13, 5: 3, 9: 14, 20: 16, 1: 15, 4: 17, 3: 18, 24: 15}
+const WORK_BEAT := 1.05      # seconds from one blow to the next
+const WORK_HIT := 0.60       # when in that time it lands
+
+
+func _on_work(id: int, skill: int, tile: Vector2i) -> void:
+	var c := _chars.get(_char_key(id), null) as CharData
+	if c == null:
+		return
+	if skill == 0:
+		c.work = 0
+		return
+	if c.work != skill or c.work_tile != tile:
+		c.work_t = 0.0
+	c.work = skill
+	c.work_tile = tile
+	c.work_sign = 0.0
+	var d := tile - c.tile_pos
+	if d == Vector2i.ZERO:
+		c.heading = 3      # bench work: turn so the hands can be seen
+		return
+	if skill == 20 and _layer0(tile + d) == WATER_GRH:
+		c.work_tile = tile + d      # a longer cast where there is room
+	if absi(d.x) >= absi(d.y):
+		c.heading = 2 if d.x > 0 else 4
+	else:
+		c.heading = 3 if d.y > 0 else 1
+
+
+## The middle of what someone works on, no further than the tool reaches.
+func _work_spot(c: CharData) -> Vector2:
+	var at := Vector2(c.tile_pos * TILE) + Vector2(16, 16)
+	var to := Vector2(c.work_tile * TILE) + Vector2(16, 12)
+	if c.work == 20 or c.work == 1:
+		return to
+	if c.work_tile == c.tile_pos:
+		return at + Vector2(0, 8)
+	if c.work == 9 and _is_type(c.work_tile, 51):
+		return to + Vector2(0, -14)        # the face of the anvil
+	return at + (to - at).limit_length(28.0)
+
+
+func _advance_work(c: CharData, delta: float) -> void:
+	var before := c.work_t
+	c.work_t += delta
+	c.work_sign = maxf(0.0, c.work_sign - delta)
+	match c.work:
+		21, 5, 9:
+			if fposmod(before / WORK_BEAT, 1.0) < WORK_HIT and fposmod(c.work_t / WORK_BEAT, 1.0) >= WORK_HIT:
+				_chips(_work_spot(c), c.work, 7)
+		1, 24:
+			if int(before * 5.0) != int(c.work_t * 5.0):
+				_chips(_work_spot(c) + Vector2(randf_range(-4, 4), -8), c.work, 1)
+		4:
+			if int(before * 6.0) != int(c.work_t * 6.0):
+				_chips(_work_spot(c) + Vector2(0, 4), c.work, 1)
+
+
+func _layer0(tile: Vector2i) -> int:
+	var layers: Array = _tiles.get("%d,%d" % [tile.y, tile.x], {}).get("layers", [])
+	return int(layers[0]) if not layers.is_empty() else 0
+
+
+func _is_type(tile: Vector2i, type: int) -> bool:
+	var t: Dictionary = _tiles.get("%d,%d" % [tile.y, tile.x], {})
+	return int(GameData.get_object(int(t.get("obj", {}).get("index", 0))).get("obj_type", 0)) == type
+
+
+## Bits flying off: rock, wood, sparks, smoke, sawdust.
+func _chips(at: Vector2, skill: int, n: int, strong := false) -> void:
+	if _bits.size() > 400:
+		return
+	for i in n:
+		var b := {"pos": at, "vel": Vector2(randf_range(-55, 55), randf_range(-95, -25)), "life": randf_range(0.3, 0.6), "size": randf_range(1.2, 2.6), "fall": 260.0, "color": Color(0.62, 0.58, 0.54).darkened(randf() * 0.4)}
+		match skill:
+			5, 4:
+				b["color"] = Color(0.80, 0.60, 0.36).darkened(randf() * 0.35)
+				if skill == 4:
+					b["vel"] *= 0.35
+			9:
+				b["color"] = Color(1.0, randf_range(0.55, 0.95), 0.25)
+				b["vel"] *= 1.5 if strong else 1.1
+				b["size"] = randf_range(0.8, 1.7)
+			1, 24:
+				b["color"] = Color(0.82, 0.82, 0.82, 0.5)
+				b["vel"] = Vector2(randf_range(-5, 5), randf_range(-22, -12))
+				b["fall"] = -4.0
+				b["life"] = randf_range(0.9, 1.5)
+				b["size"] = randf_range(2.0, 3.6)
+			20:
+				b["color"] = Color(0.80, 0.92, 1.0, 0.9)
+				b["vel"] *= 0.7
+		b["life0"] = b["life"]
+		_bits.append(b)
+
+
+func _advance_bits(delta: float) -> void:
+	for b in _bits:
+		b["life"] -= delta
+		b["vel"] += Vector2(0, float(b["fall"]) * delta)
+		b["pos"] += b["vel"] * delta
+	_bits = _bits.filter(func(b: Dictionary) -> bool: return b["life"] > 0.0)
+
+
+func _draw_bits() -> void:
+	for b in _bits:
+		var c: Color = b["color"]
+		c.a *= clampf(float(b["life"]) / float(b["life0"]) * 1.6, 0.0, 1.0)
+		if b["fall"] < 0.0:
+			draw_circle(b["pos"], float(b["size"]) * (1.6 - 0.6 * float(b["life"]) / float(b["life0"])), c)
+		else:
+			draw_rect(Rect2(b["pos"] - Vector2.ONE * float(b["size"]) * 0.5, Vector2.ONE * float(b["size"])), c)
+
+
+func _draw_work(c: CharData, dx: int, dy: int) -> void:
+	var di := _hidx(c.heading)
+	var at := Vector2(dx, dy)
+	var facing: float = HEADING_DIR[di].angle()
+	var side := -1.0 if di == 3 else 1.0
+	var tool: int = WORK_TOOL.get(c.work, 0)
+	match c.work:
+		21, 5, 9:
+			# Lift, bring it down hard, and let it rest a moment.
+			var p := fposmod(c.work_t / WORK_BEAT, 1.0)
+			var down := smoothstep(0.44, WORK_HIT, p) if p > 0.44 else 1.0 - smoothstep(0.0, 0.38, p)
+			# Up at an anvil, and out to the side when the body would hide it.
+			var shift := Vector2(9 if di == 0 else 0, -10 if c.work == 9 and _is_type(c.work_tile, 51) else 0)
+			var high := facing - side * 1.75
+			var low := facing + side * 0.25
+			var moving := p > 0.46 and p < WORK_HIT + 0.08
+			_draw_tool(tool, di, at, lerpf(high, low, down), lerpf(high, low, maxf(0.0, down - 0.5)) if moving else INF, 0.4, 6.0, 1.25, shift)
+		20:
+			var cast := smoothstep(0.0, 0.5, c.work_t)
+			var angle := lerpf(facing - side * 2.2, facing - side * 0.45, cast)
+			if c.work_sign > 0.0:
+				angle -= side * 0.3 * absf(sin(c.work_t * 22.0))
+			var tip := _draw_tool(tool, di, at, angle, INF, 0.0, 6.0, 1.7)
+			var float_at := tip.lerp(_work_spot(c), cast)
+			var pull := 4.0 * absf(sin(c.work_t * 16.0)) if c.work_sign > 0.0 else 1.2 * sin(c.work_t * 2.4)
+			float_at.y += pull
+			if cast >= 1.0:
+				var ring := fposmod(c.work_t * (1.6 if c.work_sign > 0.0 else 0.5), 1.0)
+				draw_arc(float_at + Vector2(0, 2), 3.0 + 8.0 * ring, 0.0, TAU, 18, Color(0.88, 0.96, 1.0, 0.55 * (1.0 - ring)), 1.0)
+			var sag := (tip + float_at) * 0.5 + Vector2(0, 7.0 if c.work_sign <= 0.0 else 0.0)
+			draw_polyline(PackedVector2Array([tip, tip.lerp(sag, 0.55), sag, sag.lerp(float_at, 0.5), float_at]), Color(0.94, 0.94, 0.9, 0.75), 1.0)
+			draw_circle(float_at, 2.6, Color(0.96, 0.94, 0.9))
+			draw_circle(float_at + Vector2(0, -1.4), 1.9, Color(0.84, 0.18, 0.16))
+		4:
+			# A plank held across, and the saw going back and forth over it.
+			var plank := Rect2(at + Vector2(-3, 19), Vector2(38, 6))
+			draw_rect(plank, Color(0.66, 0.45, 0.22))
+			draw_line(plank.position + Vector2(0, 2), plank.position + Vector2(38, 2), Color(0.80, 0.60, 0.34), 1.0)
+			draw_rect(plank, Color(0.30, 0.18, 0.07), false, 1.0)
+			_draw_tool(tool, di, at, 0.35, INF, 0.0, 0.0, 1.35, Vector2(-7.0 + 6.0 * sin(c.work_t * 9.0), -3.0 + 2.0 * sin(c.work_t * 9.0)))
+		3:
+			# Cloth over the arm, the needle going in and out, the thread after it.
+			var cloth := PackedVector2Array([at + Vector2(5, 15), at + Vector2(25, 14), at + Vector2(28, 27), at + Vector2(17, 30), at + Vector2(3, 27)])
+			draw_colored_polygon(cloth, Color(0.70, 0.20, 0.24))
+			draw_line(at + Vector2(11, 17), at + Vector2(10, 28), Color(0.52, 0.12, 0.16), 1.0)
+			draw_line(at + Vector2(19, 16), at + Vector2(21, 28), Color(0.84, 0.36, 0.38), 1.0)
+			cloth.append(cloth[0])
+			draw_polyline(cloth, Color(0.30, 0.06, 0.08), 1.0)
+			var stitch := Vector2(4.0 * sin(c.work_t * 1.3), 3.0 - 9.0 * absf(sin(c.work_t * 3.5)))
+			var hand := at + Vector2(16, 20) + stitch
+			draw_line(at + Vector2(14, 23), hand, Color(0.96, 0.93, 0.85, 0.9), 1.0)
+			_draw_tool(tool, di, at, 2.3, INF, 0.0, 0.0, 1.3, stitch + Vector2(8, -6))
+		_:
+			if tool > 0:       # held over the fire, turned now and then
+				_draw_tool(tool, di, at, facing - side * (0.25 + 0.08 * sin(c.work_t * 2.0)), INF, 0.0, 7.0, 1.6, Vector2(9 if di == 0 else 0, 0))
+	if c.work_sign > 0.0:
+		var y := dy - 34 - int(3.0 * absf(sin(c.work_t * 9.0)))
+		draw_string_outline(ThemeDB.fallback_font, Vector2(dx + 10, y), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 22, 5, Color(0, 0, 0, 0.9))
+		draw_string(ThemeDB.fallback_font, Vector2(dx + 10, y), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 22, Color(1.0, 0.85, 0.25))
 
 
 func _draw_hp_bar(c: CharData, wx: int, wy: int) -> void:
@@ -2976,14 +3233,22 @@ func _on_skill_used(_skill_id: int, target_id: int) -> void:
 		_start_swing(_player_idx, target_id, 0)
 
 
+## The server knows our own character by its id; _chars keeps it under _player_idx.
+func _char_key(id: int) -> int:
+	return _player_idx if id == Network.local_char_id else id
+
+
 ## Show a character attacking, or working with a tool.
 func _start_swing(attacker_id: int, target_id: int, art: int) -> void:
+	attacker_id = _char_key(attacker_id)
+	var aimed := target_id != 0                  # the server sends 0 for work with a tool
+	target_id = _char_key(target_id)
 	var c := _chars.get(attacker_id, null) as CharData
 	if c == null:
 		return
 	c.swing = 0.0
 	c.swing_art = art if art > 0 else c.weapon_idx
-	if target_id == 0 or target_id == attacker_id or c.moving or not (_chars.has(target_id) or target_id == -1):
+	if not aimed or target_id == attacker_id or c.moving or not (_chars.has(target_id) or target_id == -1):
 		return
 	var d: Vector2i = _get_entity_tile(target_id) - c.tile_pos
 	if d == Vector2i.ZERO:
@@ -3043,6 +3308,88 @@ func _skill_arg(skill_id: int) -> Vector2i:
 	return Vector2i.ZERO if skill_id in [1, 3, 4, 9] else cam_tile
 
 
+## Use from the skills window: crafts open their window, the rest just start.
+func _use_from_list(skill_id: int) -> void:
+	if skill_id in [1, 3, 4, 9]:
+		_go_and_work(-skill_id, Vector2i.ZERO)
+	else:
+		_go_and_work(skill_id, _skill_arg(skill_id))
+
+
+## A negative skill opens the crafting window at that craft.
+func _go_and_work(skill_id: int, arg: Vector2i) -> void:
+	if skill_id < 0:
+		_craft_ui.open(-skill_id)
+		return
+	_go_and(_work_place(skill_id, true), func() -> void: _on_context_skill(skill_id, arg))
+
+
+## The nearest tile a skill is worked on, or our own if it has none.
+func _work_place(skill: int, refining: bool) -> Vector2i:
+	var best := cam_tile
+	var best_d := 1 << 30
+	var r := WORK_RANGE if skill in [5, 20, 21] else STATION_RANGE
+	if skill in [1, 9]:
+		for gi in _ground_items.values():
+			if skill == 1 and gi["obj_index"] == 155:
+				var at := Vector2i(gi["x"], gi["y"])
+				var gd := (at - cam_tile).length_squared()
+				if gd > 0 and gd < best_d and gd <= r * r:
+					best = at
+					best_d = gd
+	elif skill not in [5, 20, 21]:
+		return cam_tile
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var t: Dictionary = _tiles.get("%d,%d" % [cam_tile.y + dy, cam_tile.x + dx], {})
+			var st: int = int(GameData.get_object(int(t.get("obj", {}).get("index", 0))).get("obj_type", 0))
+			var layers: Array = t.get("layers", [])
+			var second: int = int(layers[1]) if layers.size() > 1 else 0
+			var ok := false
+			match skill:
+				5: ok = st == 20 or second in TREE_GRHS
+				21: ok = st == 32 or second == ROCK_GRH
+				20: ok = layers.size() > 0 and int(layers[0]) == WATER_GRH
+				9: ok = st == (50 if refining else 51)
+				1: ok = st in [21, 34, 52]
+			var d := dx * dx + dy * dy
+			if ok and d > 0 and d < best_d:
+				best = cam_tile + Vector2i(dx, dy)
+				best_d = d
+	return best
+
+
+## Walk up to a tile a few steps away, then do something. If there is no way to
+## stand right next to it, do it from here.
+func _go_and(place: Vector2i, then: Callable) -> void:
+	_approach.clear()
+	_on_arrival = Callable()
+	var beside := func(t: Vector2i) -> bool: return absi(t.x - place.x) + absi(t.y - place.y) == 1
+	if _is_type(place, 51):       # an anvil is worked from its side if there is room
+		for side in [Vector2i(-1, 0), Vector2i(1, 0)]:
+			if cam_tile == place + side or _walkable(place + side):
+				beside = func(t: Vector2i) -> bool: return t.y == place.y and absi(t.x - place.x) == 1
+	if place == cam_tile or beside.call(cam_tile) or Network.state != Network.State.CONNECTED:
+		then.call()
+		return
+	var came := {cam_tile: cam_tile}
+	var queue: Array[Vector2i] = [cam_tile]
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_front()
+		if beside.call(at):
+			while at != cam_tile:
+				_approach.push_front(at - came[at])
+				at = came[at]
+			_on_arrival = then
+			return
+		for step in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+			var to: Vector2i = at + step
+			if not came.has(to) and maxi(absi(to.x - cam_tile.x), absi(to.y - cam_tile.y)) <= 5 and _walkable(to) and _door_at(to).is_empty():
+				came[to] = at
+				queue.append(to)
+	then.call()
+
+
 func _on_context_skill(skill_id: int, tile: Vector2i) -> void:
 	## Right-click skill use: send to server when online, or print to chat offline.
 	if Network.state == Network.State.CONNECTED:
@@ -3058,8 +3405,7 @@ func _on_context_skill(skill_id: int, tile: Vector2i) -> void:
 
 func _on_skill_progress(skill_id: int, duration_ms: int) -> void:
 	## Server notified us of a skill progress update (start or cancel).
-	if _skill_progress_ui != null and _skill_progress_ui.has_method("start_progress"):
-		_skill_progress_ui.start_progress(skill_id, duration_ms)
+	_work_ui.start_progress(skill_id, duration_ms)
 
 
 func _on_context_walk(tile: Vector2i) -> void:
@@ -3472,6 +3818,7 @@ func _on_spell_shop(spells: Array) -> void:
 func _on_net_title_update(instance_id: int, title: String) -> void:
 	## Server assigned a title to a character — update their CharData name display.
 	## instance_id matches the peer_id (players) or NPC instance_id used in _chars.
+	instance_id = _char_key(instance_id)
 	if _chars.has(instance_id):
 		var c: CharData = _chars[instance_id]
 		if title.is_empty():

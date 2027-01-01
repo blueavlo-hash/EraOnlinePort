@@ -37,9 +37,9 @@ func (a attackStats) ranged() bool { return a.weapon != nil && a.weapon.Category
 // and skills.
 func (w *World) attackOf(p *Player) attackStats {
 	a := attackStats{min: 1, max: 5, rng: 1, skill: SkillSwordsmanship}
-	enchant := 0
+	enchant, quality := 0, 0
 	if inv, obj := w.equipped(p, slotWeapon); obj != nil {
-		a.weapon, enchant = obj, inv.Enchant
+		a.weapon, enchant, quality = obj, plusOf(inv.Enchant), qualityOf(inv.Enchant)
 		if obj.MaxHit > 0 {
 			a.min, a.max = obj.MinHit, imax(obj.MinHit, obj.MaxHit)
 		}
@@ -54,6 +54,13 @@ func (w *World) attackOf(p *Player) attackStats {
 	tactics := 1 + float64(p.getSkillLevel(SkillTactics))*0.002
 	a.min = int(float64(a.min+lv/5+enchant) * tactics)
 	a.max = int(float64(a.max+lv/3+enchant*2) * tactics)
+	if quality > 0 {
+		a.min = (a.min*(100+8*quality) + 50) / 100
+		a.max += imax(1, a.max*8*quality/100)
+	}
+	if p.fed > 0 {
+		a.max += imax(1, a.max*2*p.fed/100)
+	}
 	if hasEffect(p, FXDrunk) {
 		a.min = imax(1, a.min*85/100)
 		a.max = imax(a.min, a.max*80/100)
@@ -71,7 +78,7 @@ func (w *World) defenceOf(p *Player) defenceStats {
 	shield := false
 	for _, slot := range []gearSlot{slotShield, slotHelmet, slotArmour} {
 		if inv, obj := w.equipped(p, slot); obj != nil {
-			d.def += obj.Defense + inv.Enchant
+			d.def += obj.Defense + plusOf(inv.Enchant) + (obj.Defense*qualityOf(inv.Enchant)+9)/10
 			shield = shield || slot == slotShield
 		}
 	}

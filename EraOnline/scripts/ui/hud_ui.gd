@@ -106,8 +106,9 @@ const FX_COLORS := [
 	Color(0.25, 0.60, 0.12, 1.00),  # poison — green
 	Color(0.60, 0.05, 0.25, 1.00),  # mortal — dark red
 	Color(0.35, 0.38, 0.45, 1.00),  # hidden — grey
+	Color(0.80, 0.52, 0.18, 1.00),  # fed    — brown
 ]
-const FX_NAMES := ["BLEED", "STUN", "ROOT", "MANA", "DRUNK", "POISON", "WOUND", "HIDDEN"]
+const FX_NAMES := ["BLEED", "STUN", "ROOT", "MANA", "DRUNK", "POISON", "WOUND", "HIDDEN", "FED"]
 
 ## Floating damage numbers
 var _dmg_labels: Array[Node] = []

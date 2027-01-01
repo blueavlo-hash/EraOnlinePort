@@ -73,6 +73,7 @@ func (w *World) sendBankContents(p *Player) {
 		wr.WriteU8(uint8(i))
 		wr.WriteI16(int16(slot.ObjIndex))
 		wr.WriteU16(uint16(slot.Amount))
+		wr.WriteU8(uint8(slot.Enchant))
 	}
 	wr.WriteI32(int32(p.BankGold))
 	w.sendTo(p, proto.MsgSBankContents, wr.Bytes())

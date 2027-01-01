@@ -85,11 +85,15 @@ func (w *World) awardSkillXP(p *Player, skillID, xp int) {
 		return
 	}
 	sk := p.skill(skillID)
-	if sk.Level >= maxSkillLevel {
+	top := maxSkillLevel
+	if crafts[skillID] != nil && skillID != p.Craft {
+		top = freeCraftLevel // see craft.go
+	}
+	if sk.Level >= top {
 		return
 	}
 	sk.XP += xp
-	for sk.Level < maxSkillLevel && sk.XP >= skillXPToNext(sk.Level+1) {
+	for sk.Level < top && sk.XP >= skillXPToNext(sk.Level+1) {
 		sk.XP -= skillXPToNext(sk.Level + 1)
 		sk.Level++
 		wr := proto.NewWriter(3)
@@ -97,6 +101,9 @@ func (w *World) awardSkillXP(p *Player, skillID, xp int) {
 		wr.WriteI16(int16(sk.Level))
 		w.sendTo(p, proto.MsgSSkillRaise, wr.Bytes())
 		w.say(p, fmt.Sprintf("Your %s skill has increased to %d!", skillName(skillID), sk.Level))
+	}
+	if sk.Level == top {
+		sk.XP = 0
 	}
 	wr := proto.NewWriter(10)
 	wr.WriteU8(uint8(skillID))

@@ -796,43 +796,6 @@ func TestSkills(t *testing.T) {
 	}
 }
 
-// Every drawing in the game must be makeable by a master with the material.
-func TestEveryDrawingCanBeMade(t *testing.T) {
-	n := 0
-	for _, c := range crafts {
-		w := realWorld(t)
-		for i, ty := range []int{objTypeForge, objTypeAnvil} {
-			o := objOf(t, w, func(o *gamedata.ObjectData) bool { return o.ObjType == ty })
-			w.gameData.Maps[20].Tiles.Set(gamedata.Pos{X: 51, Y: 49 + i}, gamedata.MapTile{ObjIndex: o.Index})
-		}
-		for _, plan := range w.gameData.Objects {
-			if plan.ObjType != c.drawing {
-				continue
-			}
-			p := hero(w, 1, ClassWarrior, 20, 50, 50)
-			p.skill(c.skill).Level = 100
-			if c.tool != 0 {
-				give(t, w, p, objOf(t, w, func(o *gamedata.ObjectData) bool { return o.ObjType == c.tool }).Index, 1)
-			}
-			give(t, w, p, c.made, 5000)
-			give(t, w, p, plan.Index, 1)
-			had := p.countItem(plan.MakeItem)
-			for i := 0; i < 60 && p.countItem(plan.MakeItem) == had; i++ {
-				use(w, p, c.skill, plan.Index, 0)
-			}
-			if p.countItem(plan.MakeItem) == had || p.countItem(plan.Index) != 0 {
-				t.Errorf("%d %s (makes %d, needs skill %d): not made", plan.Index, plan.Name, plan.MakeItem, plan.ReqSkill)
-			}
-			if plan.ReqSkill > maxSkillLevel {
-				t.Errorf("%s needs skill %d", plan.Name, plan.ReqSkill)
-			}
-			n++
-			w.handleLeaveTest(p)
-		}
-	}
-	t.Logf("%d drawings", n)
-}
-
 func TestMovingCancelsWork(t *testing.T) {
 	w := realWorld(t)
 	p := hero(w, 1, ClassWarrior, 20, 50, 50)

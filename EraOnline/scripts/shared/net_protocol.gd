@@ -104,6 +104,17 @@ enum MsgType {
 	S_COMBAT_STATE   = 0x0220,  # in_combat:u8, target_id:i32, swing_cd_ms:u16
 	S_SWING_READY    = 0x0221,  # (no payload) — swing timer expired, attack available
 	S_FLEE_RESULT    = 0x0222,  # success:u8
+	S_WORK           = 0x0225,  # i32 id, u8 skill (0 = stopped), i16 x, i16 y
+	S_PROMPT         = 0x0226,  # u8 skill, u16 window_ms: press now
+	C_WORK_HIT       = 0x0227,  # u8 pos (0-200, where the marker stood)
+	S_CRAFT_START    = 0x0228,  # i16 recipe, u16 period_ms, u8 width, u8 n, n x u8 centre
+	S_CRAFT_HIT      = 0x0229,  # u8 blow, u8 points
+	C_CRAFT          = 0x022A,  # i16 recipe, i16 gem
+	C_CHOOSE_CRAFT   = 0x022B,  # u8 skill
+	S_CRAFT_BOOK     = 0x022C,  # u8 craft, i32 change_in_s, u16 count, count x i16 recipe
+	C_SALVAGE        = 0x022D,  # u8 slot
+	C_MARKET         = 0x0600,  # u8 op, ... (server-go market.go)
+	S_MARKET         = 0x0601,  # u8 kind, ...
 	S_SWING          = 0x0224,  # attacker:i32, target:i32 (0 = none), art:u8 (0 = weapon in hand)
 	S_STATUS_EFFECT  = 0x0223,  # target_id:i32, effect_id:u8, duration_ms:u16 (0=clear)
 	S_XP_GAIN        = 0x0215,  # i32 xp_gained
@@ -261,7 +272,7 @@ enum MsgType {
 # Protocol constants
 # ---------------------------------------------------------------------------
 
-const PROTOCOL_VERSION  : int = 4
+const PROTOCOL_VERSION  : int = 5
 const NONCE_SIZE        : int = 16
 const HMAC_SIZE         : int = 16    # Truncated HMAC-SHA256 (128-bit tag)
 const PREAUTH_HDR_SIZE  : int = 4     # u16 type + u16 len

@@ -325,7 +325,7 @@ func _build_equipment() -> void:
 		var has_item := obj_idx > 0
 		if has_item:
 			var obj := GameData.get_object(obj_idx)
-			item_name = obj.get("name", "Unknown")
+			item_name = GameData.item_name(obj_idx, PlayerState.worn_enchant(obj_idx))
 
 		var row := _add_container(_content, 12, ey, PW - 24, 40)
 		row.add_theme_stylebox_override("panel", _box(

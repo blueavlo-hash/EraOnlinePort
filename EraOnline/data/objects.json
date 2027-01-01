@@ -1,5 +1,5 @@
 {
-  "count": 334,
+  "count": 388,
   "entries": {
     "1": {
       "name": "trace of a dead element",
@@ -193,7 +193,8 @@
         "Mage",
         "Cleric",
         "Healer"
-      ]
+      ],
+      "shop_max": 150
     },
     "8": {
       "name": "Rusty Double Headed Axe",
@@ -228,7 +229,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 367
     },
     "9": {
       "name": "Double Headed Axe",
@@ -263,7 +265,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 615
     },
     "10": {
       "name": "Warsledge",
@@ -297,7 +300,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 840
     },
     "11": {
       "name": "Rusty Executioner`s Axe",
@@ -332,7 +336,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 442
     },
     "12": {
       "name": "Executioner`s Axe",
@@ -366,7 +371,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 1380
     },
     "13": {
       "name": "Barbarian Executioner`s Axe",
@@ -436,7 +442,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 1305
     },
     "15": {
       "name": "Barbarian Double Headed Axe",
@@ -471,7 +478,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 2060
     },
     "16": {
       "name": "Dark Elf Head Chopper Axe",
@@ -560,7 +568,8 @@
       "handle_rain": 0,
       "shield_anim": 2,
       "weapon_anim": 1,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 75
     },
     "19": {
       "name": "Snake Wine",
@@ -703,7 +712,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 78
     },
     "24": {
       "name": "Fancy Hunter`s Bow",
@@ -738,7 +748,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 225
     },
     "25": {
       "name": "Fancy War Bow",
@@ -773,7 +784,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 390
     },
     "26": {
       "name": "War Bow",
@@ -808,7 +820,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 195
     },
     "27": {
       "name": "Empty Bowl",
@@ -889,7 +902,9 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "meal": 1,
+      "shop_max": 4
     },
     "30": {
       "name": "Empty Bowl",
@@ -916,7 +931,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 1
     },
     "31": {
       "name": "Gold Coin",
@@ -970,7 +986,8 @@
       "handle_rain": 0,
       "shield_anim": 2,
       "weapon_anim": 5,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 75
     },
     "33": {
       "name": "Rusty Dagger",
@@ -1105,7 +1122,8 @@
       "handle_rain": 0,
       "shield_anim": 2,
       "weapon_anim": 3,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 105
     },
     "38": {
       "name": "Hammer",
@@ -1194,7 +1212,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 690
     },
     "41": {
       "name": "Leather Viking Helmet",
@@ -1229,7 +1248,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 780
     },
     "42": {
       "name": "Haaki Helmet",
@@ -1264,7 +1284,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 615
     },
     "43": {
       "name": "Leather Cap",
@@ -1299,7 +1320,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 330
     },
     "44": {
       "name": "Iron Helmet",
@@ -1334,7 +1356,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 765
     },
     "45": {
       "name": "Dark Elf Helmet",
@@ -1404,7 +1427,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 255
     },
     "47": {
       "name": "Dwarven Helmet",
@@ -1509,7 +1533,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 540
     },
     "50": {
       "name": "Knife",
@@ -1536,7 +1561,8 @@
       "handle_rain": 0,
       "shield_anim": 2,
       "weapon_anim": 12,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 37
     },
     "51": {
       "name": "Iron Mace",
@@ -1571,7 +1597,8 @@
         "Cook",
         "Fisher",
         "Tailor"
-      ]
+      ],
+      "shop_max": 540
     },
     "52": {
       "name": "Diamond Necklace",
@@ -1735,7 +1762,8 @@
         "Mage",
         "Wizard",
         "Mage"
-      ]
+      ],
+      "shop_max": 420
     },
     "57": {
       "name": "Rusty Wooden Shield",
@@ -1762,7 +1790,8 @@
       "handle_rain": 0,
       "shield_anim": 3,
       "weapon_anim": 2,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 48
     },
     "58": {
       "name": "Wooden Shield",
@@ -1789,7 +1818,8 @@
       "handle_rain": 0,
       "shield_anim": 3,
       "weapon_anim": 2,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 102
     },
     "59": {
       "name": "Iron Shield",
@@ -1824,7 +1854,8 @@
         "Wizard",
         "Fisher",
         "Thief"
-      ]
+      ],
+      "shop_max": 405
     },
     "60": {
       "name": "Spear",
@@ -1855,7 +1886,8 @@
         "Animal Tamer",
         "Blacksmith",
         "Fisher"
-      ]
+      ],
+      "shop_max": 330
     },
     "61": {
       "name": "Staff",
@@ -1886,7 +1918,8 @@
         "Animal Tamer",
         "Blacksmith",
         "Fisher"
-      ]
+      ],
+      "shop_max": 72
     },
     "62": {
       "name": "Fancy Staff",
@@ -1917,7 +1950,8 @@
         "Animal Tamer",
         "Blacksmith",
         "Fisher"
-      ]
+      ],
+      "shop_max": 360
     },
     "63": {
       "name": "Dark Elf Silver Sword",
@@ -1987,7 +2021,8 @@
         "Woodworker",
         "Fisher",
         "Thief"
-      ]
+      ],
+      "shop_max": 2060
     },
     "65": {
       "name": "Golden Sword",
@@ -2231,7 +2266,8 @@
         "Woodworker",
         "Fisher",
         "Thief"
-      ]
+      ],
+      "shop_max": 1005
     },
     "72": {
       "name": "Paladin Sword",
@@ -2266,7 +2302,8 @@
         "Woodworker",
         "Fisher",
         "Thief"
-      ]
+      ],
+      "shop_max": 2360
     },
     "73": {
       "name": "Rusty Warrior Sword",
@@ -2301,7 +2338,8 @@
         "Woodworker",
         "Fisher",
         "Thief"
-      ]
+      ],
+      "shop_max": 555
     },
     "74": {
       "name": "Dwarven Sword",
@@ -3105,7 +3143,8 @@
         "Tailor",
         "Fisher",
         "Assasin"
-      ]
+      ],
+      "shop_max": 730
     },
     "102": {
       "name": "War Crossbow",
@@ -3140,7 +3179,8 @@
         "Tailor",
         "Fisher",
         "Assasin"
-      ]
+      ],
+      "shop_max": 910
     },
     "103": {
       "name": "Bronze Cup",
@@ -3444,7 +3484,7 @@
       "category": "Carpenting",
       "grh_index": 909,
       "obj_type": 20,
-      "value": "2",
+      "value": "8",
       "pickable": 1,
       "sellable": 0,
       "food": 0,
@@ -3950,7 +3990,8 @@
       "handle_rain": 0,
       "shield_anim": 2,
       "weapon_anim": 6,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 790
     },
     "133": {
       "name": "Troll Wand",
@@ -4058,7 +4099,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 165
     },
     "137": {
       "name": "a necromancer tunic",
@@ -4093,7 +4135,8 @@
         "Animal Tamer",
         "Woodworker",
         "Blacksmith"
-      ]
+      ],
+      "shop_max": 217
     },
     "138": {
       "name": "a cleric tunic",
@@ -4128,7 +4171,8 @@
         "Thief",
         "Assasin",
         "Blacksmith"
-      ]
+      ],
+      "shop_max": 217
     },
     "139": {
       "name": "a Veega Full Armor",
@@ -4190,7 +4234,8 @@
       "handle_rain": 1,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 210
     },
     "141": {
       "name": "a wizards cloak",
@@ -4225,7 +4270,8 @@
         "Thief",
         "Assasin",
         "Blacksmith"
-      ]
+      ],
+      "shop_max": 465
     },
     "142": {
       "name": "a Bendarr Full Armor",
@@ -4260,7 +4306,8 @@
         "Thief",
         "Assasin",
         "Blacksmith"
-      ]
+      ],
+      "shop_max": 2960
     },
     "143": {
       "name": "a blue womans dress",
@@ -4287,7 +4334,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 390
     },
     "144": {
       "name": "a gypsy womans dress",
@@ -4314,7 +4362,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 352
     },
     "145": {
       "name": "brown pants & green shirt",
@@ -4341,7 +4390,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 75
     },
     "146": {
       "name": "a full paladin armor",
@@ -4403,14 +4453,15 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 90
     },
     "148": {
       "name": "Plank",
       "category": "Carpenting",
       "grh_index": 944,
       "obj_type": 35,
-      "value": "2",
+      "value": "6",
       "pickable": 1,
       "sellable": 0,
       "food": 0,
@@ -4649,19 +4700,19 @@
       "class_forbid": []
     },
     "158": {
-      "name": "Drawing to a red tunic (Need 30 folded cloth)",
+      "name": "Drawing: a red tunic",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "235",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 136,
       "need_planks": 0,
-      "need_folded_cloth": 30,
+      "need_folded_cloth": 0,
       "need_steel": 0,
       "skill": 15,
       "min_hit": 0,
@@ -4673,22 +4724,29 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          22
+        ]
+      ],
+      "make_count": 1
     },
     "159": {
-      "name": "Drawing to a necromancer tunic (Need 35 folded cloth)",
+      "name": "Drawing: a necromancer tunic",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "410",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 137,
       "need_planks": 0,
-      "need_folded_cloth": 35,
+      "need_folded_cloth": 0,
       "need_steel": 0,
       "skill": 20,
       "min_hit": 0,
@@ -4700,24 +4758,35 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          25
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "160": {
-      "name": "Drawing to a Cleric Tunic (Need 30 folded cloth)",
+      "name": "Drawing: a cleric tunic",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "586",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 138,
       "need_planks": 0,
-      "need_folded_cloth": 30,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 30,
+      "skill": 24,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4727,24 +4796,35 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          25
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "161": {
-      "name": "Drawing to a red robe (Need 28 folded cloth)",
+      "name": "Drawing: a red robe",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "154",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 140,
       "need_planks": 0,
-      "need_folded_cloth": 28,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 5,
+      "skill": 12,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4754,7 +4834,14 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          28
+        ]
+      ],
+      "make_count": 1
     },
     "162": {
       "name": "(None)",
@@ -4784,21 +4871,21 @@
       "class_forbid": []
     },
     "163": {
-      "name": "Drawing to a Blue Womans Dress (Need 45 folded cloth)",
+      "name": "Drawing: a blue womans dress",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "2035",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 143,
       "need_planks": 0,
-      "need_folded_cloth": 45,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 70,
+      "skill": 45,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4808,24 +4895,39 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          40
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "164": {
-      "name": "Drawing to a Gypsy Womans Dress (Need 35 folded cloth)",
+      "name": "Drawing: a gypsy womans dress",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "1610",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 144,
       "need_planks": 0,
-      "need_folded_cloth": 35,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 60,
+      "skill": 40,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4835,24 +4937,39 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          35
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "165": {
-      "name": "Drawing to a Pesant Suit (Need 15 folded cloth)",
+      "name": "Drawing: brown pants & green shirt",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "11",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 145,
       "need_planks": 0,
-      "need_folded_cloth": 15,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 5,
+      "skill": 1,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4862,24 +4979,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          10
+        ]
+      ],
+      "make_count": 1
     },
     "166": {
-      "name": "Drawing to a Woodworkers Suit (Need 20 folded cloth)",
+      "name": "Drawing: blue pants & red shirt",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "26",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 147,
       "need_planks": 0,
-      "need_folded_cloth": 20,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 5,
+      "skill": 4,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4889,24 +5013,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          12
+        ]
+      ],
+      "make_count": 1
     },
     "167": {
-      "name": "Drawing to a red robe (Need 30 folded cloth)",
+      "name": "Drawing: a bard suit",
       "category": "Tailoring",
       "grh_index": 943,
       "obj_type": 27,
-      "value": "2",
+      "value": "910",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
-      "make_item": 136,
+      "make_item": 243,
       "need_planks": 0,
-      "need_folded_cloth": 30,
+      "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 15,
+      "skill": 30,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4916,23 +5047,34 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          32
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "168": {
-      "name": "Lumberjack Axe Drawing (Need 20 steel)",
+      "name": "Drawing: Lumberjack`s Axe",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "110",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 7,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 20,
+      "need_steel": 0,
       "skill": 10,
       "min_hit": 0,
       "max_hit": 0,
@@ -4943,24 +5085,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          20
+        ]
+      ],
+      "make_count": 1
     },
     "169": {
-      "name": "Rusty Double Headed Axe Drawing (Need 40 steel)",
+      "name": "Drawing: Rusty Double Headed Axe",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "635",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 8,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 40,
-      "skill": 20,
+      "need_steel": 0,
+      "skill": 25,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -4970,7 +5119,18 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          45
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "170": {
       "name": "(None)",
@@ -5027,21 +5187,21 @@
       "class_forbid": []
     },
     "172": {
-      "name": "Rusty Executioners Axe Drawing (Need 50 steel)",
+      "name": "Drawing: Rusty Executioner`s Axe",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "1235",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 11,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 50,
-      "skill": 85,
+      "need_steel": 0,
+      "skill": 35,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5051,7 +5211,18 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          55
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "173": {
       "name": "(None)",
@@ -5108,21 +5279,21 @@
       "class_forbid": []
     },
     "175": {
-      "name": "Silver Double Headed Axe Drawing (Need 200 steel)",
+      "name": "Drawing: Silver Double Headed Axe",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "4235",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 14,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 200,
-      "skill": 60,
+      "need_steel": 0,
+      "skill": 65,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5132,24 +5303,43 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          150
+        ],
+        [
+          342,
+          3
+        ],
+        [
+          343,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "176": {
-      "name": "Barbarian Double Headed Axe Drawing (Need 250 steel)",
+      "name": "Drawing: Barbarian Double Headed Axe",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "6410",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 15,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 250,
-      "skill": 95,
+      "need_steel": 0,
+      "skill": 80,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5159,7 +5349,30 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          200
+        ],
+        [
+          342,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          340,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "177": {
       "name": "(None)",
@@ -5189,20 +5402,20 @@
       "class_forbid": []
     },
     "178": {
-      "name": "Dagger Drawing (Need 10 steel)",
+      "name": "Drawing: Dagger",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "11",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 32,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 10,
+      "need_steel": 0,
       "skill": 1,
       "min_hit": 0,
       "max_hit": 0,
@@ -5213,7 +5426,14 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          10
+        ]
+      ],
+      "make_count": 1
     },
     "179": {
       "name": "(None)",
@@ -5243,21 +5463,21 @@
       "class_forbid": []
     },
     "180": {
-      "name": "Rusty Carpenter Hammer Drawing (Need 10 steel)",
+      "name": "Drawing: Rusty Carpenter Hammer",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "19",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 37,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 10,
-      "skill": 1,
+      "need_steel": 0,
+      "skill": 3,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5267,24 +5487,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          14
+        ]
+      ],
+      "make_count": 1
     },
     "181": {
-      "name": "Pickaxe Drawing (Need 40 steel)",
+      "name": "Drawing: Pickaxe",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "74",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 306,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 40,
-      "skill": 10,
+      "need_steel": 0,
+      "skill": 8,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5294,7 +5521,14 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          30
+        ]
+      ],
+      "make_count": 1
     },
     "182": {
       "name": "(None)",
@@ -5351,21 +5585,21 @@
       "class_forbid": []
     },
     "184": {
-      "name": "Rusty Iron Helmet Drawing (Need 20 steel)",
+      "name": "Drawing: Rusty Iron Helmet",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "154",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 46,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 20,
-      "skill": 10,
+      "need_steel": 0,
+      "skill": 12,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5375,23 +5609,30 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          34
+        ]
+      ],
+      "make_count": 1
     },
     "185": {
-      "name": "Knife Drawing (Need 5 steel)",
+      "name": "Drawing: Knife",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "11",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 50,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 5,
+      "need_steel": 0,
       "skill": 1,
       "min_hit": 0,
       "max_hit": 0,
@@ -5402,24 +5643,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          5
+        ]
+      ],
+      "make_count": 1
     },
     "186": {
-      "name": "Iron Mace Drawing (Need 100 steel)",
+      "name": "Drawing: Iron Mace",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "235",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 51,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 60,
-      "skill": 5,
+      "need_steel": 0,
+      "skill": 15,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5429,24 +5677,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          72
+        ]
+      ],
+      "make_count": 1
     },
     "187": {
-      "name": "Saber Drawing (Need 40 steel)",
+      "name": "Drawing: Saber",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "334",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 56,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 40,
-      "skill": 8,
+      "need_steel": 0,
+      "skill": 18,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5456,7 +5711,14 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          56
+        ]
+      ],
+      "make_count": 1
     },
     "188": {
       "name": "(None)",
@@ -5486,21 +5748,21 @@
       "class_forbid": []
     },
     "189": {
-      "name": "Spear Drawing (Need 50 steel)",
+      "name": "Drawing: Spear",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "410",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 60,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 50,
-      "skill": 15,
+      "need_steel": 0,
+      "skill": 20,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5510,7 +5772,18 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          40
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "190": {
       "name": "(None)",
@@ -5567,21 +5840,21 @@
       "class_forbid": []
     },
     "192": {
-      "name": "Warrior Sword Drawing (Need 80 steel)",
+      "name": "Drawing: Warrior Sword",
       "category": "Blacksmithing",
       "grh_index": 943,
       "obj_type": 26,
-      "value": "2",
+      "value": "3610",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 71,
       "need_planks": 0,
       "need_folded_cloth": 0,
-      "need_steel": 80,
-      "skill": 70,
+      "need_steel": 0,
+      "skill": 60,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -5591,7 +5864,26 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          110
+        ],
+        [
+          342,
+          3
+        ],
+        [
+          343,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "193": {
       "name": "Gold",
@@ -6243,7 +6535,8 @@
         "Assasin",
         "Bandit",
         "Wizard"
-      ]
+      ],
+      "shop_max": 427
     },
     "216": {
       "name": "leather armor",
@@ -6270,7 +6563,8 @@
       "handle_rain": 1,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 817
     },
     "217": {
       "name": "pirate clothing",
@@ -6366,7 +6660,8 @@
         "Assasin",
         "Bandit",
         "Wizard"
-      ]
+      ],
+      "shop_max": 300
     },
     "220": {
       "name": "Rations Of Shimmer (N,E)",
@@ -7014,7 +7309,8 @@
       "handle_rain": 1,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 270
     },
     "244": {
       "name": "a Rusty Bendarr Armor",
@@ -7068,7 +7364,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 1340
     },
     "246": {
       "name": "a bed",
@@ -7095,7 +7392,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 78
     },
     "247": {
       "name": "a book shelf",
@@ -7122,7 +7420,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 72
     },
     "248": {
       "name": "a chair",
@@ -7149,7 +7448,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 12
     },
     "249": {
       "name": "a bench",
@@ -7176,7 +7476,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 18
     },
     "250": {
       "name": "a closet",
@@ -7203,7 +7504,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 36
     },
     "251": {
       "name": "a nightstand",
@@ -7230,7 +7532,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 24
     },
     "252": {
       "name": "a small table",
@@ -7284,7 +7587,8 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 60
     },
     "254": {
       "name": "a big table",
@@ -7311,24 +7615,25 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "shop_max": 45
     },
     "255": {
-      "name": "Bed Drawing (5 planks)",
+      "name": "Drawing: a bed",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "1306",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 246,
-      "need_planks": 5,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 50,
+      "skill": 36,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -7338,24 +7643,35 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          16
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "256": {
-      "name": "Book Shelf Drawing (10 planks)",
+      "name": "Drawing: a book shelf",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "1034",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 247,
-      "need_planks": 10,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 40,
+      "skill": 32,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -7365,21 +7681,32 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          14
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "257": {
-      "name": "Chair Drawing (4 planks)",
+      "name": "Drawing: a chair",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "11",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 248,
-      "need_planks": 4,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
       "skill": 1,
@@ -7392,21 +7719,28 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          4
+        ]
+      ],
+      "make_count": 1
     },
     "258": {
-      "name": "Bench Drawing (5 planks)",
+      "name": "Drawing: a bench",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "35",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 249,
-      "need_planks": 5,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
       "skill": 5,
@@ -7419,24 +7753,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          6
+        ]
+      ],
+      "make_count": 1
     },
     "259": {
-      "name": "Closet Drawing (8 planks)",
+      "name": "Drawing: a closet",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "266",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 250,
-      "need_planks": 8,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 15,
+      "skill": 16,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -7446,24 +7787,31 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          12
+        ]
+      ],
+      "make_count": 1
     },
     "260": {
-      "name": "Nightstand Drawing (5 planks)",
+      "name": "Drawing: a nightstand",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "154",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 251,
-      "need_planks": 5,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
-      "skill": 15,
+      "skill": 12,
       "min_hit": 0,
       "max_hit": 0,
       "min_hp": 0,
@@ -7473,21 +7821,28 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          8
+        ]
+      ],
+      "make_count": 1
     },
     "261": {
-      "name": "Commode Drawing (5 planks)",
+      "name": "Drawing: a commode",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "410",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 253,
-      "need_planks": 5,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
       "skill": 20,
@@ -7500,21 +7855,32 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          10
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
     },
     "262": {
-      "name": "Big Table Drawing (15 planks)",
+      "name": "Drawing: a big table",
       "category": "Carpenting",
       "grh_index": 943,
       "obj_type": 25,
-      "value": "2",
+      "value": "110",
       "pickable": 1,
-      "sellable": 0,
+      "sellable": 1,
       "food": 0,
       "level": 0,
       "spell_type": 0,
       "make_item": 254,
-      "need_planks": 15,
+      "need_planks": 0,
       "need_folded_cloth": 0,
       "need_steel": 0,
       "skill": 10,
@@ -7527,7 +7893,14 @@
       "handle_rain": 0,
       "shield_anim": 0,
       "weapon_anim": 0,
-      "class_forbid": []
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          15
+        ]
+      ],
+      "make_count": 1
     },
     "263": {
       "name": "a dead deamon",
@@ -8748,7 +9121,7 @@
     "306": {
       "name": "Pickaxe",
       "category": "Blacksmith",
-      "grh_index": 802,
+      "grh_index": 28013,
       "obj_type": 48,
       "value": "20",
       "pickable": 1,
@@ -8775,7 +9148,8 @@
         "Mage",
         "Cleric",
         "Healer"
-      ]
+      ],
+      "shop_max": 225
     },
     "308": {
       "name": "2kg fish",
@@ -9569,6 +9943,2145 @@
       "shield_anim": 0,
       "weapon_anim": 0,
       "class_forbid": []
+    },
+    "336": {
+      "name": "coal",
+      "category": "Crafting",
+      "grh_index": 28000,
+      "obj_type": 54,
+      "value": "8",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": []
+    },
+    "337": {
+      "name": "uncut ruby",
+      "category": "Crafting",
+      "grh_index": 28001,
+      "obj_type": 55,
+      "value": "120",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": []
+    },
+    "338": {
+      "name": "uncut sapphire",
+      "category": "Crafting",
+      "grh_index": 28002,
+      "obj_type": 55,
+      "value": "160",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": []
+    },
+    "339": {
+      "name": "uncut emerald",
+      "category": "Crafting",
+      "grh_index": 28003,
+      "obj_type": 55,
+      "value": "200",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": []
+    },
+    "340": {
+      "name": "uncut diamond",
+      "category": "Crafting",
+      "grh_index": 28004,
+      "obj_type": 55,
+      "value": "400",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": []
+    },
+    "341": {
+      "name": "metal fittings",
+      "category": "Crafting",
+      "grh_index": 28005,
+      "obj_type": 56,
+      "value": "60",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "shop_max": 31
+    },
+    "342": {
+      "name": "carved frame",
+      "category": "Crafting",
+      "grh_index": 28006,
+      "obj_type": 56,
+      "value": "60",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "shop_max": 12
+    },
+    "343": {
+      "name": "leather binding",
+      "category": "Crafting",
+      "grh_index": 28007,
+      "obj_type": 56,
+      "value": "60",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "shop_max": 30
+    },
+    "344": {
+      "name": "tempering oil",
+      "category": "Crafting",
+      "grh_index": 28008,
+      "obj_type": 56,
+      "value": "60",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "shop_max": 2
+    },
+    "345": {
+      "name": "Fisherman`s Pie",
+      "category": "Food",
+      "grh_index": 28009,
+      "obj_type": 6,
+      "value": "12",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 40,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "meal": 2,
+      "shop_max": 2
+    },
+    "346": {
+      "name": "Hunter`s Roast",
+      "category": "Food",
+      "grh_index": 28010,
+      "obj_type": 6,
+      "value": "40",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 70,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "meal": 3,
+      "shop_max": 8
+    },
+    "347": {
+      "name": "Feast Platter",
+      "category": "Food",
+      "grh_index": 28011,
+      "obj_type": 6,
+      "value": "200",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 110,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "meal": 4,
+      "shop_max": 19
+    },
+    "348": {
+      "name": "Royal Banquet",
+      "category": "Food",
+      "grh_index": 28012,
+      "obj_type": 6,
+      "value": "400",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 160,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "meal": 5,
+      "shop_max": 53
+    },
+    "349": {
+      "name": "Drawing: Iron Shield",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "910",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 59,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 30,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          50
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "350": {
+      "name": "Drawing: Rusty Warrior Sword",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "1454",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 73,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 38,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          70
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "351": {
+      "name": "Drawing: Double Headed Axe",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "1610",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 9,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 40,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          70
+        ],
+        [
+          342,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "352": {
+      "name": "Drawing: Haaki Helmet",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "2035",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 42,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 45,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          70
+        ],
+        [
+          342,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "353": {
+      "name": "Drawing: Warsledge",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "2510",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 10,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 50,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          100
+        ],
+        [
+          342,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "354": {
+      "name": "Drawing: Plate Helmet",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "2714",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 40,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 52,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          80
+        ],
+        [
+          342,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "355": {
+      "name": "Drawing: Iron Helmet",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "3035",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 44,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 55,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          90
+        ],
+        [
+          342,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "356": {
+      "name": "Drawing: Executioner`s Axe",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "4910",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 12,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 70,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          160
+        ],
+        [
+          342,
+          3
+        ],
+        [
+          343,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "357": {
+      "name": "Drawing: Silver Sword",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "7235",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 64,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 85,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          200
+        ],
+        [
+          342,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          340,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "358": {
+      "name": "Drawing: Paladin Sword",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "8110",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 72,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 90,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          240
+        ],
+        [
+          342,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          340,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "359": {
+      "name": "Drawing: a Bendarr Full Armor",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "9035",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 142,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 95,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          320
+        ],
+        [
+          342,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          340,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "360": {
+      "name": "Drawing: Rusty Wooden Shield",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "206",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 57,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 14,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          16
+        ]
+      ],
+      "make_count": 1
+    },
+    "361": {
+      "name": "Drawing: Staff",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "334",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 61,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 18,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          24
+        ]
+      ],
+      "make_count": 1
+    },
+    "362": {
+      "name": "Drawing: Hunter`s Bow",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "494",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 23,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 22,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          16
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "363": {
+      "name": "Drawing: Wooden Shield",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "794",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 58,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 28,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          24
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "364": {
+      "name": "Drawing: War Bow",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "2035",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 26,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 45,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          35
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "365": {
+      "name": "Drawing: Fancy Hunter`s Bow",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "2714",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 24,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 52,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          45
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          343,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "366": {
+      "name": "Drawing: Fancy Staff",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "3610",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 62,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 60,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          60
+        ],
+        [
+          341,
+          3
+        ],
+        [
+          343,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "367": {
+      "name": "Drawing: Fancy War Bow",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "4634",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 25,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 68,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          70
+        ],
+        [
+          341,
+          3
+        ],
+        [
+          343,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "368": {
+      "name": "Drawing: Crossbow",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "6410",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 101,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 80,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          90
+        ],
+        [
+          341,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          339,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "369": {
+      "name": "Drawing: Golden Wand",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "7754",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 132,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 88,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          110
+        ],
+        [
+          341,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          339,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "370": {
+      "name": "Drawing: War Crossbow",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "8846",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 102,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 94,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          150
+        ],
+        [
+          341,
+          5
+        ],
+        [
+          343,
+          4
+        ],
+        [
+          344,
+          3
+        ],
+        [
+          339,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "371": {
+      "name": "Drawing: Leather Men Boots",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "74",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 18,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 8,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          10
+        ]
+      ],
+      "make_count": 1
+    },
+    "372": {
+      "name": "Drawing: Leather Cap",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "686",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 43,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 26,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          40
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "373": {
+      "name": "Drawing: moon robe",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "1235",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 219,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 35,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          36
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "374": {
+      "name": "Drawing: green noble suit",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "2510",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 215,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 50,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          45
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "375": {
+      "name": "Drawing: a wizards cloak",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "3035",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 141,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 55,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          50
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "376": {
+      "name": "Drawing: Dwarven Leather Helmet",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "3374",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 49,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 58,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          60
+        ],
+        [
+          341,
+          2
+        ],
+        [
+          344,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "377": {
+      "name": "Drawing: leather armor",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "4106",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 216,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 64,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          85
+        ],
+        [
+          341,
+          3
+        ],
+        [
+          344,
+          2
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "378": {
+      "name": "Drawing: Leather Viking Helmet",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "5194",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 41,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 72,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          80
+        ],
+        [
+          341,
+          3
+        ],
+        [
+          344,
+          2
+        ],
+        [
+          342,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "379": {
+      "name": "Drawing: a richmans suit",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "6734",
+      "pickable": 1,
+      "sellable": 1,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 245,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 82,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          120
+        ],
+        [
+          341,
+          5
+        ],
+        [
+          344,
+          4
+        ],
+        [
+          342,
+          3
+        ],
+        [
+          338,
+          1
+        ]
+      ],
+      "make_count": 1
+    },
+    "380": {
+      "name": "Drawing: Empty Bowl",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 30,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 3,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          2
+        ]
+      ],
+      "make_count": 4,
+      "known": 1
+    },
+    "381": {
+      "name": "Drawing: metal fittings",
+      "category": "Blacksmithing",
+      "grh_index": 943,
+      "obj_type": 26,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 341,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 20,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          153,
+          12
+        ],
+        [
+          336,
+          1
+        ]
+      ],
+      "make_count": 2,
+      "known": 1
+    },
+    "382": {
+      "name": "Drawing: carved frame",
+      "category": "Carpenting",
+      "grh_index": 943,
+      "obj_type": 25,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 342,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 20,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          148,
+          12
+        ]
+      ],
+      "make_count": 2,
+      "known": 1
+    },
+    "383": {
+      "name": "Drawing: leather binding",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 27,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 343,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 20,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          151,
+          12
+        ]
+      ],
+      "make_count": 2,
+      "known": 1
+    },
+    "384": {
+      "name": "Drawing: tempering oil",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 53,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 344,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 20,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          -39,
+          2
+        ],
+        [
+          336,
+          1
+        ]
+      ],
+      "make_count": 2,
+      "known": 1
+    },
+    "385": {
+      "name": "Drawing: Bowl Of Stew",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 53,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 29,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 5,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          117,
+          1
+        ],
+        [
+          99,
+          1
+        ],
+        [
+          30,
+          2
+        ]
+      ],
+      "make_count": 2,
+      "known": 1
+    },
+    "386": {
+      "name": "Drawing: Fisherman`s Pie",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 53,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 345,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 20,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          -39,
+          2
+        ],
+        [
+          95,
+          1
+        ],
+        [
+          100,
+          1
+        ],
+        [
+          30,
+          1
+        ]
+      ],
+      "make_count": 4,
+      "known": 1
+    },
+    "387": {
+      "name": "Drawing: Hunter`s Roast",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 53,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 346,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 40,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          117,
+          3
+        ],
+        [
+          99,
+          2
+        ],
+        [
+          108,
+          1
+        ],
+        [
+          30,
+          2
+        ],
+        [
+          151,
+          1
+        ]
+      ],
+      "make_count": 4,
+      "known": 1
+    },
+    "388": {
+      "name": "Drawing: Feast Platter",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 53,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 347,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 60,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          117,
+          3
+        ],
+        [
+          -39,
+          3
+        ],
+        [
+          100,
+          2
+        ],
+        [
+          118,
+          1
+        ],
+        [
+          30,
+          3
+        ],
+        [
+          151,
+          2
+        ],
+        [
+          341,
+          1
+        ]
+      ],
+      "make_count": 4,
+      "known": 1
+    },
+    "389": {
+      "name": "Drawing: Royal Banquet",
+      "category": "Tailoring",
+      "grh_index": 943,
+      "obj_type": 53,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 348,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 80,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "needs": [
+        [
+          117,
+          5
+        ],
+        [
+          -39,
+          5
+        ],
+        [
+          127,
+          1
+        ],
+        [
+          131,
+          3
+        ],
+        [
+          30,
+          5
+        ],
+        [
+          151,
+          4
+        ],
+        [
+          341,
+          3
+        ],
+        [
+          337,
+          1
+        ]
+      ],
+      "make_count": 4,
+      "known": 1
     }
   }
 }

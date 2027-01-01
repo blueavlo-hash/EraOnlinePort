@@ -77,6 +77,11 @@ type CharData struct {
 	// Social systems.
 	Karma     int
 	MarriedTo string
+
+	// Crafting.
+	Craft       int   // skill id of the craft mastered, 0 = none yet
+	CraftChosen int64 // unix time of that choice
+	Recipes     map[int]bool
 }
 
 // InventorySlot represents one character inventory entry.
@@ -284,7 +289,7 @@ func (db *DB) LoadChar(ctx context.Context, accountID int64, name string) (*Char
 		       hp, max_hp, mp, max_mp, stamina, max_stamina,
 		       gold, head_index, body_index,
 		       weapon_slot, shield_slot, helmet_slot, armor_slot,
-		       hunger, thirst, bounty, active_title, karma, married_to
+		       hunger, thirst, bounty, active_title, karma, married_to, craft, craft_chosen
 		FROM characters
 		WHERE name = ? COLLATE NOCASE AND account_id = ?`,
 		name, accountID,
@@ -294,7 +299,7 @@ func (db *DB) LoadChar(ctx context.Context, accountID int64, name string) (*Char
 		&c.HP, &c.MaxHP, &c.MP, &c.MaxMP, &c.Stamina, &c.MaxStamina,
 		&c.Gold, &c.HeadIndex, &c.BodyIndex,
 		&c.WeaponSlot, &c.ShieldSlot, &c.HelmetSlot, &c.ArmorSlot,
-		&c.Hunger, &c.Thirst, &c.Bounty, &c.ActiveTitle, &c.Karma, &c.MarriedTo,
+		&c.Hunger, &c.Thirst, &c.Bounty, &c.ActiveTitle, &c.Karma, &c.MarriedTo, &c.Craft, &c.CraftChosen,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrCharNotFound
@@ -329,6 +334,10 @@ func (db *DB) LoadChar(ctx context.Context, accountID int64, name string) (*Char
 	}
 	// Load achievements.
 	if err := db.loadAchievements(ctx, &c); err != nil {
+		return nil, err
+	}
+
+	if err := db.loadRecipes(ctx, &c); err != nil {
 		return nil, err
 	}
 
@@ -491,18 +500,24 @@ func (db *DB) SaveChar(ctx context.Context, c *CharData) error {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
+	if err := saveChar(ctx, tx, c); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
-	_, err = tx.ExecContext(ctx, `
+func saveChar(ctx context.Context, tx *sql.Tx, c *CharData) error {
+	_, err := tx.ExecContext(ctx, `
 		UPDATE characters SET
 		    level=?, exp=?, map_id=?, pos_x=?, pos_y=?, heading=?,
 		    hp=?, max_hp=?, mp=?, max_mp=?, stamina=?, max_stamina=?,
 		    gold=?, weapon_slot=?, shield_slot=?, helmet_slot=?, armor_slot=?,
-		    hunger=?, thirst=?, bounty=?, active_title=?, karma=?, married_to=?, last_saved=unixepoch()
+		    hunger=?, thirst=?, bounty=?, active_title=?, karma=?, married_to=?, craft=?, craft_chosen=?, last_saved=unixepoch()
 		WHERE id=?`,
 		c.Level, c.Exp, c.MapID, c.PosX, c.PosY, c.Heading,
 		c.HP, c.MaxHP, c.MP, c.MaxMP, c.Stamina, c.MaxStamina,
 		c.Gold, c.WeaponSlot, c.ShieldSlot, c.HelmetSlot, c.ArmorSlot,
-		c.Hunger, c.Thirst, c.Bounty, c.ActiveTitle, c.Karma, c.MarriedTo, c.ID,
+		c.Hunger, c.Thirst, c.Bounty, c.ActiveTitle, c.Karma, c.MarriedTo, c.Craft, c.CraftChosen, c.ID,
 	)
 	if err != nil {
 		return err
@@ -608,7 +623,13 @@ func (db *DB) SaveChar(ctx context.Context, c *CharData) error {
 		}
 	}
 
-	return tx.Commit()
+	// Recipes are only ever learned, never forgotten.
+	for id := range c.Recipes {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO recipes (character_id, recipe) VALUES (?,?)`, c.ID, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GetLoginStreak returns the login streak and last reward date (YYYY-MM-DD) for an account.

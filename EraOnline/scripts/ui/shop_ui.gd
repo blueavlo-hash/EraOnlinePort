@@ -368,10 +368,15 @@ func _populate_sell_items() -> void:
 			continue
 		# Same sum as the server (shop.go): 30% of value, more with Merchant skill.
 		var merchant: int = mini(100, PlayerState.get_skill(8))
-		var each: int = maxi(1, int(float(obj.get("value", 0)) * (0.3 + merchant * 0.0015)))
+		var each: int = mini(3000, int(float(obj.get("value", 0)) * (0.3 + merchant * 0.0015)))
+		if int(obj.get("shop_max", 0)) > 0:      # things players make
+			each = mini(each, int(obj["shop_max"]))
+		var ench: int = int(item.get("enchant", 0))
+		@warning_ignore("integer_division")
+		each = mini(3000, maxi(1, each) * (5 + (ench & 15)) / 5)
 		var sell_price: int = each * int(item.get("amount", 1))
 		var row_item := {
-			"name": "%s ×%d" % [obj.get("name", "?"), item.get("amount", 1)],
+			"name": "%s ×%d" % [GameData.item_name(item.get("obj_index", 0), ench), item.get("amount", 1)],
 			"price": sell_price,
 			"obj_index": item.get("obj_index", 0),
 			"inv_slot": i,

@@ -6,6 +6,8 @@ extends CanvasLayer
 ## Click inventory item → deposit; click bank item → withdraw.
 ## Gold deposit/withdraw via input field at bottom.
 
+signal market_requested
+
 const C_BG     := Color(0.04, 0.03, 0.02, 1.0)
 const C_BORDER := Color(0.40, 0.30, 0.12, 1.0)
 const C_GOLD   := Color(0.85, 0.65, 0.15, 1.0)
@@ -40,7 +42,7 @@ var _withdraw_gold_btn: Button
 
 
 func _ready() -> void:
-	layer = 7
+	layer = 13   # above the chat and the HUD
 	visible = false
 	_build_ui()
 	Network.on_bank_contents.connect(_on_bank_contents)
@@ -90,6 +92,16 @@ func _build_ui() -> void:
 	_title_lbl.add_theme_color_override("font_color", C_GOLD)
 	_title_lbl.add_theme_font_size_override("font_size", 18)
 	title_hb.add_child(_title_lbl)
+
+	var market_btn := Button.new()
+	market_btn.text = "  To the market  "
+	market_btn.add_theme_stylebox_override("normal", _make_style(C_GREEN, C_BORDER, 1, 3))
+	market_btn.add_theme_stylebox_override("hover", _make_style(C_GREEN_HV, C_GOLD, 1, 3))
+	market_btn.add_theme_color_override("font_color", C_TEXT)
+	market_btn.pressed.connect(func():
+		_close()
+		market_requested.emit())
+	title_hb.add_child(market_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "  X  "; close_btn.flat = true
@@ -235,8 +247,7 @@ func _refresh_inv() -> void:
 		var item: Dictionary = inv[i] as Dictionary
 		if item.is_empty() or item.get("equipped", false):
 			continue
-		var obj: Dictionary = GameData.get_object(item.get("obj_index", 0))
-		var name_str: String = obj.get("name", "?")
+		var name_str: String = GameData.item_name(item.get("obj_index", 0), item.get("enchant", 0))
 		var amount: int = item.get("amount", 1)
 		var row := _make_item_row("%s ×%d" % [name_str, amount], "Deposit →", C_GREEN, C_GREEN_HV,
 				func(): Network.send_bank_deposit(i))
@@ -256,8 +267,7 @@ func _refresh_bank() -> void:
 	for c in _bank_vbox.get_children():
 		c.queue_free()
 	for item in _bank_items:
-		var obj: Dictionary = GameData.get_object(item.get("obj_index", 0))
-		var name_str: String = obj.get("name", "?")
+		var name_str: String = GameData.item_name(item.get("obj_index", 0), item.get("enchant", 0))
 		var amount: int = item.get("amount", 1)
 		var bslot: int = item.get("slot", 0)
 		var row := _make_bank_withdraw_row(name_str, amount, bslot)

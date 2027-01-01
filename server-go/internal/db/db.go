@@ -52,10 +52,12 @@ func (db *DB) migrate() error {
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN active_title TEXT NOT NULL DEFAULT 'Novice'`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN karma INTEGER NOT NULL DEFAULT 0`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN married_to TEXT NOT NULL DEFAULT ''`)
+	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN craft INTEGER NOT NULL DEFAULT 0`)
+	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN craft_chosen INTEGER NOT NULL DEFAULT 0`)
 	return nil
 }
 
-const schema = `
+const schema = marketSchema + `
 -- Accounts table: one row per registered user.
 CREATE TABLE IF NOT EXISTS accounts (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

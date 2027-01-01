@@ -324,9 +324,11 @@ type objectExport struct {
 	ClassForbid []string `json:"class_forbid"`
 	SpellType   int      `json:"spell_type"`
 	MakeItem    int      `json:"make_item"`
-	NeedSteel   int      `json:"need_steel"`
-	NeedPlanks  int      `json:"need_planks"`
-	NeedCloth   int      `json:"need_folded_cloth"`
+	Needs       [][2]int `json:"needs"`
+	MakeCount   int      `json:"make_count"`
+	Known       int      `json:"known"`
+	ShopMax     int      `json:"shop_max"`
+	Meal        int      `json:"meal"`
 	Skill       int      `json:"skill"`
 }
 
@@ -380,9 +382,11 @@ func loadObjects(path string) ([]ObjectData, error) {
 			ClassForbid:  entry.ClassForbid,
 			SpellID:      entry.SpellType,
 			MakeItem:     entry.MakeItem,
-			NeedSteel:    entry.NeedSteel,
-			NeedPlanks:   entry.NeedPlanks,
-			NeedCloth:    entry.NeedCloth,
+			Needs:        entry.Needs,
+			MakeCount:    entry.MakeCount,
+			Known:        entry.Known != 0,
+			ShopMax:      entry.ShopMax,
+			Meal:         entry.Meal,
 			ReqSkill:     entry.Skill,
 		})
 	}

@@ -96,6 +96,21 @@ signal on_projectile(caster_id: int, target_id: int, proj_type: int)
 signal on_combat_state(in_combat: bool, target_id: int, swing_cd_ms: int)
 signal on_swing_ready()
 signal on_swing(attacker_id: int, target_id: int, art: int)
+signal on_work(id: int, skill: int, tile: Vector2i)          # skill 0 = stopped
+signal on_prompt(skill: int, window_ms: int)
+signal on_craft_start(recipe: int, period_ms: int, width: int, centres: Array)
+signal on_craft_hit(blow: int, points: int)
+signal on_craft_book()
+signal on_market_list(view: int, page: int, pages: int, rows: Array)
+signal on_market_box(rows: Array)
+signal on_market_price(info: Dictionary)
+signal on_market_result(ok: bool, message: String)
+
+## The craft this character chose (a skill id, 0 = none), when it may change
+## again (Time.get_ticks_msec), and the drawings it has learned.
+var my_craft := 0
+var craft_change_at := 0
+var known_recipes: Dictionary = {}
 signal on_flee_result(success: bool)
 
 ## Social / sandbox signals
@@ -495,6 +510,69 @@ func send_use_skill(skill_id: int, tile_x: int, tile_y: int) -> void:
 	w.write_i16(tile_x)
 	w.write_i16(tile_y)
 	_send_auth(NetProtocol.MsgType.C_USE_SKILL, w.get_bytes())
+
+
+## Something happened at the work in hand: a blow, or a reaction to the moment.
+func send_work_hit(pos: int) -> void:
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(clampi(pos, 0, 200))
+	_send_auth(NetProtocol.MsgType.C_WORK_HIT, w.get_bytes())
+
+
+func send_craft(recipe: int, gem: int) -> void:
+	var w := NetProtocol.PacketWriter.new()
+	w.write_i16(recipe)
+	w.write_i16(gem)
+	_send_auth(NetProtocol.MsgType.C_CRAFT, w.get_bytes())
+
+
+func send_choose_craft(skill: int) -> void:
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(skill)
+	_send_auth(NetProtocol.MsgType.C_CHOOSE_CRAFT, w.get_bytes())
+
+
+func send_salvage(slot: int) -> void:
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(slot)
+	_send_auth(NetProtocol.MsgType.C_SALVAGE, w.get_bytes())
+
+
+## Market requests; the numbers are the ones in server-go market.go.
+func send_market(op: int, fill: Callable = Callable()) -> void:
+	if state != State.CONNECTED:
+		return
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(op)
+	if fill.is_valid():
+		fill.call(w)
+	_send_auth(NetProtocol.MsgType.C_MARKET, w.get_bytes())
+
+
+func _read_market(r: NetProtocol.PacketReader) -> void:
+	match r.read_u8():
+		1:
+			var view := r.read_u8()
+			var page := r.read_u8()
+			var pages := r.read_u8()
+			var rows: Array = []
+			for _i in r.read_u8():
+				rows.append({"id": r.read_i32(), "kind": r.read_u8(), "mine": r.read_u8(),
+						"obj": r.read_i16(), "enchant": r.read_u8(), "amount": r.read_i32(),
+						"price": r.read_i32(), "buyout": r.read_i32(), "bid": r.read_u8() != 0,
+						"left": r.read_i32(), "owner": r.read_str()})
+			on_market_list.emit(view, page, pages, rows)
+		2:
+			var rows: Array = []
+			for _i in r.read_u8():
+				rows.append({"id": r.read_i32(), "obj": r.read_i16(), "enchant": r.read_u8(),
+						"amount": r.read_i32(), "gold": r.read_i32(), "note": r.read_str()})
+			on_market_box.emit(rows)
+		3:
+			on_market_price.emit({"obj": r.read_i16(), "enchant": r.read_u8(), "average": r.read_i32(),
+					"deals": r.read_u8(), "cheapest": r.read_i32(), "wanted": r.read_i32()})
+		4:
+			on_market_result.emit(r.read_u8() != 0, r.read_str())
 
 
 func send_sell(npc_id: int, inv_slot: int) -> void:
@@ -920,6 +998,7 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 					"obj_index": r.read_i16(),
 					"amount":    r.read_u16(),
 					"equipped":  r.read_u8(),
+					"enchant":   r.read_u8(),
 				})
 			on_inventory.emit(items)
 
@@ -1124,6 +1203,7 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 					"slot":      r.read_u8(),
 					"obj_index": r.read_i16(),
 					"amount":    r.read_u16(),
+					"enchant":   r.read_u8(),
 				})
 			var bank_gold := r.read_i32()
 			on_bank_contents.emit(bank_items, bank_gold)
@@ -1137,11 +1217,11 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var count_my := r.read_u8()
 			var my_items: Array = []
 			for _i in count_my:
-				my_items.append({"obj_index": r.read_i16(), "amount": r.read_u16()})
+				my_items.append({"obj_index": r.read_i16(), "amount": r.read_u16(), "enchant": r.read_u8()})
 			var count_their := r.read_u8()
 			var their_items: Array = []
 			for _i in count_their:
-				their_items.append({"obj_index": r.read_i16(), "amount": r.read_u16()})
+				their_items.append({"obj_index": r.read_i16(), "amount": r.read_u16(), "enchant": r.read_u8()})
 			var my_conf := r.read_u8() != 0
 			var their_conf := r.read_u8() != 0
 			on_trade_state.emit(my_items, their_items, my_conf, their_conf)
@@ -1323,6 +1403,29 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 		NetProtocol.MsgType.S_COMBAT_STATE:
 			on_combat_state.emit(r.read_u8() != 0, r.read_i32(), int(r.read_u16()))
 
+		NetProtocol.MsgType.S_WORK:
+			on_work.emit(r.read_i32(), r.read_u8(), Vector2i(r.read_i16(), r.read_i16()))
+		NetProtocol.MsgType.S_PROMPT:
+			on_prompt.emit(r.read_u8(), r.read_u16())
+		NetProtocol.MsgType.S_CRAFT_START:
+			var recipe := r.read_i16()
+			var period := r.read_u16()
+			var width := r.read_u8()
+			var centres: Array = []
+			for _i in r.read_u8():
+				centres.append(r.read_u8())
+			on_craft_start.emit(recipe, period, width, centres)
+		NetProtocol.MsgType.S_CRAFT_HIT:
+			on_craft_hit.emit(r.read_u8(), r.read_u8())
+		NetProtocol.MsgType.S_CRAFT_BOOK:
+			my_craft = r.read_u8()
+			craft_change_at = Time.get_ticks_msec() + r.read_i32() * 1000
+			known_recipes.clear()
+			for _i in r.read_u16():
+				known_recipes[r.read_i16()] = true
+			on_craft_book.emit()
+		NetProtocol.MsgType.S_MARKET:
+			_read_market(r)
 		NetProtocol.MsgType.S_SWING:
 			on_swing.emit(r.read_i32(), r.read_i32(), r.read_u8())
 

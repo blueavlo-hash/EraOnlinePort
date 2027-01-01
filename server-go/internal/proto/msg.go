@@ -68,6 +68,17 @@ const (
 	MsgSCombatState uint16 = 0x0220 // in_combat:u8, target_id:i32, swing_cd_ms:u16
 	MsgSSwingReady  uint16 = 0x0221 // (no payload) — swing cooldown expired
 	MsgSFleeResult  uint16 = 0x0222 // success:u8
+	MsgSWork        uint16 = 0x0225 // id:i32, skill:u8 (0 = stopped), x:i16, y:i16 (the tile worked on)
+	MsgSPrompt      uint16 = 0x0226 // kind:u8 (the skill), window_ms:u16: press now
+	MsgCWorkHit     uint16 = 0x0227 // pos:u8, where the marker stood (crafting); ignored elsewhere
+	MsgSCraftStart  uint16 = 0x0228 // recipe:i16, period_ms:u16, width:u8, n:u8, n x centre:u8
+	MsgSCraftHit    uint16 = 0x0229 // blow:u8, points:u8 (0-100)
+	MsgCCraft       uint16 = 0x022A // recipe:i16, gem:i16 (0 = none)
+	MsgCChooseCraft uint16 = 0x022B // skill:u8
+	MsgSCraftBook   uint16 = 0x022C // craft:u8, change_in_s:i32, count:u16, count x recipe:i16
+	MsgCSalvage     uint16 = 0x022D // slot:u8
+	MsgCMarket      uint16 = 0x0600 // op:u8, ... (market.go)
+	MsgSMarket      uint16 = 0x0601 // kind:u8, ... (market.go)
 	MsgSSwing       uint16 = 0x0224 // attacker:i32, target:i32 (0 = none), art:u8 (0 = the weapon in hand)
 
 	MsgSPong        uint16 = 0x02FF // timestamp_ms:i64
@@ -227,7 +238,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 4
+	ProtocolVersion  = 5
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)
@@ -261,6 +272,11 @@ var RateLimits = map[uint16]RateLimit{
 	MsgCCastSpell:    {2, 4},
 	MsgCChat:         {2, 5},
 	MsgCUseSkill:     {2, 4},
+	MsgCWorkHit:      {5, 8},
+	MsgCCraft:        {2, 4},
+	MsgCChooseCraft:  {1, 2},
+	MsgCSalvage:      {2, 4},
+	MsgCMarket:       {4, 10},
 	MsgCBuySpell:     {1, 2},
 	MsgCLearnAbility: {1, 2},
 	MsgCFlee:         {1, 2},

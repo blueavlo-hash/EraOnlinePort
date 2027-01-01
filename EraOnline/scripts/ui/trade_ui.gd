@@ -35,7 +35,7 @@ var _their_confirmed: bool = false
 
 
 func _ready() -> void:
-	layer = 8
+	layer = 13   # above the chat and the HUD
 	visible = false
 	_build_ui()
 	Network.on_trade_state.connect(_on_trade_state)
@@ -192,18 +192,16 @@ func _on_trade_state(my_items: Array, their_items: Array, my_conf: bool, their_c
 
 	for c in _my_vbox.get_children(): c.queue_free()
 	for item in my_items:
-		var obj: Dictionary = GameData.get_object(item.get("obj_index", 0))
 		var lbl := Label.new()
-		lbl.text = "%s ×%d" % [obj.get("name","?"), item.get("amount",1)]
+		lbl.text = "%s ×%d" % [GameData.item_name(item.get("obj_index", 0), item.get("enchant", 0)), item.get("amount",1)]
 		lbl.add_theme_color_override("font_color", C_TEXT)
 		lbl.add_theme_font_size_override("font_size", 12)
 		_my_vbox.add_child(lbl)
 
 	for c in _their_vbox.get_children(): c.queue_free()
 	for item in their_items:
-		var obj: Dictionary = GameData.get_object(item.get("obj_index", 0))
 		var lbl := Label.new()
-		lbl.text = "%s ×%d" % [obj.get("name","?"), item.get("amount",1)]
+		lbl.text = "%s ×%d" % [GameData.item_name(item.get("obj_index", 0), item.get("enchant", 0)), item.get("amount",1)]
 		lbl.add_theme_color_override("font_color", C_TEXT)
 		lbl.add_theme_font_size_override("font_size", 12)
 		_their_vbox.add_child(lbl)

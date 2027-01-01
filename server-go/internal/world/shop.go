@@ -7,6 +7,7 @@ import (
 
 const (
 	shopSellMult = 0.30 // players sell at 30% of base value, more with Merchant
+	shopCeiling  = 3000 // the most a shop pays for one thing; better things are for the market
 	talkRange    = 6    // how close you must be to deal with an NPC
 )
 
@@ -26,9 +27,13 @@ func buyPrice(p *Player, obj *gamedata.ObjectData) int {
 }
 
 // sellPrice is what a shop pays for one: 30% of its value, up to 45% with
-// Merchant. The client shows the same figure (shop_ui.gd).
+// Merchant, and no more than half the material cost of things players make. The client shows the same figure (shop_ui.gd).
 func sellPrice(p *Player, obj *gamedata.ObjectData) int {
-	return imax(1, int(float64(obj.Value)*(shopSellMult+float64(imin(100, p.getSkillLevel(SkillMerchant)))*0.0015)))
+	price := imin(shopCeiling, int(float64(obj.Value)*(shopSellMult+float64(imin(100, p.getSkillLevel(SkillMerchant)))*0.0015)))
+	if obj.ShopMax > 0 {
+		price = imin(price, obj.ShopMax)
+	}
+	return imax(1, price)
 }
 
 func (w *World) trainMerchant(p *Player, total int) {
@@ -195,7 +200,9 @@ func (w *World) handleSell(p *Player, payload []byte) {
 	}
 
 	// The whole pile is sold, enchantment adding 20% a level.
-	total := sellPrice(p, obj) * item.Amount * (5 + item.Enchant) / 5
+	// Shops do not care how well it is made; other players do.
+	each := sellPrice(p, obj) * (5 + plusOf(item.Enchant)) / 5
+	total := imin(each, shopCeiling) * item.Amount
 	p.Inventory[invSlot] = nil
 	p.Gold += total
 	w.trainMerchant(p, total)

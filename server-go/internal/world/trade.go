@@ -224,6 +224,7 @@ func (w *World) broadcastTradeState(a, b *Player) {
 			for _, it := range side.activeTrade.MyItems {
 				wr.WriteI16(int16(it.ObjIndex))
 				wr.WriteU16(uint16(imin(it.Amount, 65535)))
+				wr.WriteU8(uint8(it.Enchant))
 			}
 		}
 		wr.WriteU8(b2u(pair[0].activeTrade.Confirmed))

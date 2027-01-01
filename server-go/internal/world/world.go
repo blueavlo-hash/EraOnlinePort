@@ -98,6 +98,9 @@ type Config struct {
 
 // World is the single-goroutine world state machine.
 type World struct {
+	market      map[int64]*db.Listing
+	lastListing int64
+
 	cfg      Config
 	db       *db.DB
 	gameData *gamedata.GameData
@@ -226,6 +229,9 @@ func (w *World) Run(ctx context.Context) error {
 	w.spawnAllNPCs()
 	w.spawnHardcodedNPCs()
 	w.initBossTimers()
+	if err := w.openMarket(ctx); err != nil {
+		return err
+	}
 
 	for {
 		select {
@@ -352,6 +358,16 @@ func (w *World) handleMsg(msg ClientMsg) {
 		w.handleQuestAccept(p, msg.Payload)
 	case proto.MsgCQuestTurnin:
 		w.handleQuestTurnin(p, msg.Payload)
+	case proto.MsgCWorkHit:
+		w.handleWorkHit(p, msg.Payload)
+	case proto.MsgCCraft:
+		w.handleCraft(p, msg.Payload)
+	case proto.MsgCChooseCraft:
+		w.handleChooseCraft(p, msg.Payload)
+	case proto.MsgCSalvage:
+		w.handleSalvage(p, msg.Payload)
+	case proto.MsgCMarket:
+		w.handleMarket(p, msg.Payload)
 	case proto.MsgCEnchant:
 		w.handleEnchant(p, msg.Payload)
 	case proto.MsgCLeaderboardReq:
@@ -487,6 +503,8 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	w.sendKarmaUpdate(p)
 
 	w.sendQuestLog(p)
+	w.sendCraftBook(p)
+	w.greetFromMarket(p)
 
 	// Daily login streak.
 	w.checkDailyLogin(p)
@@ -621,6 +639,7 @@ func (w *World) tick(timeIncPerTick float64) {
 	w.tickBosses(deltaSec)
 	w.tickWorldEvent(deltaSec)
 	w.tickTourney(deltaSec)
+	w.tickMarket()
 
 	// Social systems.
 	w.tickDuels(deltaSec)
@@ -674,7 +693,7 @@ func (w *World) playerDied(p *Player, killerName string) {
 	w.removePets(p)
 	w.clearEffects(p)
 	w.reveal(p)
-	p.timedAction = nil
+	w.cancelAction(p, "")
 	p.poisonBlows, p.feint = 0, false
 	p.criminalTicks = 0
 	for _, npc := range w.npcs {
@@ -804,10 +823,15 @@ func (w *World) allocGroundID() int16 {
 }
 
 func (w *World) savePlayer(ctx context.Context, p *Player) error {
+	return w.db.SaveChar(ctx, w.saveData(p))
+}
+
+// saveData is a player as the database keeps them.
+func (w *World) saveData(p *Player) *db.CharData {
 	cd := p.ToCharData()
 	cd.ID = p.charDBID
 	cd.MapID, cd.PosX, cd.PosY = w.gameData.Unplace(cd.MapID, cd.PosX, cd.PosY)
-	return w.db.SaveChar(ctx, cd)
+	return cd
 }
 
 func (w *World) saveAll(ctx context.Context) {

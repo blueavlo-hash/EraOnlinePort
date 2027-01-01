@@ -151,6 +151,27 @@ func get_grh(grh_index: int) -> Dictionary:
 func get_object(obj_index: int) -> Dictionary:
 	return objects.get(str(obj_index), {})
 
+const QUALITY_NAMES := ["", "Fine ", "Superior ", "Masterwork "]
+const QUALITY_COLORS := [Color(0.90, 0.85, 0.72), Color(0.45, 0.85, 0.45), Color(0.45, 0.68, 1.0), Color(1.0, 0.66, 0.20)]
+
+
+## Full item name. enchant packs the enchantment (low four bits) and how well the
+## thing was made (above them), as on the server (craft.go).
+func item_name(obj_index: int, enchant: int = 0) -> String:
+	var plus := enchant & 15
+	var base := str(get_object(obj_index).get("name", "?"))
+	return QUALITY_NAMES[(enchant >> 4) & 3] + (bare(base) if enchant >= 16 else base) + (" +%d" % plus if plus > 0 else "")
+
+
+## A name without the article some of them carry, for "20 x steel clump".
+func bare(item: String) -> String:
+	return item.trim_prefix("a ").trim_prefix("an ")
+
+
+func item_color(enchant: int) -> Color:
+	return QUALITY_COLORS[(enchant >> 4) & 3]
+
+
 func get_npc(npc_index: int) -> Dictionary:
 	return npcs.get(str(npc_index), {})
 

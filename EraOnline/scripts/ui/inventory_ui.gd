@@ -388,7 +388,7 @@ func _on_slot_hover(slot_idx: int, sp: Panel) -> void:
 		_tooltip.visible = false
 		return
 	var obj := GameData.get_object(item["obj_index"])
-	var tip := _build_tooltip_text(obj, false)
+	var tip := _build_tooltip_text(obj, false, int(PlayerState.inventory[slot_idx].get("enchant", 0)))
 	_show_tooltip_at_cursor(tip)
 
 
@@ -399,13 +399,14 @@ func _on_equip_hover(slot_name: String, sp: Panel) -> void:
 		_tooltip.visible = false
 		return
 	var obj := GameData.get_object(obj_idx)
-	var tip := _build_tooltip_text(obj, true)
+	var tip := _build_tooltip_text(obj, true, PlayerState.worn_enchant(obj_idx))
 	tip += "\n[Left-click to unequip]"
 	_show_tooltip_at_cursor(tip)
 
 
-func _build_tooltip_text(obj: Dictionary, equipped: bool) -> String:
-	var name_str: String = obj.get("name", "Unknown")
+func _build_tooltip_text(obj: Dictionary, equipped: bool, enchant: int = 0) -> String:
+	var plus := enchant & 15
+	var name_str: String = GameData.QUALITY_NAMES[(enchant >> 4) & 3] + str(obj.get("name", "Unknown")) + (" +%d" % plus if plus > 0 else "")
 	var cat: String      = obj.get("category", "")
 	var mn: int          = int(obj.get("min_hit", 0))
 	var mx: int          = int(obj.get("max_hit", 0))
@@ -416,6 +417,8 @@ func _build_tooltip_text(obj: Dictionary, equipped: bool) -> String:
 	if mn > 0 or mx > 0: tip += "\nDamage: %d – %d" % [mn, mx]
 	if df > 0:            tip += "\nDefense: +%d" % df
 	if val > 0:           tip += "\nValue: %d gold" % val
+	if int(obj.get("make_item", 0)) > 0: tip += "\nUse it to learn this recipe for good"
+	if int(obj.get("meal", 0)) > 0: tip += "\nA proper meal: heal faster and hit harder for a while"
 	if equipped:          tip += "\n[Equipped]"
 	return tip
 
@@ -483,8 +486,8 @@ func _on_slot_popup_id(id: int) -> void:
 				Network.send_trade_offer(_popup_slot)
 		5:  # Enchant
 			if Network.state == Network.State.CONNECTED:
-				var item_name: String = item.get("name", "Item")
-				var enchant_level: int = int(item.get("enchant_level", 0))
+				var item_name: String = GameData.item_name(item.get("obj_index", 0), item.get("enchant", 0))
+				var enchant_level: int = int(item.get("enchant", 0)) & 15
 				enchant_requested.emit(_popup_slot, item_name, enchant_level)
 	_popup_slot = -1
 

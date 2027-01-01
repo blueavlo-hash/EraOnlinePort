@@ -65,6 +65,9 @@ func (w *World) updateFor(viewer *Player, e entity, moved bool) {
 	case visible && !seen:
 		viewer.seen[id] = true
 		w.sendTo(viewer, proto.MsgSSetChar, e.setCharFor(viewer))
+		if o, ok := e.(*Player); ok && o.timedAction != nil {
+			w.sendTo(viewer, proto.MsgSWork, buildWork(o))
+		}
 	case visible && moved:
 		w.sendTo(viewer, proto.MsgSMoveChar, buildMoveChar(id, x, y, e.heading()))
 	case !visible && seen:

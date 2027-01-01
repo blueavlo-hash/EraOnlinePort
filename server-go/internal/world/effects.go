@@ -11,6 +11,7 @@ const (
 	FXDrunk  = 5 // stumbling and garbled chat
 	FXPoison = 6 // 1 damage every 3 seconds
 	FXMortal = 7 // healing halved
+	FXFed    = 9 // a proper meal: heals faster and hits a little harder (8 is the hidden icon)
 )
 
 // StatusEffect is an active effect on a player or NPC.
@@ -106,6 +107,10 @@ func (w *World) effectEnded(p *Player, id int) {
 	w.toSeers(p.InstanceID, proto.MsgSStatusRemoved, wr.Bytes())
 	if id == FXPoison {
 		w.say(p, "You no longer feel poisoned.")
+	}
+	if id == FXFed {
+		p.fed = 0
+		w.say(p, "You no longer feel well fed.")
 	}
 }
 

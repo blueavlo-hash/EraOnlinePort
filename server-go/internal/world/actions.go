@@ -10,18 +10,6 @@ import (
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
 )
 
-// TimedAction is something that takes a while: mining, forging, praying. It is
-// lost if the player moves, fights or is hurt.
-type TimedAction struct {
-	SkillID   int
-	ExpiresAt time.Time
-	Finish    func()
-	ticks     int
-}
-
-// toolArt is the tool people see working while a skill runs.
-var toolArt = map[int]uint8{SkillLumberjacking: artAxe, SkillMining: artAxe, SkillBlacksmithing: artAxe, SkillFishing: artRod}
-
 // Materials.
 const (
 	logObj      = 114
@@ -30,6 +18,11 @@ const (
 	steelObj    = 153
 	oreObj      = 154
 	campFireObj = 155
+	coalObj     = 336
+	rubyObj     = 337
+	sapphireObj = 338
+	emeraldObj  = 339
+	diamondObj  = 340
 	roastMeat   = 156
 	rawMeatObj  = 117
 	roastFish   = 307
@@ -48,23 +41,27 @@ var rockGrhs = map[int]bool{24: true}
 
 const (
 	workRange    = 2 // trees, rocks, water
-	stationRange = 4 // forge, anvil, fire
+	stationRange = 4 // anvil, fire
+	forgeRange   = 6 // the forge may stand a little further off than the anvil
 )
 
-// nearTile reports whether any tile within r of the player passes the test.
-func (w *World) nearTile(p *Player, r int, test func(gamedata.MapTile) bool) bool {
+// findTile returns the closest tile within r of the player that passes the test.
+func (w *World) findTile(p *Player, r int, test func(gamedata.MapTile) bool) (fx, fy int, found bool) {
 	m := w.gameData.GetMap(p.MapID)
 	if m == nil {
-		return false
+		return 0, 0, false
 	}
+	best := 1 << 30
 	for y := p.Y - r; y <= p.Y+r; y++ {
 		for x := p.X - r; x <= p.X+r; x++ {
 			if t, ok := m.Tile(x, y); ok && test(t) {
-				return true
+				if d := (x-p.X)*(x-p.X) + (y-p.Y)*(y-p.Y); d < best && (d > 0 || best == 1<<30) {
+					best, fx, fy, found = d, x, y, true
+				}
 			}
 		}
 	}
-	return false
+	return
 }
 
 func (w *World) tileHasType(t gamedata.MapTile, types ...int) bool {
@@ -80,19 +77,27 @@ func (w *World) tileHasType(t gamedata.MapTile, types ...int) bool {
 	return false
 }
 
-func (w *World) atStation(p *Player, types ...int) bool {
-	return w.nearTile(p, stationRange, func(t gamedata.MapTile) bool { return w.tileHasType(t, types...) })
+func (w *World) station(p *Player, types ...int) (x, y int, ok bool) {
+	r := stationRange
+	if types[0] == objTypeForge {
+		r = forgeRange
+	}
+	return w.findTile(p, r, func(t gamedata.MapTile) bool { return w.tileHasType(t, types...) })
 }
 
-// atFire reports whether there is something to cook on, including a camp fire
-// built by a player.
-func (w *World) atFire(p *Player) bool {
+// fire returns something to cook on, including a camp fire built by a player.
+func (w *World) fire(p *Player) (x, y int, ok bool) {
 	for _, gi := range w.groundItems {
 		if gi.ObjIndex == campFireObj && near(p, gi.MapID, gi.X, gi.Y, stationRange) {
-			return true
+			return gi.X, gi.Y, true
 		}
 	}
-	return w.atStation(p, objTypeCampFire, objTypeCampFire2, objTypeStove)
+	return w.station(p, objTypeCampFire, objTypeCampFire2, objTypeStove)
+}
+
+func (w *World) atFire(p *Player) bool {
+	_, _, ok := w.fire(p)
+	return ok
 }
 
 func (w *World) hasTool(p *Player, objType int, need string) bool {
@@ -101,49 +106,6 @@ func (w *World) hasTool(p *Player, objType int, need string) bool {
 	}
 	w.say(p, "You need "+need+".")
 	return false
-}
-
-// begin starts a timed action. Higher skill makes it up to twice as fast.
-func (w *World) begin(p *Player, skillID int, seconds float64, msg string, finish func()) {
-	d := time.Duration(seconds * skillSpeedFactor(p.getSkillLevel(skillID)) * float64(time.Second))
-	p.timedAction = &TimedAction{SkillID: skillID, ExpiresAt: time.Now().Add(d), Finish: finish}
-	w.sendProgress(p, skillID, int(d/time.Millisecond))
-	w.say(p, msg)
-}
-
-func (w *World) sendProgress(p *Player, skillID, ms int) {
-	wr := proto.NewWriter(3)
-	wr.WriteU8(uint8(skillID))
-	wr.WriteU16(uint16(ms))
-	w.sendTo(p, proto.MsgSSkillProgress, wr.Bytes())
-}
-
-func (w *World) cancelAction(p *Player, msg string) {
-	if p.timedAction == nil {
-		return
-	}
-	w.sendProgress(p, p.timedAction.SkillID, 0)
-	p.timedAction = nil
-	w.say(p, msg)
-}
-
-func (w *World) tickSkillActions() {
-	now := time.Now()
-	for _, p := range w.players {
-		ta := p.timedAction
-		if ta == nil {
-			continue
-		}
-		if art := toolArt[ta.SkillID]; art != 0 && ta.ticks%6 == 0 {
-			w.swing(p.InstanceID, 0, art)
-		}
-		ta.ticks++
-		if !now.Before(ta.ExpiresAt) {
-			p.timedAction = nil
-			w.sendProgress(p, ta.SkillID, 0)
-			ta.Finish()
-		}
-	}
 }
 
 // try rolls a skill check. A failure still teaches a little.
@@ -192,6 +154,9 @@ func (w *World) handleUseSkill(p *Player, payload []byte) {
 	b16, _ := r.ReadI16()
 	a, b := int(a16), int(b16)
 	id := int(id8)
+	if p.timedAction != nil && p.timedAction.SkillID != id {
+		w.putDown(p)
+	}
 	switch {
 	case p.timedAction != nil:
 		w.say(p, "You are already busy.")
@@ -203,6 +168,7 @@ func (w *World) handleUseSkill(p *Player, payload []byte) {
 		w.say(p, "You cannot do that while fighting.")
 		return
 	}
+	p.workRun = 0
 	if p.unseen() && id != SkillPickpocketing && id != SkillLockpicking {
 		w.reveal(p)
 	}
@@ -212,7 +178,7 @@ func (w *World) handleUseSkill(p *Player, payload []byte) {
 	case SkillMusicianship:
 		w.useMusic(p)
 	case SkillTailoring, SkillCarpentry, SkillBlacksmithing:
-		w.useCraft(p, crafts[id], a)
+		w.useRefine(p, crafts[id], a == coalObj)
 	case SkillLumberjacking:
 		w.useLumberjacking(p)
 	case SkillMining:
@@ -266,27 +232,26 @@ var passiveSkills = map[int]string{
 // ---------------------------------------------------------------------------
 
 func (w *World) useLumberjacking(p *Player) {
-	atTree := func() bool {
-		return w.nearTile(p, workRange, func(t gamedata.MapTile) bool {
-			return treeGrhs[t.Layers[1]] || w.tileHasType(t, objTypeLog)
-		})
-	}
 	if !w.hasTool(p, objTypeAxe, "a lumberjack's axe") {
 		return
 	}
-	if !atTree() {
+	x, y, ok := w.findTile(p, workRange, func(t gamedata.MapTile) bool {
+		return treeGrhs[t.Layers[1]] || w.tileHasType(t, objTypeLog)
+	})
+	if !ok {
 		w.say(p, "There are no trees to chop nearby.")
 		return
 	}
-	w.begin(p, SkillLumberjacking, 7, "You begin chopping wood...", func() {
-		if w.tryBasic(p, SkillLumberjacking, "You fail to chop anything useful.") {
-			n := 1 + rand.Intn(2) + p.getSkillLevel(SkillLumberjacking)/40
+	w.work(p, SkillLumberjacking, 7*w.toolSpeed(p, objTypeAxe), "You begin chopping wood...", x, y, true, func(hit bool) {
+		if w.worked(p, SkillLumberjacking, hit, "You fail to chop anything useful.") {
+			n := 1 + rand.Intn(2) + p.getSkillLevel(SkillLumberjacking)/40 + int(b2u(hit))
 			w.giveOrDrop(p, logObj, n)
 			w.sendInventory(p)
 			w.say(p, fmt.Sprintf("You chop %d log(s).", n))
-			w.earn(p, SkillLumberjacking, 12, 8)
+			w.earn(p, SkillLumberjacking, gatherXP(p.getSkillLevel(SkillLumberjacking)), 8)
 			w.refreshGatherQuests(p)
 		}
+		w.again(p, 10, func() { w.useLumberjacking(p) })
 	})
 }
 
@@ -294,37 +259,84 @@ func (w *World) useMining(p *Player) {
 	if !w.hasTool(p, objTypePickaxe, "a pickaxe") {
 		return
 	}
-	if !w.nearTile(p, workRange, func(t gamedata.MapTile) bool {
+	x, y, ok := w.findTile(p, workRange, func(t gamedata.MapTile) bool {
 		return rockGrhs[t.Layers[1]] || w.tileHasType(t, objTypeOre)
-	}) {
+	})
+	if !ok {
 		w.say(p, "There is no rock to mine nearby.")
 		return
 	}
-	w.begin(p, SkillMining, 7, "You begin mining for ore...", func() {
-		if w.tryBasic(p, SkillMining, "You fail to find any ore.") {
-			n := 1 + rand.Intn(3) + p.getSkillLevel(SkillMining)/40
+	w.work(p, SkillMining, 7*w.toolSpeed(p, objTypePickaxe), "You begin mining for ore...", x, y, true, func(hit bool) {
+		if w.worked(p, SkillMining, hit, "You fail to find any ore.") {
+			lv := p.getSkillLevel(SkillMining)
+			n := 1 + rand.Intn(3) + lv/40 + int(b2u(hit))
 			w.giveOrDrop(p, oreObj, n)
+			found := fmt.Sprintf("You mine %d ore", n)
+			if rand.Float64() < 0.20+0.25*float64(b2u(hit)) {
+				w.giveOrDrop(p, coalObj, 1)
+				found += " and some coal"
+			}
+			if gem := rollGem(lv, hit); gem != 0 {
+				w.giveOrDrop(p, gem, 1)
+				found += ", and " + aOrAn(w.gameData.GetObject(gem).Name) + " glitters in the rubble"
+			}
 			w.sendInventory(p)
-			w.say(p, fmt.Sprintf("You mine %d ore.", n))
-			w.earn(p, SkillMining, 15, 10)
+			w.say(p, found+".")
+			w.earn(p, SkillMining, gatherXP(lv), 10)
 			w.refreshGatherQuests(p)
 		}
+		w.again(p, 10, func() { w.useMining(p) })
 	})
+}
+
+// rollGem returns a gem found while mining, or 0. Striking the glint in the rock
+// makes one three times as likely.
+func rollGem(level int, hit bool) int {
+	chance := 0.008 + float64(level)*0.0004
+	if hit {
+		chance *= 3
+	}
+	if rand.Float64() >= chance {
+		return 0
+	}
+	switch r := rand.Intn(100); {
+	case r < 45:
+		return rubyObj
+	case r < 75:
+		return sapphireObj
+	case r < 93:
+		return emeraldObj
+	}
+	return diamondObj
+}
+
+func aOrAn(name string) string {
+	if name != "" && strings.ContainsRune("aeiouAEIOU", rune(name[0])) {
+		return "an " + name
+	}
+	return "a " + name
 }
 
 func (w *World) useFishing(p *Player) {
 	if !w.hasTool(p, objTypeFishingRod, "a fishing rod") {
 		return
 	}
-	if !w.nearTile(p, workRange, func(t gamedata.MapTile) bool { return t.Layers[0] == waterGrh }) {
+	x, y, ok := w.findTile(p, workRange, func(t gamedata.MapTile) bool { return t.Layers[0] == waterGrh })
+	if !ok {
 		w.say(p, "You need to be near water to fish.")
 		return
 	}
-	w.begin(p, SkillFishing, 9, "You cast your line...", func() {
-		if !w.tryBasic(p, SkillFishing, "The fish got away.") {
+	w.work(p, SkillFishing, 9, "You cast your line...", x, y, true, func(hit bool) {
+		defer w.again(p, 10, func() { w.useFishing(p) })
+		if !w.worked(p, SkillFishing, hit, "The fish got away.") {
 			return
 		}
 		obj, kg := rollFish(p.getSkillLevel(SkillFishing))
+		if hit { // a well-timed strike lands the better of two
+			if o2, kg2 := rollFish(p.getSkillLevel(SkillFishing)); kg2 > kg {
+				obj, kg = o2, kg2
+			}
+		}
 		w.giveOrDrop(p, obj, 1)
 		w.sendInventory(p)
 		name := "a fish"
@@ -332,7 +344,7 @@ func (w *World) useFishing(p *Player) {
 			name = o.Name
 		}
 		w.say(p, "You caught a "+name+"!")
-		w.earn(p, SkillFishing, 8+kg, 6)
+		w.earn(p, SkillFishing, gatherXP(p.getSkillLevel(SkillFishing))*(10+kg)/12, 6)
 		w.checkAchievements(p, "fish_caught", 1)
 		w.recordTourneyCatch(p, kg)
 		w.refreshGatherQuests(p)
@@ -360,7 +372,8 @@ func rollFish(level int) (obj, kg int) {
 // ---------------------------------------------------------------------------
 
 func (w *World) useCooking(p *Player, want int) {
-	if !w.atFire(p) {
+	x, y, ok := w.fire(p)
+	if !ok {
 		w.say(p, "You need to be near a camp fire or stove.")
 		return
 	}
@@ -375,16 +388,19 @@ func (w *World) useCooking(p *Player, want int) {
 		}
 	}
 	if raw == 0 {
-		w.say(p, "You have no raw food to cook.")
+		if p.workRun == 0 {
+			w.say(p, "You have no raw food to cook.")
+		}
 		return
 	}
-	w.begin(p, SkillCooking, 6, "You begin cooking...", func() {
+	w.work(p, SkillCooking, 6, "You begin cooking...", x, y, true, func(hit bool) {
+		defer w.again(p, 10, func() { w.useCooking(p, want) })
 		if !p.takeItem(raw, 1) {
 			w.say(p, "The ingredient is gone.")
 			return
 		}
 		defer w.sendInventory(p)
-		if !w.tryBasic(p, SkillCooking, "You burn the food. It is ruined.") {
+		if !w.worked(p, SkillCooking, hit, "You burn the food. It is ruined.") {
 			return
 		}
 		cooked := roastFish
@@ -394,99 +410,7 @@ func (w *World) useCooking(p *Player, want int) {
 		w.giveOrDrop(p, cooked, 1)
 		w.say(p, "You cook some "+w.gameData.GetObject(cooked).Name+".")
 		w.onCookItem(p)
-		w.earn(p, SkillCooking, 12, 5)
-	})
-}
-
-// craft describes one crafting skill: what it refines, and what its drawings use.
-type craft struct {
-	skill       int
-	drawing     int // obj_type of its drawings
-	tool        int
-	toolName    string
-	raw, made   int // refining turns 2 raw into 4 made
-	refineVerb  string
-	refineQuest string
-	need        func(*gamedata.ObjectData) int
-	needName    string
-	smithy      bool // needs a forge and an anvil
-}
-
-var crafts = map[int]*craft{
-	SkillBlacksmithing: {SkillBlacksmithing, objTypeSmithing, 0, "", oreObj, steelObj, "smelting ore", "smelt",
-		func(o *gamedata.ObjectData) int { return o.NeedSteel }, "steel", true},
-	SkillCarpentry: {SkillCarpentry, objTypeCarpentry, objTypeSaw, "a carpenter's saw", logObj, plankObj, "sawing planks", "planks",
-		func(o *gamedata.ObjectData) int { return o.NeedPlanks }, "planks", false},
-	SkillTailoring: {SkillTailoring, objTypeTailoring, objTypeSewingKit, "a sewing kit", hideObj, clothObj, "preparing cloth", "cloth",
-		func(o *gamedata.ObjectData) int { return o.NeedCloth }, "folded cloth", false},
-}
-
-func (w *World) useCraft(p *Player, c *craft, drawing int) {
-	if c.tool != 0 && !w.hasTool(p, c.tool, c.toolName) {
-		return
-	}
-	if c.smithy && !(w.atStation(p, objTypeForge) && w.atStation(p, objTypeAnvil)) {
-		w.say(p, "You need to be near a forge and an anvil.")
-		return
-	}
-	if drawing == 0 {
-		if p.countItem(c.raw) < 2 {
-			w.say(p, "You need at least 2 "+w.gameData.GetObject(c.raw).Name+".")
-			return
-		}
-		w.begin(p, c.skill, 5, "You begin "+c.refineVerb+"...", func() {
-			if !p.takeItem(c.raw, 2) {
-				w.say(p, "You no longer have the material.")
-				return
-			}
-			defer w.sendInventory(p)
-			// Refining is the easy part; it fails less than half as often.
-			chance := 1 - (1-skillSuccessChance(p.getSkillLevel(c.skill)))*0.45
-			if w.try(p, c.skill, chance, "You make a mistake and ruin the material.") {
-				w.giveOrDrop(p, c.made, 4)
-				w.say(p, fmt.Sprintf("You make 4 %s.", c.needName))
-				w.onCraftItem(p, c.refineQuest)
-				w.earn(p, c.skill, 10, 5)
-			}
-		})
-		return
-	}
-
-	plan := w.gameData.GetObject(drawing)
-	if plan == nil || plan.ObjType != c.drawing || p.countItem(drawing) == 0 {
-		w.say(p, "You do not have that drawing.")
-		return
-	}
-	made := w.gameData.GetObject(plan.MakeItem)
-	need := c.need(plan)
-	switch {
-	case made == nil || need == 0:
-		w.say(p, "This drawing is incomplete.")
-		return
-	case p.getSkillLevel(c.skill) < plan.ReqSkill:
-		w.say(p, fmt.Sprintf("You need %s %d to make %s.", skillName(c.skill), plan.ReqSkill, made.Name))
-		return
-	case p.countItem(c.made) < need:
-		w.say(p, fmt.Sprintf("You need %d %s; you have %d.", need, c.needName, p.countItem(c.made)))
-		return
-	}
-	w.begin(p, c.skill, 8, "You begin making "+made.Name+"...", func() {
-		if p.countItem(drawing) == 0 || p.countItem(c.made) < need {
-			w.say(p, "You no longer have the material.")
-			return
-		}
-		defer w.sendInventory(p)
-		chance := fmin(0.95, 0.60+float64(p.getSkillLevel(c.skill)-plan.ReqSkill)*0.02)
-		if !w.try(p, c.skill, chance, "You botch it and waste half the material.") {
-			p.takeItem(c.made, imax(1, need/2))
-			return
-		}
-		p.takeItem(c.made, need)
-		p.takeItem(drawing, 1)
-		w.giveOrDrop(p, made.Index, 1)
-		w.say(p, "You make "+made.Name+"!")
-		w.onCraftItem(p, "forge")
-		w.earn(p, c.skill, 25+need, 12+need/4)
+		w.earn(p, SkillCooking, gatherXP(imin(p.getSkillLevel(SkillCooking), 30)), 5)
 	})
 }
 

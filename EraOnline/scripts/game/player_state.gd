@@ -364,10 +364,19 @@ func _on_net_inventory(items: Array) -> void:
 				"obj_index": item.get("obj_index", 0),
 				"amount":    item.get("amount",    1),
 				"equipped":  item.get("equipped",  0) != 0,
+				"enchant":   item.get("enchant",   0),
 			}
 	_rebuild_equipment_from_inventory()
 	inventory_changed.emit()
 	equipment_changed.emit()
+
+
+## Enchantment and quality of the thing of this kind being worn.
+func worn_enchant(obj_index: int) -> int:
+	for s in inventory:
+		if s.get("equipped", false) and s.get("obj_index", 0) == obj_index:
+			return int(s.get("enchant", 0))
+	return 0
 
 
 func _on_net_equip_change(_slot: int, _obj_index: int, _amount: int) -> void:

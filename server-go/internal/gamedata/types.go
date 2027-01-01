@@ -139,9 +139,11 @@ type ObjectData struct {
 	ClassForbid  []string `json:"class_forbid"` // original professions that cannot use this
 	SpellID      int      `json:"spell_type"`   // spell taught by a scroll (obj_type 23)
 	MakeItem     int      `json:"make_item"`    // recipe: object made
-	NeedSteel    int      `json:"need_steel"`
-	NeedPlanks   int      `json:"need_planks"`
-	NeedCloth    int      `json:"need_folded_cloth"`
+	Needs        [][2]int `json:"needs"`        // recipe: object and how many; -39 = any raw fish
+	MakeCount    int      `json:"make_count"`   // recipe: how many come out
+	Known        bool     `json:"known"`        // recipe: needs no drawing
+	ShopMax      int      `json:"shop_max"`     // the most a shop pays for one, 0 = no limit of its own
+	Meal         int      `json:"meal"`         // a proper meal: how well fed it leaves you
 	ReqSkill     int      `json:"skill"` // recipe: crafting skill needed
 	Range        int      `json:"range"` // attack range in tiles; 0 or 1 = melee (1 tile), >1 = ranged
 }

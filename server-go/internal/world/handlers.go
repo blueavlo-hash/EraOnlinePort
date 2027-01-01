@@ -216,6 +216,9 @@ func (w *World) handleUseItem(p *Player, payload []byte) {
 		return
 	}
 	switch {
+	case w.craftOfDrawing(obj) != nil:
+		w.learnDrawing(p, obj)
+		w.sendInventory(p)
 	case objIndex == goldSackObjIndex:
 		p.takeFromSlot(slot)
 		p.Gold += 1000
@@ -239,7 +242,7 @@ func (w *World) handleUseItem(p *Player, payload []byte) {
 // consume eats or drinks something, if it can be.
 func (w *World) consume(p *Player, slot int, obj *gamedata.ObjectData) {
 	restore, isFood := foodRestore[obj.Index]
-	if !isFood && obj.Food <= 0 && obj.HealHP <= 0 {
+	if !isFood && obj.Food <= 0 && obj.HealHP <= 0 && obj.Meal == 0 {
 		return
 	}
 	p.takeFromSlot(slot)
@@ -252,6 +255,9 @@ func (w *World) consume(p *Player, slot int, obj *gamedata.ObjectData) {
 		}
 	}
 	w.heal(p, imax(0, obj.Food)+imax(0, obj.HealHP))
+	if obj.Meal > 0 {
+		w.feed(p, obj.Meal)
+	}
 	p.Hunger = fmin(100, p.Hunger+float64(restore[0]))
 	p.Thirst = fmin(100, p.Thirst+float64(restore[1]))
 	w.sendInventory(p)
@@ -325,17 +331,18 @@ func (w *World) handleEnchant(p *Player, payload []byte) {
 	}
 
 	// Cap enchant level at 4 (Gap 15: only 4 levels).
-	if item.Enchant >= 4 {
-		w.sendEnchantResult(p, false, item.Enchant, "This item is already at maximum enchantment (+4).")
+	plus := plusOf(item.Enchant)
+	if plus >= 4 {
+		w.sendEnchantResult(p, false, plus, "This item is already at maximum enchantment (+4).")
 		return
 	}
 
 	// Get the tier definition for the NEXT enchant level.
-	tier := enchantLevels[item.Enchant] // item.Enchant is 0-based: enchant 0 → try for +1 = index 0
+	tier := enchantLevels[plus] // item.Enchant is 0-based: enchant 0 → try for +1 = index 0
 
 	// Check material count.
 	if mat.Amount < tier.Materials {
-		w.sendEnchantResult(p, false, item.Enchant,
+		w.sendEnchantResult(p, false, plus,
 			fmt.Sprintf("You need %d materials to attempt this enchantment (you have %d).", tier.Materials, mat.Amount))
 		return
 	}
@@ -350,9 +357,10 @@ func (w *World) handleEnchant(p *Player, payload []byte) {
 	if roll < tier.SuccessRate {
 		// Success.
 		item.Enchant++
-		w.sendEnchantResult(p, true, item.Enchant, fmt.Sprintf("+%d enchantment applied!", item.Enchant))
+		plus++
+		w.sendEnchantResult(p, true, plus, fmt.Sprintf("+%d enchantment applied!", plus))
 		// Track achievement for reaching +3.
-		if item.Enchant >= 3 {
+		if plus >= 3 {
 			w.checkAchievementsNew(p, "enchant_3_achieved", 1)
 		}
 	} else if tier.BreakChance > 0 && (roll-tier.SuccessRate)/(1.0-tier.SuccessRate) < tier.BreakChance {
@@ -363,7 +371,7 @@ func (w *World) handleEnchant(p *Player, payload []byte) {
 		w.sendEnchantResult(p, false, 0, "Enchantment failed! The item was destroyed!")
 	} else {
 		// Failure, item preserved.
-		w.sendEnchantResult(p, false, item.Enchant, "Enchantment failed! The materials were consumed.")
+		w.sendEnchantResult(p, false, plus, "Enchantment failed! The materials were consumed.")
 	}
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
 }
