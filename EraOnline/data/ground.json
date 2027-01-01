@@ -8,7 +8,25 @@
   "110": "rock",
   "3500": "water",
   "320": "water",
-  "333": "lava"
+  "333": "lava",
+  "5": "boards",
+  "41": "panel",
+  "159": "deck",
+  "46": "brick",
+  "37": "castle",
+  "75": "paving",
+  "182": "sandbrick",
+  "180": "slate",
+  "131": "cave",
+  "133": "mosscave",
+  "45": "gravel",
+  "42": "green",
+  "47": "teal",
+  "39": "gold",
+  "768": "red",
+  "132": "tan",
+  "134": "umber",
+  "204": "pale"
  },
  "edges": {
   "90": [

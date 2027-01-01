@@ -36,6 +36,12 @@ def unit(a):
 def recolour(h, g, contrast=1.0, bias=0.0, tint=None):
     """Give height map h the colours of tile g: darkest to lowest."""
     c = tile(g).reshape(-1, 3)
+    if g == 39:
+        c = c * .25 + np.array([176, 140, 48]) * .75 + (c - c.mean(0)) * .5   # the old lime yellow was hard to look at
+    if g == 134:
+        c = c.mean(0) * np.linspace(.62, 1.3, len(c))[:, None]                 # one brown, not brown and red
+    if g == 768:
+        c = np.array([128, 26, 24]) * np.linspace(.66, 1.25, len(c))[:, None]  # wool, not pure red
     if g == 8:
         c = c[c[:, 0] > c[:, 1] * 1.3]                    # not the grass in its corners
         c = c[R.integers(0, len(c), 1024)]
@@ -192,6 +198,74 @@ def water(frames=16, n=256, deep=(21, 36, 96), mid=(35, 66, 138), top=(98, 146, 
     return sheet
 
 
+def planks(g, wide, long_, down=True, contrast=.9):
+    """Boards with grain, butt joints and nails. They line up with the tiles."""
+    a = np.arange(N)
+    lane = a // wide
+    n = N // wide
+    off, tone = R.integers(0, long_, n), R.normal(0, .5, (n, N // long_ + 1))
+    h = np.zeros((N, N))
+    g1 = gaussian_filter(R.standard_normal((N, N)), (9, .7), mode='wrap')
+    g2 = gaussian_filter(R.standard_normal((N, N)), (26, 2), mode='wrap')
+    for x in range(N):                                          # boards run down the sheet
+        k = lane[x]
+        seg = ((a + off[k]) % N) // long_
+        h[:, x] = tone[k][seg] + g1[:, x] / g1.std() * .45 + g2[:, x] / g2.std() * .35
+        if x % wide == 0:
+            h[:, x] = -3.4
+        elif x % wide == 1:
+            h[:, x] += .9
+        at = (a + off[k]) % long_
+        h[at == 0, x] = -3
+        if x % wide in (2, wide - 2):
+            h[(at == 3) | (at == long_ - 3), x] = -2.4
+    return recolour(h if down else h.T, g, contrast, 0, noise(30) * .025)
+
+
+def bricks(g, w, t, contrast=.9, gap=1, rough=.5):
+    """Courses of brick or dressed stone, half a brick apart."""
+    row = (YY // t).astype(int)
+    x = (XX + (row % 2) * (w // 2)) % N
+    col = (x // w).astype(int)
+    tone = R.normal(0, .55, (N // t + 1, N // w + 1))[row, col]
+    dy, dx = YY % t, x % w
+    edge = np.minimum(np.minimum(dy, t - dy - 1), np.minimum(dx, w - dx - 1)) + np.clip(noise(1.5), -1, 1) * .4
+    h = tone + noise(.8) * rough + noise(3) * .3
+    h += np.where((dy <= gap + .5) | (dx <= gap + .5), .9, 0) - np.where((dy >= t - 2) | (dx >= w - 2), .9, 0)
+    h[edge < gap * .6] = -3.2
+    return recolour(h, g, contrast, 0, noise(30) * .03)
+
+
+def slabs(g, size, contrast=.8):
+    """Square flagstones."""
+    return bricks(g, size, size, contrast, 1, .4)
+
+
+def rubble(g, n, contrast, moss=0.0):
+    """Cave floor: angular broken stone."""
+    a, b, i = cells(n, pts=even(n, steps=1))
+    edge = (b - a) / 2 + noise(1.6) * .6
+    h = R.normal(0, .7, n)[i] + light(gaussian_filter(np.clip(edge / 3, 0, 1), .8, mode='wrap'), 4)
+    h += noise(.9) * .4 + noise(4) * .3 + moss * noise(9)
+    h[edge < .5] -= 1.6
+    return recolour(h, g, contrast, 0, noise(34) * .05)
+
+
+def carpet(g, contrast=.8):
+    """Woven cloth with a fine diagonal weave."""
+    h = np.sin((XX + YY) * np.pi / 2) * .5 + np.sin((XX - YY) * np.pi / 2) * .5 + noise(.7) * .5 + noise(8) * .4
+    return recolour(h, g, contrast, 0, noise(30) * .02)
+
+
+INDOOR = {5: ('boards', lambda: planks(5, 16, 128)), 41: ('panel', lambda: planks(41, 8, 256, contrast=.8)),
+          159: ('deck', lambda: planks(159, 8, 64)), 46: ('brick', lambda: bricks(46, 16, 8)),
+          37: ('castle', lambda: bricks(37, 32, 16)), 75: ('paving', lambda: slabs(75, 16)),
+          182: ('sandbrick', lambda: bricks(182, 16, 8)), 180: ('slate', lambda: slabs(180, 32, .9)),
+          131: ('cave', lambda: rubble(131, 900, .75)), 133: ('mosscave', lambda: rubble(133, 1000, .75, .5)),
+          45: ('gravel', lambda: rubble(45, 2600, .8)), 42: ('green', lambda: carpet(42)), 47: ('teal', lambda: carpet(47, .7)),
+          39: ('gold', lambda: carpet(39)), 768: ('red', lambda: carpet(768)), 132: ('tan', lambda: planks(132, 16, 128)),
+          134: ('umber', lambda: planks(134, 16, 128)), 204: ('pale', lambda: slabs(204, 32, .9))}
+
 # grh -> (lower ground, upper ground); what is drawn on top of what
 EDGES = {**{g: ('dirt', 'grass') for g in (90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101)},
          **{g: ('clay', 'grass') for g in (7, 8, 9, 11, 12, 13, 14)},
@@ -249,6 +323,9 @@ if __name__ == '__main__':
     save('clay', dirt(8, 1.2, 420)); save('cobble', stones(2000, 56, .6, .85)); save('rock', rock())
     save('water', water(), 96)
     save('lava', water(deep=(84, 6, 2), mid=(146, 22, 4), top=(236, 110, 22), spark=(255, 226, 120)), 96)
+    for g, (name, paint) in INDOOR.items():
+        save(name, paint(), 48)
+        PLAIN[g] = name
     data = {'plain': {str(k): v for k, v in PLAIN.items()}, 'edges': {}}
     for g, (lower, upper, *wet) in EDGES.items():
         Image.fromarray(shape(g, lower, upper, bool(wet))).save(f'{OUT}edge{g}.png', optimize=True)

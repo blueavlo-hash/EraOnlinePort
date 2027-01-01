@@ -27,8 +27,8 @@ const CLASS_STATS := [
 	"HP: 115  MP: 60\nSTR: 14  AGI: 18",
 	"HP: 110  MP: 80\nSTR: 12  AGI: 16",
 ]
-## Body index per class (matches ServerCombat.base_stats)
-const CLASS_BODY  := [1, 2, 3, 4]
+## Outfit each class starts with
+const CLASS_BODY  := [1, 12, 17, 19]
 
 var _chars: Array = []          # char dicts from server (up to 3)
 var _selected_slot: int = -1    # which slot card is currently selected
@@ -165,7 +165,7 @@ func _collect_body_keys() -> void:
 		var body_idx := int(k)
 		# Only include bodies that have a valid south-facing walk GRH
 		var south_grh := GameData.get_body_walk_grh(body_idx, 2)
-		if south_grh > 0:
+		if south_grh > 0 and GameData.grh_data.has(str(south_grh)):
 			_body_keys.append(body_idx)
 	_body_keys.sort()
 	if _body_keys.is_empty():
@@ -527,6 +527,7 @@ func _on_new_char_pressed() -> void:
 
 func _select_class(class_id: int) -> void:
 	_create_class = class_id
+	_create_body = CLASS_BODY[class_id]
 	_class_stat_lbl.text = CLASS_STATS[class_id]
 	for i in _class_btns.size():
 		var btn: Button = _class_btns[i]
