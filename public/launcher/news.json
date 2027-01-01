@@ -1,6 +1,11 @@
 [
     {
         "date": "JAN 2027",
+        "title": "v0.5.47-alpha — Factions, wagons and bandits",
+        "body": "Found a faction (press G), hold outposts for their goods, and rise to a noble house that lays siege to towns and rules them. Anyone can buy a wagon from a trade factor, fill packs with goods and haul them between towns (press J). Watch the roads: brigands and other players may rob you. Every spell also has new effects."
+    },
+    {
+        "date": "JAN 2027",
         "title": "v0.5.46-alpha — Pets and mounts",
         "body": "Tame an animal and keep it for good: name it, feed it and train it. Horses, camels and bears can be ridden. The new stable keeper waits outside the west gate. Press P to see your animals. Put one on a lead to trade or sell it."
     },
