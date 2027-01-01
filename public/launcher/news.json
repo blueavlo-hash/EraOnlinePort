@@ -1,6 +1,11 @@
 [
     {
         "date": "JAN 2027",
+        "title": "v0.5.48-alpha — New inventory, walls and castle",
+        "body": "The inventory is rebuilt: one window with you, what you wear and your bag. Drag things to wear them, onto a number key, or out of the window to drop them. Worn gear no longer takes bag space, and boots and necklaces can be worn. Town walls now look like walls, and the castle, temple, fort and last brick houses have new doors and windows."
+    },
+    {
+        "date": "JAN 2027",
         "title": "v0.5.47-alpha — Factions, wagons and bandits",
         "body": "Found a faction (press G), hold outposts for their goods, and rise to a noble house that lays siege to towns and rules them. Anyone can buy a wagon from a trade factor, fill packs with goods and haul them between towns (press J). Watch the roads: brigands and other players may rob you. Every spell also has new effects."
     },
