@@ -2258,7 +2258,7 @@ func _draw() -> void:
 			p3_col = Color(1.0, 0.2, 0.2, 1.0)   # red for criminals
 		else:
 			p3_col = Color(1.0, 1.0, 1.0, 1.0)
-		var p3_ly: int = p3y - 42
+		var p3_ly: int = p3y - _label_height(p3c)
 		if p3_idx != _player_idx and p3c.max_hp > 0 and p3c.hp < p3c.max_hp:
 			var p3_frac := clampf(float(p3c.hp) / float(p3c.max_hp), 0.0, 1.0)
 			var p3_bx: int = p3x - p3_bar_w / 2 + 16
@@ -2309,7 +2309,7 @@ func _draw() -> void:
 			continue
 		if abs(float(p3y) - _cam_pixel.y) > p3_clip_y:
 			continue
-		var p3_ly: int = p3y - 42
+		var p3_ly: int = p3y - _label_height(p3c)
 		if p3c.max_hp > 0 and p3c.hp < p3c.max_hp:
 			var p3_frac := clampf(float(p3c.hp) / float(p3c.max_hp), 0.0, 1.0)
 			var p3_bx: int = p3x - p3_bar_w / 2 + 16
@@ -2337,6 +2337,15 @@ func _draw() -> void:
 			var p3_nx: int = p3x + 16 - int(p3_nw * 0.5)
 			draw_string(p3_font, Vector2(float(p3_nx) - 1.0, float(p3_ly) + 1.0), _dummy_char.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, Color(0.0, 0.0, 0.0, 0.75))
 			draw_string(p3_font, Vector2(float(p3_nx), float(p3_ly)), _dummy_char.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, Color(0.80, 0.70, 0.52, 0.95))
+
+## How far above its tile a character's name goes: just over the head.
+func _label_height(c: CharData) -> int:
+	var body := GameData.get_body(c.body_idx)
+	if not body.get("own_head", false):
+		return 42
+	var walk: Array = body.get("walk", [0, 0, 0, 0])
+	return maxi(14, int(GameData.get_grh_frame(walk[2], 0).get("pixel_height", 0)) - 26)
+
 
 func _draw_chars_at(map_tile: Vector2i, wx: int, wy: int) -> void:
 	# Network characters (player + server-provided)
@@ -2393,7 +2402,8 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 		if tool and di == 0:
 			_draw_swing(c, dx, dy)   # facing away: the weapon is behind the body
 
-	var hgrh := GameData.get_head_grh(c.head_idx, di)
+	# Animals and monsters are drawn whole, head included
+	var hgrh := 0 if body_d.get("own_head", false) else GameData.get_head_grh(c.head_idx, di)
 	if hgrh > 0:
 		_draw_grh(hgrh, dx + hox, dy + hoy, true)
 	if di < c.body_anims.size():

@@ -107,7 +107,7 @@ class _CharPreview:
 		var body_data := GameData.get_body(body_idx)
 		var hox: int = body_data.get("head_offset_x", 0)
 		var hoy: int = body_data.get("head_offset_y", 0)
-		var head_grh := GameData.get_head_grh(head_idx, dir)
+		var head_grh := 0 if body_data.get("own_head", false) else GameData.get_head_grh(head_idx, dir)
 		_blit(head_grh, ax + hox, ay + hoy)
 
 	func _blit(grh_idx: int, wx: int, wy: int) -> void:

@@ -29,7 +29,8 @@
         3007
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "4": {
       "walk": [
@@ -39,7 +40,8 @@
         3011
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "5": {
       "walk": [
@@ -259,7 +261,8 @@
         14002
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "27": {
       "walk": [
@@ -269,7 +272,8 @@
         14006
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "28": {
       "walk": [
@@ -279,7 +283,8 @@
         14010
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "29": {
       "walk": [
@@ -289,7 +294,8 @@
         14014
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "30": {
       "walk": [
@@ -299,7 +305,8 @@
         14018
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "31": {
       "walk": [
@@ -309,7 +316,8 @@
         14022
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "32": {
       "walk": [
@@ -319,7 +327,8 @@
         14026
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "33": {
       "walk": [
@@ -329,7 +338,8 @@
         14030
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "34": {
       "walk": [
@@ -339,7 +349,8 @@
         14034
       ],
       "head_offset_x": 0,
-      "head_offset_y": 0
+      "head_offset_y": 0,
+      "own_head": true
     },
     "35": {
       "walk": [
@@ -349,7 +360,8 @@
         14038
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "36": {
       "walk": [
@@ -399,7 +411,8 @@
         13002
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "41": {
       "walk": [
@@ -409,7 +422,8 @@
         13006
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "42": {
       "walk": [
@@ -419,7 +433,8 @@
         13010
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "43": {
       "walk": [
@@ -429,7 +444,8 @@
         13014
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "44": {
       "walk": [
@@ -439,7 +455,8 @@
         13018
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "45": {
       "walk": [
@@ -449,7 +466,8 @@
         13022
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "46": {
       "walk": [
@@ -459,7 +477,8 @@
         13026
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "47": {
       "walk": [
@@ -469,7 +488,8 @@
         14042
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "48": {
       "walk": [
@@ -479,7 +499,8 @@
         14046
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "49": {
       "walk": [
@@ -489,7 +510,8 @@
         14050
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "50": {
       "walk": [
@@ -499,7 +521,8 @@
         14054
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "51": {
       "walk": [
@@ -509,7 +532,8 @@
         14058
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "52": {
       "walk": [
@@ -519,7 +543,8 @@
         14062
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "53": {
       "walk": [
@@ -529,7 +554,8 @@
         14066
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "54": {
       "walk": [
@@ -539,7 +565,8 @@
         14070
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "55": {
       "walk": [
@@ -549,7 +576,8 @@
         14074
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "56": {
       "walk": [
@@ -559,7 +587,8 @@
         14078
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "57": {
       "walk": [
@@ -569,7 +598,8 @@
         14082
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "58": {
       "walk": [
@@ -579,7 +609,8 @@
         13030
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "59": {
       "walk": [
@@ -589,7 +620,8 @@
         13034
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "60": {
       "walk": [
@@ -599,7 +631,8 @@
         14086
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "61": {
       "walk": [
@@ -609,7 +642,8 @@
         14090
       ],
       "head_offset_x": 0,
-      "head_offset_y": -27
+      "head_offset_y": -27,
+      "own_head": true
     },
     "62": {
       "walk": [
