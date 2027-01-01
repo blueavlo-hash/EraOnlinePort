@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.40-alpha — New Creatures",
+        "body": "Every animal and monster has been redrawn with new walking animation, from chickens and snakes to the cyclops and the dragon. Watch out for the wraith: you can actually see it now."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.39-alpha — Houses, Furniture and People",
         "body": "House floors, walls and furniture have been redrawn, along with huts, barns, palisades and market stalls. Characters, creatures and items have new shading and softer colours. Each class now starts in its own outfit."
     },
