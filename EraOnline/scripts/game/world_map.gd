@@ -171,21 +171,6 @@ var _dummy_char: CharData = null
 ## Seconds remaining for the player attack animation flash
 ## How long one swing takes, in seconds.
 const SWING_TIME := 0.38
-## The game's art only has weapons being carried, so a swing turns the west-facing
-## picture around the hand. weapon art -> [grip, tip] in that 21x31 picture.
-## Art 1 is a bow and 2 is empty hands: neither is swung.
-const WEAPON_GRIP := {
-	3: [Vector2(13, 18), Vector2(5, 11)],    # axe
-	4: [Vector2(16, 21), Vector2(4, 9)],     # fishing rod
-	5: [Vector2(11, 16), Vector2(2, 25)],
-	6: [Vector2(14, 20), Vector2(4, 10)],    # staff
-	7: [Vector2(11, 17), Vector2(3, 25)],
-	8: [Vector2(11, 17), Vector2(3, 25)],
-	9: [Vector2(11, 17), Vector2(3, 25)],
-	10: [Vector2(14, 20), Vector2(4, 10)],   # staff
-	11: [Vector2(11, 16), Vector2(2, 25)],
-	12: [Vector2(12, 15), Vector2(3, 24)],
-}
 const HEADING_DIR := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
 
 ## AOE aim mode: spell_id > 0 means we're waiting for a right-click ground target
@@ -2386,14 +2371,14 @@ func _draw_chars_at(map_tile: Vector2i, wx: int, wy: int) -> void:
 
 
 ## Draw a single character at world pixel (dx, dy).
-## VB6 draw order: Head (static), Body, Shield, Weapon.
+## Every layer of a person is the same size and already hidden where the body is in front.
 func _draw_char(c: CharData, dx: int, dy: int) -> void:
 	var di := _hidx(c.heading)
 	var body_d := GameData.get_body(c.body_idx)
 	var hox: int = body_d.get("head_offset_x", 0)
 	var hoy: int = body_d.get("head_offset_y", 0)
 	var swinging := c.swing >= 0.0
-	var tool := swinging and WEAPON_GRIP.has(c.swing_art)
+	var tool := swinging and GameData.get_weapon_anim(c.swing_art).has("swing")
 	if swinging:
 		# Step into the blow; lean back a little when loosing an arrow.
 		var lean: Vector2 = HEADING_DIR[di] * sin(c.swing * PI) * (-2.0 if c.swing_art == 1 else 5.0)
@@ -2404,10 +2389,10 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 
 	# Animals and monsters are drawn whole, head included
 	var hgrh := 0 if body_d.get("own_head", false) else GameData.get_head_grh(c.head_idx, di)
-	if hgrh > 0:
-		_draw_grh(hgrh, dx + hox, dy + hoy, true)
 	if di < c.body_anims.size():
 		_draw_animator(c.body_anims[di] as GrhAnimator, dx, dy)
+	if hgrh > 0:
+		_draw_grh(hgrh, dx + hox, dy + hoy, true)
 	if di < c.shield_anims.size():
 		_draw_animator(c.shield_anims[di] as GrhAnimator, dx, dy)
 	if tool:
@@ -2419,15 +2404,15 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 
 ## Draw the weapon sweeping through an arc in front of the character.
 func _draw_swing(c: CharData, dx: int, dy: int) -> void:
-	var walk: Array = GameData.get_weapon_anim(c.swing_art).get("walk", [0, 0, 0, 0])
-	var fd := GameData.get_grh_frame(walk[3], 0)
+	var art: Dictionary = GameData.get_weapon_anim(c.swing_art)["swing"]   # the weapon lying flat
+	var fd := GameData.get_grh_frame(int(art["grh"]), 0)
 	var tex: Texture2D = tex_cache.get_texture(fd.get("file_num", 0))
 	if tex == null:
 		return
-	const SIZE := 1.35
+	const SIZE := 1.15
 	var di := _hidx(c.heading)
-	var grip: Vector2 = WEAPON_GRIP[c.swing_art][0]
-	var blade: Vector2 = WEAPON_GRIP[c.swing_art][1] - grip
+	var grip := Vector2(art["grip"][0], art["grip"][1])
+	var blade := Vector2(art["tip"][0], art["tip"][1]) - grip
 	var hand: Vector2 = Vector2(dx + 16, dy + 17) + HEADING_DIR[di] * 6.0
 	var facing: float = HEADING_DIR[di].angle()
 	var side := -1.0 if di == 3 else 1.0          # always from above when seen from the side

@@ -35,6 +35,7 @@ class Model:
 
     def __init__(self, pitch=PITCH):
         self.balls, self.mats, self.pitch = [], [], pitch
+        self.crease = .62
 
     def mat(self, rgb, under=None, kind='skin', amount=.10, glow=False, spots=None):
         self.mats.append((np.array(rgb, float), np.array(under if under else rgb, float), kind, amount, glow,
@@ -94,6 +95,9 @@ class Model:
             D[y0:y1, x0:x1][win] = dep[win]; M[y0:y1, x0:x1][win] = cm
             n = N[y0:y1, x0:x1]
             n[..., 0][win] = (gx + 0 * gy)[win] / cr; n[..., 1][win] = (gy + 0 * gx)[win] / cr; n[..., 2][win] = s[win] / cr
+        for i, t in enumerate(self.mats):
+            if t[2] == 'hide':
+                M[M == i] = -1
         on = M >= 0
         # back to creature space, so the markings stay on the animal
         uu, vv = (np.arange(W) - ox) / SS, ((np.arange(H) - oy) / SS)[:, None]
@@ -137,7 +141,7 @@ class Model:
                 s = np.clip((noise(p + 40, (5, 5, 5)) - .55) * 5, 0, 1)[:, None]
                 c = c * (1 - s) + spots * s
             lit = np.clip(n @ LIGHT * .62 + .44, 0, 1.1)
-            shade = (.30 + .92 * lit + amount * t) * (1 - .62 * crease[k])
+            shade = (.30 + .92 * lit + amount * t) * (1 - self.crease * crease[k])
             shade = np.clip(shade, .12, 1.5)[:, None]
             c = c * shade + np.clip(1 - shade, 0, 1) * [0, 2, 12] + np.clip(shade - 1, 0, 1) * [60, 52, 30]
             if kind in ('scale', 'skin', 'metal'):
@@ -224,7 +228,7 @@ def sheep(i):
 
 def cow(i):
     def head(m, ct, c, bob, step):
-        n = c + [7.5, 0, 3.6]; m.tube([c, n], [5.6, 3.8], ct); ct = m.mat((104, 60, 34), (132, 88, 58), 'fur', .1)
+        n = c + [7.5, 0, 3.6]; ct = m.mat((104, 60, 34), (132, 88, 58), 'fur', .1); m.tube([c + [2, 0, 1], n], [5.4, 4.1], ct)
         m.tube([n, n + [5.6, 0, -2.6]], [3.7, 2.4], ct); mz = m.mat((214, 168, 156)); m.ball(n + [6.8, 0, -3.1], 2.5, mz)
         horn = m.mat((226, 214, 186))
         for s in (1, -1):
@@ -624,14 +628,16 @@ def dragon(i):
 # body: (model, sheet cell width, height)
 ALL = {3: (werewolf, 52, 64), 4: (serpent_man, 64, 60), 26: (skeleton, 40, 58), 27: (zombie, 40, 58), 28: (air, 44, 60), 29: (beholder, 44, 60), 30: (desert_troll, 46, 62),
        31: (devil_angel, 54, 64), 32: (bat, 52, 50), 33: (snake, 62, 50), 34: (spider, 52, 40), 35: (gnome, 36, 48), 40: (deer, 56, 56), 41: (sheep, 48, 40), 42: (cow, 64, 48), 43: (pig, 46, 34),
-       44: (chicken, 28, 28), 45: (camel, 78, 72), 46: (horse, 78, 66), 47: (shaman, 48, 64), 48: (follower, 40, 62), 49: (orc, 54, 62), 50: (yeti, 124, 176), 51: (troll, 50, 64), 52: (demon, 64, 72),
-       53: (wraith, 44, 62), 54: (gnoll_, 48, 62), 55: (mummy, 44, 60), 56: (whelp, 46, 60), 57: (cyclops, 124, 172), 58: (bear, 74, 56), 59: (polar, 74, 56), 60: (minotaur, 52, 66), 61: (dragon, 210, 210)}
+       44: (chicken, 28, 28), 45: (camel, 78, 72), 46: (horse, 78, 66), 47: (shaman, 48, 64), 48: (follower, 40, 62), 49: (orc, 54, 62), 50: (yeti, 186, 260, 1.5), 51: (troll, 50, 64), 52: (demon, 64, 72),
+       53: (wraith, 44, 62), 54: (gnoll_, 48, 62), 55: (mummy, 44, 60), 56: (whelp, 46, 60), 57: (cyclops, 186, 256, 1.5), 58: (bear, 74, 56), 59: (polar, 74, 56), 60: (minotaur, 52, 66), 61: (dragon, 264, 264, 1.27)}
 LIFT = {32: 9, 29: 3, 28: 1, 53: 1}      # these float above the ground
 
 
 def render(job):
     body, step = job
-    fn, w, h = ALL[body]; m = fn(step)
+    fn, w, h, *grow = ALL[body]; m = fn(step)
+    if grow:
+        m.balls = [tuple(v * grow[0] for v in b[:4]) + (b[4],) for b in m.balls]
     big = max(w, h) + 40                 # room to work in; cropped to the cell below
     return body, step, [m.draw(k, big if big % 2 == 0 else big + 1, 2 * big) for k in range(4)]
 
@@ -645,7 +651,7 @@ def main():
     gp, bp = BASE + 'data/grh_data.json', BASE + 'data/bodies.json'
     G, B = json.load(open(gp)), json.load(open(bp))
     for body in want:
-        _, w, h = ALL[body]; sheet = np.zeros((h * 4, w * 8, 4), np.uint8); cut = 0
+        w, h = ALL[body][1:3]; sheet = np.zeros((h * 4, w * 8, 4), np.uint8); cut = 0
         for k in range(4):
             low = [np.nonzero(got[body, s][k][..., 3].any(1))[0][-1] for s in range(8)]
             foot = max(low) + LIFT.get(body, 0) + 1                  # the lowest step goes on the bottom line

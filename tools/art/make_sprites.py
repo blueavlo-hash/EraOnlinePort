@@ -249,7 +249,7 @@ if __name__ == '__main__':
         a = original(n)
         save(n, a, figure(a[..., :3], 3.0, .26))
     people = files('bodies', 'walk') | files('heads', 'head') | files('weapon_anims', 'walk') | files('shield_anims', 'walk')
-    people = {n for n in people if not 4100 <= n < 4200}                # those are make_creatures.py's
+    people = {n for n in people if not 4100 <= n < 4500}     # made by make_creatures.py and make_people.py
     for n in sorted(people):
         a = original(n)
         big = n in files('heads', 'head')

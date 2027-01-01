@@ -93,10 +93,11 @@ class _CharPreview:
 	func _draw() -> void:
 		if _tc == null or not GameData.is_loaded:
 			return
-		# Anchor: matches VB6 tile bottom anchor.
-		# ay = size.y - 32 so that body bottom (ay+32) aligns to control bottom.
-		var ax := int(size.x / 2) - 16
-		var ay := int(size.y) - 32
+		# Feet on the bottom edge, as large as fits in whole pixels.
+		var zoom := maxf(1.0, floorf(size.y / 50.0))
+		draw_set_transform(Vector2(floorf(size.x / 2), size.y), 0.0, Vector2(zoom, zoom))
+		var ax := -16
+		var ay := -32
 		var dir := 2  # South-facing (index 2 = heading 3 in VB6)
 
 		# Draw body (first frame of south walk animation)
@@ -152,7 +153,8 @@ func _ready() -> void:
 func _collect_head_keys() -> void:
 	_head_keys = []
 	for k in GameData.heads.keys():
-		_head_keys.append(int(k))
+		if int(k) != 2:   # head 2 is empty
+			_head_keys.append(int(k))
 	_head_keys.sort()
 	if _head_keys.is_empty():
 		_head_keys = [1]
@@ -164,6 +166,8 @@ func _collect_body_keys() -> void:
 	for k in GameData.bodies.keys():
 		var body_idx := int(k)
 		# Only include bodies that have a valid south-facing walk GRH
+		if GameData.get_body(body_idx).get("own_head", false):
+			continue   # animals and monsters are not outfits
 		var south_grh := GameData.get_body_walk_grh(body_idx, 2)
 		if south_grh > 0 and GameData.grh_data.has(str(south_grh)):
 			_body_keys.append(body_idx)
@@ -353,8 +357,8 @@ func _build_create_panel(parent: Control) -> Control:
 
 	# Character preview — larger so head + body both fit
 	_create_preview = _CharPreview.new()
-	_create_preview.size = Vector2(130, 180)
-	_create_preview.position = Vector2(10, 258)
+	_create_preview.size = Vector2(130, 155)
+	_create_preview.position = Vector2(10, 256)
 	p.add_child(_create_preview)
 
 	# --- Head picker (right of preview) ---
