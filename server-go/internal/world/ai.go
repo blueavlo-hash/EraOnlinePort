@@ -221,6 +221,9 @@ func (w *World) tickNPC(npc *NPC, dt float64) {
 		w.tickPet(npc, rooted)
 		return
 	}
+	if w.fightPet(npc, rooted) {
+		return
+	}
 
 	if npc.Target == 0 && npc.CalmTicks == 0 && (npc.Def.Hostile || npc.isGuard()) {
 		npc.Target = w.pickTarget(npc)
@@ -304,12 +307,21 @@ func (w *World) pickTarget(npc *NPC) int32 {
 func (w *World) tickPet(npc *NPC, rooted bool) {
 	owner := w.players[npc.OwnerID]
 	npc.PetTicks--
-	if owner == nil || npc.PetTicks <= 0 || owner.MapID != npc.MapID {
-		if owner != nil {
+	if owner == nil || (npc.PetTicks <= 0 && npc.pet == nil) || owner.MapID != npc.MapID {
+		if owner != nil && npc.pet == nil {
 			w.say(owner, fmt.Sprintf("%s has left you.", npc.Def.Name))
 		}
 		w.removeNPC(npc)
 		return
+	}
+	pet := npc.pet
+	away := dist(owner.X, owner.Y, npc.X, npc.Y)
+	if pet != nil && pet.Stay {
+		if away > 60 {
+			pet.Stay = false // it comes looking for its owner
+			w.sendPets(owner)
+		}
+		rooted = true
 	}
 	foe := w.npcs[owner.Target]
 	if foe == nil || foe.Dead || foe.OwnerID != 0 || foe.MapID != npc.MapID || dist(foe.X, foe.Y, owner.X, owner.Y) > 10 ||
@@ -324,6 +336,9 @@ func (w *World) tickPet(npc *NPC, rooted bool) {
 			}
 		}
 	}
+	if pet != nil && pet.Peaceful {
+		foe = nil
+	}
 	switch {
 	case foe != nil && dist(foe.X, foe.Y, npc.X, npc.Y) <= 1:
 		if npc.CombatCooldown == 0 {
@@ -333,14 +348,20 @@ func (w *World) tickPet(npc *NPC, rooted bool) {
 			dmg, evaded := resolveAttack(npc.Def.MinDmg, npc.Def.MaxDmg, npcLevel(npc.Def), foe.Def.Defense, npcLevel(foe.Def), 0.05)
 			if !evaded {
 				w.hurtNPC(owner, foe, dmg)
+				if pet != nil {
+					w.petEarns(owner, pet, 1+npcLevel(foe.Def)/4)
+				}
+				if !foe.Dead && foe.petFoeTicks == 0 && foe.Def.MaxDmg > 0 && rand.Float64() < 0.35 {
+					foe.petFoe, foe.petFoeTicks = npc.InstanceID, petAngerTime
+				}
 			}
 		}
 	case rooted:
 	case foe != nil:
 		w.approach(npc, foe.X, foe.Y)
-	case dist(owner.X, owner.Y, npc.X, npc.Y) > 12:
+	case away > 12:
 		w.placeNPC(npc, owner.MapID, owner.X, owner.Y)
-	case dist(owner.X, owner.Y, npc.X, npc.Y) > 2:
+	case away > 2:
 		w.approach(npc, owner.X, owner.Y)
 	}
 }
@@ -402,6 +423,10 @@ func (w *World) showCorpse(mapID, x, y, grh, body, head int) {
 }
 
 func (w *World) npcDied(killer *Player, npc *NPC) {
+	if npc.pet != nil {
+		w.petBeaten(npc)
+		return
+	}
 	w.vacate(npc)
 	npc.Dead = true
 	npc.RespawnTicks = npcRespawn

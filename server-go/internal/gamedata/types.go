@@ -142,6 +142,7 @@ type ObjectData struct {
 	Needs        [][2]int `json:"needs"`        // recipe: object and how many; -39 = any raw fish
 	MakeCount    int      `json:"make_count"`   // recipe: how many come out
 	Known        bool     `json:"known"`        // recipe: needs no drawing
+	Pet          int      `json:"pet"`          // animal on a lead: the NPC it is
 	ShopMax      int      `json:"shop_max"`     // the most a shop pays for one, 0 = no limit of its own
 	Meal         int      `json:"meal"`         // a proper meal: how well fed it leaves you
 	Potion       string   `json:"potion"`       // what drinking it does; see world/herbs.go

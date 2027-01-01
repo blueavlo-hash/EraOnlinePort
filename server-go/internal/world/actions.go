@@ -164,7 +164,7 @@ func (w *World) handleUseSkill(p *Player, payload []byte) {
 	case p.Spectating || p.CarriedByID != 0 || hasEffect(p, FXStun):
 		w.say(p, "You cannot do that now.")
 		return
-	case p.InCombat && id != SkillHealing && id != SkillMusicianship && id != SkillPoisoning:
+	case p.InCombat && id != SkillHealing && id != SkillMusicianship && id != SkillPoisoning && id != SkillAnimalTaming:
 		w.say(p, "You cannot do that while fighting.")
 		return
 	}
@@ -712,19 +712,26 @@ func (w *World) useTaming(p *Player, x, y int) {
 		w.say(p, "Get close to an animal you can tame.")
 		return
 	}
-	if p.petID != 0 {
-		w.say(p, "You already have a companion.")
+	if len(p.Pets) >= petSlots(p) {
+		w.say(p, fmt.Sprintf("You cannot look after more than %d animals. Press P to see them.", petSlots(p)))
 		return
 	}
 	lv, need := p.getSkillLevel(SkillAnimalTaming), npcLevel(npc.Def)
+	kind := w.gameData.Pets[npc.DefIndex]
+	if kind != nil {
+		need = kind.Need
+	}
 	if lv < need {
 		w.say(p, fmt.Sprintf("You need Animal Taming %d for %s.", need, npc.Def.Name))
 		return
 	}
 	id := npc.InstanceID
+	if npc.Target == p.InstanceID || npc.Target == 0 { // it holds still and listens
+		npc.Target, npc.CalmTicks = 0, 24
+	}
 	w.begin(p, SkillAnimalTaming, 5, "You try to calm "+npc.Def.Name+"...", func() {
 		npc := w.npcs[id]
-		if npc == nil || npc.Dead || !near(p, npc.MapID, npc.X, npc.Y, 6) || p.petID != 0 {
+		if npc == nil || npc.Dead || !near(p, npc.MapID, npc.X, npc.Y, 6) || len(p.Pets) >= petSlots(p) {
 			w.say(p, "It got away.")
 			return
 		}
@@ -736,10 +743,19 @@ func (w *World) useTaming(p *Player, x, y int) {
 		w.vacate(npc)
 		npc.Dead, npc.RespawnTicks = true, npcRespawn*4
 		w.hideEntity(npc.InstanceID)
-		pet := w.addPet(p, def, 600+lv*12)
-		w.placeNPC(pet, p.MapID, x, y)
-		p.petID = pet.InstanceID
-		w.say(p, def.Name+" now follows you and will fight for you.")
+		if kind == nil { // not one to keep, but it stays a while
+			w.removePets(p)
+			pet := w.addPet(p, def, 600+lv*12)
+			p.petID = pet.InstanceID
+		} else {
+			w.dismount(p, "")
+			w.notePet(p)
+			w.bringPet(p, w.keepPet(p, npc.DefIndex, 1))
+			w.sendPets(p)
+		}
+		w.placeNPC(w.npcs[p.petID], p.MapID, x, y)
+		w.say(p, def.Name+" is yours now, and will fight for you. Press P to give it a name.")
+		w.onCraftItem(p, "tame")
 		w.awardSkillXP(p, SkillAnimalTaming, 20+need*3)
 	})
 }

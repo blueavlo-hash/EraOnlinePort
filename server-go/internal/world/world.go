@@ -411,6 +411,8 @@ func (w *World) handleMsg(msg ClientMsg) {
 		w.handleReadSign(p, msg.Payload)
 	case proto.MsgCMarryPropose:
 		w.handleMarryPropose(p, msg.Payload)
+	case proto.MsgCPet:
+		w.handlePet(p, msg.Payload)
 	case proto.MsgCMarryRespond:
 		w.handleMarryRespond(p, msg.Payload)
 	}
@@ -509,6 +511,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 
 	w.sendQuestLog(p)
 	w.sendCraftBook(p)
+	w.sendPets(p)
 	w.greetFromMarket(p)
 
 	// Daily login streak.
@@ -547,6 +550,7 @@ func (w *World) handleLeave(connID uint64) {
 	w.cancelDuel(p)
 	w.releaseCarry(p)
 	w.cancelTrade(p, "The other player has left.")
+	w.notePet(p)
 	w.removePets(p)
 	delete(w.pendingTrades, p.InstanceID)
 	// Remove any pending challenge or proposal from this player.
@@ -620,6 +624,7 @@ func (w *World) tick(timeIncPerTick float64) {
 		w.tickVitals(p)
 		if runRegen {
 			w.tickPlayerRegen(p)
+			w.tickPets(p)
 		}
 	}
 
@@ -699,6 +704,8 @@ func (w *World) playerDied(p *Player, killerName string) {
 	w.cancelTrade(p, "The trade was cancelled.")
 	w.cancelDuel(p)
 	w.releaseCarry(p)
+	p.mount = 0
+	w.notePet(p)
 	w.removePets(p)
 	w.clearEffects(p)
 	w.reveal(p)
@@ -842,6 +849,7 @@ func (w *World) savePlayer(ctx context.Context, p *Player) error {
 
 // saveData is a player as the database keeps them.
 func (w *World) saveData(p *Player) *db.CharData {
+	w.notePet(p)
 	cd := p.ToCharData()
 	cd.ID = p.charDBID
 	cd.MapID, cd.PosX, cd.PosY = w.gameData.Unplace(cd.MapID, cd.PosX, cd.PosY)

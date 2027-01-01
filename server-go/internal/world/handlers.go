@@ -242,6 +242,8 @@ func (w *World) handleUseItem(p *Player, payload []byte) {
 		w.useBandage(p, p.X, p.Y)
 	case obj.ObjType == objTypeScroll && obj.SpellID > 0:
 		w.readScroll(p, slot, obj)
+	case obj.Pet != 0:
+		w.useLead(p, slot, obj)
 	case obj.Potion != "":
 		w.drink(p, slot, obj)
 	default:

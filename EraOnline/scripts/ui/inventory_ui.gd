@@ -407,6 +407,8 @@ func _on_equip_hover(slot_name: String, sp: Panel) -> void:
 func _build_tooltip_text(obj: Dictionary, equipped: bool, enchant: int = 0) -> String:
 	var plus := enchant & 15
 	var name_str: String = GameData.QUALITY_NAMES[(enchant >> 4) & 3] + str(obj.get("name", "Unknown")) + (" +%d" % plus if plus > 0 else "")
+	if int(obj.get("pet", 0)) != 0:
+		name_str = obj["name"] + (" (level %d)" % (enchant + 1) if enchant > 0 else "")
 	var cat: String      = obj.get("category", "")
 	var mn: int          = int(obj.get("min_hit", 0))
 	var mx: int          = int(obj.get("max_hit", 0))

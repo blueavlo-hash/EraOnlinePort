@@ -10,6 +10,22 @@ CREATE TABLE IF NOT EXISTS recipes (
     PRIMARY KEY (character_id, recipe)
 );
 
+-- Animals a character keeps.
+CREATE TABLE IF NOT EXISTS pets (
+    character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    slot         INTEGER NOT NULL,
+    species      INTEGER NOT NULL,
+    name         TEXT    NOT NULL,
+    level        INTEGER NOT NULL DEFAULT 1,
+    xp           INTEGER NOT NULL DEFAULT 0,
+    hp           INTEGER NOT NULL DEFAULT 1,
+    is_out       INTEGER NOT NULL DEFAULT 0,
+    stay         INTEGER NOT NULL DEFAULT 0,
+    peaceful     INTEGER NOT NULL DEFAULT 0,
+    down_until   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (character_id, slot)
+);
+
 -- The market: things for sale, auctions, and standing offers to buy. The goods
 -- of a sale and the gold of an offer are held here, not by the character.
 CREATE TABLE IF NOT EXISTS market (

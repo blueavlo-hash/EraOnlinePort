@@ -1,0 +1,490 @@
+{
+ "species": {
+  "516": {
+   "name": "Chicken",
+   "need": 1,
+   "hp": 30,
+   "dmg": [
+    1,
+    3
+   ],
+   "food": [
+    6,
+    99,
+    95,
+    108,
+    118,
+    127,
+    131
+   ],
+   "eats": "fruit, carrots and bread",
+   "obj": 438,
+   "about": "Braver than it looks. Slightly.",
+   "icon": 29900
+  },
+  "513": {
+   "name": "Sheep",
+   "need": 4,
+   "hp": 55,
+   "dmg": [
+    2,
+    4
+   ],
+   "food": [
+    6,
+    99,
+    95,
+    108,
+    118,
+    127,
+    131
+   ],
+   "eats": "fruit, carrots and bread",
+   "obj": 439,
+   "about": "Warm, woolly and loyal.",
+   "icon": 29901
+  },
+  "515": {
+   "name": "Pig",
+   "need": 6,
+   "hp": 65,
+   "dmg": [
+    3,
+    5
+   ],
+   "food": [
+    6,
+    95,
+    99,
+    100,
+    106,
+    107,
+    108,
+    117,
+    118,
+    127,
+    131,
+    156,
+    232,
+    233,
+    234,
+    307,
+    346
+   ],
+   "eats": "nearly anything",
+   "obj": 440,
+   "about": "Eats anything.",
+   "icon": 29902
+  },
+  "509": {
+   "name": "Giant Snake",
+   "need": 8,
+   "hp": 45,
+   "dmg": [
+    3,
+    6
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 441,
+   "about": "Quiet company.",
+   "icon": 29903
+  },
+  "514": {
+   "name": "Cow",
+   "need": 10,
+   "hp": 95,
+   "dmg": [
+    3,
+    6
+   ],
+   "food": [
+    6,
+    99,
+    95,
+    108,
+    118,
+    127,
+    131
+   ],
+   "eats": "fruit, carrots and bread",
+   "obj": 442,
+   "about": "Hard to knock over.",
+   "icon": 29904
+  },
+  "508": {
+   "name": "Bat",
+   "need": 12,
+   "hp": 45,
+   "dmg": [
+    4,
+    7
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 443,
+   "about": "Flutters along behind you.",
+   "icon": 29905
+  },
+  "528": {
+   "name": "Tree Snake",
+   "need": 14,
+   "hp": 55,
+   "dmg": [
+    5,
+    8
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 444,
+   "about": "Bites harder than its cousins.",
+   "icon": 29906
+  },
+  "518": {
+   "name": "Horse",
+   "need": 15,
+   "hp": 110,
+   "dmg": [
+    5,
+    8
+   ],
+   "food": [
+    6,
+    99,
+    95,
+    108,
+    118,
+    127,
+    131
+   ],
+   "eats": "fruit, carrots and bread",
+   "obj": 445,
+   "about": "The fastest way along a road.",
+   "ride": {
+    "speed": 50,
+    "seat": [
+     [
+      0,
+      -13
+     ],
+     [
+      -2,
+      -14
+     ],
+     [
+      0,
+      -15
+     ],
+     [
+      2,
+      -14
+     ]
+    ],
+    "low": 9,
+    "under": [
+     29032,
+     29033,
+     29034,
+     29035
+    ],
+    "over": [
+     29082,
+     29083,
+     29084,
+     29085
+    ]
+   },
+   "icon": 29907
+  },
+  "510": {
+   "name": "Spider",
+   "need": 18,
+   "hp": 70,
+   "dmg": [
+    6,
+    10
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 446,
+   "about": "Eight legs, one friend.",
+   "icon": 29908
+  },
+  "517": {
+   "name": "Camel",
+   "need": 20,
+   "hp": 130,
+   "dmg": [
+    5,
+    9
+   ],
+   "food": [
+    6,
+    99,
+    95,
+    108,
+    118,
+    127,
+    131
+   ],
+   "eats": "fruit, carrots and bread",
+   "obj": 447,
+   "about": "Steady, patient, rather smug.",
+   "ride": {
+    "speed": 40,
+    "seat": [
+     [
+      0,
+      -16
+     ],
+     [
+      0,
+      -16
+     ],
+     [
+      0,
+      -16
+     ],
+     [
+      0,
+      -16
+     ]
+    ],
+    "low": 9,
+    "under": [
+     29132,
+     29133,
+     29134,
+     29135
+    ],
+    "over": [
+     29182,
+     29183,
+     29184,
+     29185
+    ]
+   },
+   "icon": 29909
+  },
+  "512": {
+   "name": "Deer",
+   "need": 22,
+   "hp": 90,
+   "dmg": [
+    6,
+    11
+   ],
+   "food": [
+    6,
+    99,
+    95,
+    108,
+    118,
+    127,
+    131
+   ],
+   "eats": "fruit, carrots and bread",
+   "obj": 448,
+   "about": "Shy until somebody threatens you.",
+   "icon": 29910
+  },
+  "531": {
+   "name": "Brown Bear",
+   "need": 35,
+   "hp": 170,
+   "dmg": [
+    10,
+    16
+   ],
+   "food": [
+    6,
+    95,
+    99,
+    100,
+    106,
+    107,
+    108,
+    117,
+    118,
+    127,
+    131,
+    156,
+    232,
+    233,
+    234,
+    307,
+    346
+   ],
+   "eats": "nearly anything",
+   "obj": 449,
+   "about": "Slower than a horse, and nobody argues with it.",
+   "ride": {
+    "speed": 25,
+    "seat": [
+     [
+      0,
+      -9
+     ],
+     [
+      -2,
+      -10
+     ],
+     [
+      0,
+      -11
+     ],
+     [
+      2,
+      -10
+     ]
+    ],
+    "low": 9,
+    "under": [
+     29232,
+     29233,
+     29234,
+     29235
+    ],
+    "over": [
+     29282,
+     29283,
+     29284,
+     29285
+    ]
+   },
+   "icon": 29911
+  },
+  "532": {
+   "name": "Polar Bear",
+   "need": 45,
+   "hp": 200,
+   "dmg": [
+    12,
+    19
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 450,
+   "about": "King of the snowfields, with a saddle on.",
+   "ride": {
+    "speed": 30,
+    "seat": [
+     [
+      0,
+      -9
+     ],
+     [
+      -2,
+      -10
+     ],
+     [
+      0,
+      -11
+     ],
+     [
+      2,
+      -10
+     ]
+    ],
+    "low": 9,
+    "under": [
+     29332,
+     29333,
+     29334,
+     29335
+    ],
+    "over": [
+     29382,
+     29383,
+     29384,
+     29385
+    ]
+   },
+   "icon": 29912
+  },
+  "529": {
+   "name": "Cyclop Whelp",
+   "need": 60,
+   "hp": 230,
+   "dmg": [
+    16,
+    25
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 451,
+   "about": "Will grow. Not yet, happily.",
+   "icon": 29913
+  },
+  "524": {
+   "name": "Demon",
+   "need": 80,
+   "hp": 260,
+   "dmg": [
+    22,
+    33
+   ],
+   "food": [
+    117,
+    156,
+    307,
+    232,
+    233,
+    234,
+    346
+   ],
+   "eats": "meat and fish",
+   "obj": 452,
+   "about": "Bound to you. Keep it fed.",
+   "icon": 29914
+  }
+ }
+}

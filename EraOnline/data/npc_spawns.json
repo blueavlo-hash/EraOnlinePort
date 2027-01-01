@@ -2275,6 +2275,75 @@
             "npc_index": 20,
             "x": 44.0,
             "y": 56.0
+        },
+        {
+            "npc_index": 536,
+            "x": 12,
+            "y": 46
+        },
+        {
+            "name": "a stable horse",
+            "body": 46,
+            "head": 0,
+            "heading": 2,
+            "hostile": 0,
+            "level": 1,
+            "max_hp": 500,
+            "max_hit": 0,
+            "min_hit": 0,
+            "movement": 1,
+            "npc_type": 0,
+            "x": 7,
+            "y": 45,
+            "gold": 0,
+            "weapon_anim": 0,
+            "shield_anim": 0,
+            "def": 0
+        },
+        {
+            "name": "a stable camel",
+            "body": 45,
+            "head": 0,
+            "heading": 4,
+            "hostile": 0,
+            "level": 1,
+            "max_hp": 500,
+            "max_hit": 0,
+            "min_hit": 0,
+            "movement": 1,
+            "npc_type": 0,
+            "x": 14,
+            "y": 48,
+            "gold": 0,
+            "weapon_anim": 0,
+            "shield_anim": 0,
+            "def": 0
+        }
+    ],
+    "79": [
+        {
+            "npc_index": 518,
+            "x": 8,
+            "y": 42,
+            "wild": 1
+        },
+        {
+            "npc_index": 518,
+            "x": 24,
+            "y": 44,
+            "wild": 1
+        },
+        {
+            "npc_index": 518,
+            "x": 36,
+            "y": 62,
+            "wild": 1
+        },
+        {
+            "npc_index": 518,
+            "x": 40,
+            "y": 74,
+            "wild": 1
         }
     ]
 }

@@ -18,6 +18,7 @@ var map_index: Array = []
 var _ability_data: Dictionary = {}
 
 var is_loaded: bool = false
+var pets: Dictionary = {}       # the kinds of animal that can be kept, by NPC index
 var _map_cache: Dictionary = {}
 var _map_cache_order: Array = []  # LRU tracking
 
@@ -45,6 +46,8 @@ func _load_all_data() -> void:
 		_world_at[Vector2i(c[0], c[1])] = int(id)
 		_world_cells[int(id)] = Vector2i(c[0], c[1])
 
+	pets = _load_json("pets.json").get("species", {})
+
 	var idx := _load_json("maps/map_index.json")
 	map_index = idx.get("maps", [])
 
@@ -70,6 +73,10 @@ const MAP_SIZE := 100
 var world: Dictionary = {}
 var _world_at: Dictionary = {}      # cell -> map id
 var _world_cells: Dictionary = {}   # map id -> cell
+
+
+func pet_kind(species: int) -> Dictionary:
+	return pets.get(str(species), {})
 
 
 func is_world(map_id: int) -> bool:
@@ -160,6 +167,8 @@ const QUALITY_COLORS := [Color(0.90, 0.85, 0.72), Color(0.45, 0.85, 0.45), Color
 func item_name(obj_index: int, enchant: int = 0) -> String:
 	var plus := enchant & 15
 	var base := str(get_object(obj_index).get("name", "?"))
+	if int(get_object(obj_index).get("pet", 0)) != 0:   # an animal: its level less one
+		return base + (" (level %d)" % (enchant + 1) if enchant > 0 else "")
 	return QUALITY_NAMES[(enchant >> 4) & 3] + (bare(base) if enchant >= 16 else base) + (" +%d" % plus if plus > 0 else "")
 
 

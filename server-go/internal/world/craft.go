@@ -123,6 +123,7 @@ func (w *World) work(p *Player, skillID int, seconds float64, msg string, x, y i
 }
 
 func (w *World) start(p *Player, ta *TimedAction, seconds float64, msg string) {
+	w.dismount(p, "You dismount.")
 	d := time.Duration(seconds * float64(time.Second))
 	ta.ExpiresAt = time.Now().Add(d)
 	p.timedAction = ta

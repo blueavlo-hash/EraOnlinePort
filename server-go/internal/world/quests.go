@@ -493,6 +493,17 @@ var questDefs = []QuestDef{
 		RewardGold:      260, RewardXP: 550, RewardItems: []QuestRewardItem{{414, 2}},
 		CompletionMsg: "Bandits? What bandits? Here is nothing, for nothing.",
 	},
+	{
+		ID: 35, Name: "A Friend for the Road",
+		Desc:            "Anybody can buy a horse. Making a friend is another matter. Walk up to a chicken, slowly, and see if it will have you.",
+		GiverNameMatch:  "stable keeper",
+		TurninNameMatch: "stable keeper",
+		LevelReq:        1,
+		Objectives:      []QuestObjective{{Label: "Tame an animal", Required: 1, Type: QuestObjCraft, ParamStr: "tame"}},
+		Where:           "Right-click a chicken and choose Tame. Try again if it shies away.",
+		RewardGold:      100, RewardXP: 250, RewardItems: []QuestRewardItem{{99, 10}},
+		CompletionMsg: "Look at that, it likes you! Have some carrots. Feed it, name it, look after it.",
+	},
 }
 
 // questDefByID returns a quest definition by ID.

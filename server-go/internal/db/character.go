@@ -82,6 +82,8 @@ type CharData struct {
 	Craft       int   // skill id of the craft mastered, 0 = none yet
 	CraftChosen int64 // unix time of that choice
 	Recipes     map[int]bool
+
+	Pets []*PetData
 }
 
 // InventorySlot represents one character inventory entry.
@@ -337,6 +339,9 @@ func (db *DB) LoadChar(ctx context.Context, accountID int64, name string) (*Char
 		return nil, err
 	}
 
+	if err := db.loadPets(ctx, &c); err != nil {
+		return nil, err
+	}
 	if err := db.loadRecipes(ctx, &c); err != nil {
 		return nil, err
 	}
@@ -621,6 +626,10 @@ func saveChar(ctx context.Context, tx *sql.Tx, c *CharData) error {
 		); err != nil {
 			return err
 		}
+	}
+
+	if err := savePets(ctx, tx, c); err != nil {
+		return err
 	}
 
 	// Recipes are only ever learned, never forgotten.

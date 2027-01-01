@@ -113,6 +113,8 @@ enum MsgType {
 	C_CHOOSE_CRAFT   = 0x022B,  # u8 skill
 	S_CRAFT_BOOK     = 0x022C,  # u8 craft, i32 change_in_s, u16 count, count x i16 recipe
 	C_SALVAGE        = 0x022D,  # u8 slot
+	C_PET            = 0x0590,  # u8 command, u8 which, str text (server-go pets.go)
+	S_PETS           = 0x0591,  # the animals you keep
 	C_MARKET         = 0x0600,  # u8 op, ... (server-go market.go)
 	S_MARKET         = 0x0601,  # u8 kind, ...
 	S_SWING          = 0x0224,  # attacker:i32, target:i32 (0 = none), art:u8 (0 = weapon in hand)
@@ -273,7 +275,7 @@ enum MsgType {
 # Protocol constants
 # ---------------------------------------------------------------------------
 
-const PROTOCOL_VERSION  : int = 7
+const PROTOCOL_VERSION  : int = 8
 const NONCE_SIZE        : int = 16
 const HMAC_SIZE         : int = 16    # Truncated HMAC-SHA256 (128-bit tag)
 const PREAUTH_HDR_SIZE  : int = 4     # u16 type + u16 len

@@ -18,8 +18,23 @@ type GameData struct {
 	Spells  map[int]*SpellData
 	// Abilities: combat abilities by ID.
 	Abilities map[int]*AbilityData
+	Pets      map[int]*PetKind // animals that can be kept, by NPC index
 	// HardcodedSpawns: map_id → list of extra NPC spawns from npc_spawns.json.
 	HardcodedSpawns map[int][]HardcodedSpawn
+}
+
+// PetKind is an animal players can keep (data/pets.json).
+type PetKind struct {
+	Name string `json:"name"`
+	Need int    `json:"need"` // Animal Taming needed to tame one
+	HP   int    `json:"hp"`
+	Dmg  [2]int `json:"dmg"`
+	Food []int  `json:"food"`
+	Eats string `json:"eats"`
+	Obj  int    `json:"obj"` // the item it is traded as
+	Ride *struct {
+		Speed int `json:"speed"` // percent faster than walking
+	} `json:"ride"`
 }
 
 // HardcodedSpawn is one entry from npc_spawns.json.
@@ -95,6 +110,13 @@ func Load(dir string) (*GameData, error) {
 		gd.Spells[spells[i].Index] = &spells[i]
 	}
 
+	var pets struct {
+		Species map[int]*PetKind `json:"species"`
+	}
+	if err := loadJSON(filepath.Join(dir, "pets.json"), &pets); err != nil {
+		return nil, err
+	}
+	gd.Pets = pets.Species
 	if err := loadJSON(filepath.Join(dir, "combat_abilities.json"), &gd.Abilities); err != nil {
 		return nil, fmt.Errorf("gamedata: load combat_abilities.json: %w", err)
 	}
@@ -328,6 +350,7 @@ type objectExport struct {
 	MakeCount   int      `json:"make_count"`
 	Known       int      `json:"known"`
 	ShopMax     int      `json:"shop_max"`
+	Pet         int      `json:"pet"`
 	Meal        int      `json:"meal"`
 	Potion      string   `json:"potion"`
 	Power       int      `json:"power"`
@@ -388,6 +411,7 @@ func loadObjects(path string) ([]ObjectData, error) {
 			MakeCount:    entry.MakeCount,
 			Known:        entry.Known != 0,
 			ShopMax:      entry.ShopMax,
+			Pet:          entry.Pet,
 			Meal:         entry.Meal,
 			Potion:       entry.Potion,
 			Power:        entry.Power,

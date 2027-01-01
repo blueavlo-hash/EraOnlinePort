@@ -205,6 +205,10 @@ const (
 	// Arena / spectating
 	MsgSSpectateState uint16 = 0x0580 // u8 spectating (1=on, 0=off)
 
+	// Pets
+	MsgCPet  uint16 = 0x0590 // u8 command, u8 which, str text (world/pets.go)
+	MsgSPets uint16 = 0x0591 // u8 room, i32 npc_id, u8 count, count×(u16 species, str name, u8 level, u16 xp, u16 need, u16 hp, u16 max, u8 flags, u16 down_secs)
+
 	// Faction
 	MsgCPenance    uint16 = 0x0110 // str faction_name
 	MsgSRepRefused uint16 = 0x0111 // str faction_name
@@ -239,7 +243,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 7
+	ProtocolVersion  = 8
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)
@@ -273,6 +277,7 @@ var RateLimits = map[uint16]RateLimit{
 	MsgCCastSpell:    {2, 4},
 	MsgCChat:         {2, 5},
 	MsgCUseSkill:     {2, 4},
+	MsgCPet:          {3, 6},
 	MsgCWorkHit:      {5, 8},
 	MsgCCraft:        {2, 4},
 	MsgCChooseCraft:  {1, 2},

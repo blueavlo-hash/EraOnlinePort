@@ -20,7 +20,7 @@ func TestQuestsCanBeDone(t *testing.T) {
 	person := func(name string) bool {
 		return found(func(n *NPC) bool { return !n.Def.Hostile && containsInsensitive(n.Def.Name, name) })
 	}
-	crafts := map[string]bool{"smelt": true, "forge": true, "planks": true, "cloth": true, "brew": true}
+	crafts := map[string]bool{"smelt": true, "forge": true, "planks": true, "cloth": true, "brew": true, "tame": true}
 	ids := map[int]bool{}
 	for i := range questDefs {
 		q := &questDefs[i]

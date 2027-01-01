@@ -144,6 +144,8 @@ func (w *World) handleCarryRequest(p *Player, payload []byte) {
 		return
 	}
 
+	w.dismount(p, "")
+	w.dismount(target, "")
 	p.CarryingID = targetID
 	target.CarriedByID = p.InstanceID
 	// Snap carried player to carrier's tile.

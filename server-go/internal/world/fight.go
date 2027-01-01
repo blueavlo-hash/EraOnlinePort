@@ -223,6 +223,7 @@ func (w *World) handleAttack(p *Player, payload []byte) {
 		return
 	}
 
+	w.dismount(p, "You dismount.")
 	a := w.attackOf(p)
 	if ab.ReqSkillID == SkillArchery && !a.ranged() {
 		w.say(p, ab.Name+" needs a bow or crossbow.")
@@ -453,8 +454,11 @@ func (w *World) hurtPlayer(p *Player, dmg int, by *Player, cause string) bool {
 	p.HP = imax(0, p.HP-dmg)
 	w.toSeers(p.InstanceID, proto.MsgSDamage, buildDamage(p.InstanceID, int16(imin(dmg, 32767)), false))
 	w.sendHealth(p)
-	if p.timedAction != nil {
+	if p.timedAction != nil && p.timedAction.SkillID != SkillAnimalTaming { // others in the pack may bite
 		w.cancelAction(p, "You are interrupted!")
+	}
+	if p.mount != 0 && dmg*10 > p.MaxHP {
+		w.dismount(p, "The blow knocks you from the saddle!")
 	}
 	if p.unseen() {
 		w.reveal(p)

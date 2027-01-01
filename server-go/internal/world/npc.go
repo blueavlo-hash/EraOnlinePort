@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/blueavlo-hash/eraonline-server/internal/db"
 	"github.com/blueavlo-hash/eraonline-server/internal/gamedata"
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
 )
@@ -44,6 +45,10 @@ type NPC struct {
 	// Companions: tamed or summoned creatures.
 	OwnerID  int32
 	PetTicks int // ticks until it leaves
+	pet      *db.PetData // set if it is one the owner keeps
+
+	petFoe      int32 // the pet it has turned on
+	petFoeTicks int
 
 	robbedUntil time.Time
 
@@ -98,6 +103,9 @@ func (n *NPC) BuildSetChar() []byte {
 		flags |= 32
 	}
 	w.WriteU8(flags)
+	w.WriteStr("") // title
+	w.WriteI16(0)   // mount
+	w.WriteI32(n.OwnerID)
 	return w.Bytes()
 }
 

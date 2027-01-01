@@ -73,6 +73,7 @@ func (w *World) handleCastSpell(p *Player, payload []byte) {
 		w.say(p, "Not enough mana.")
 		return
 	}
+	w.dismount(p, "You dismount.")
 
 	var npc *NPC
 	var target *Player
@@ -351,7 +352,13 @@ func (w *World) spellArea(p *Player, x, y int, spell *gamedata.SpellData) {
 }
 
 func (w *World) castSummon(p *Player, spell *gamedata.SpellData) {
+	if pet := p.outPet(); pet != nil {
+		w.notePet(p)
+		pet.Out = false
+		w.say(p, pet.Name+" makes way for it.")
+	}
 	w.removePets(p)
+	w.sendPets(p)
 	power := spellPower(p, 100)
 	def := &gamedata.NPCData{
 		Name: spell.SummonName, Body: spell.SummonBody, Head: spell.SummonHead, Heading: 3,

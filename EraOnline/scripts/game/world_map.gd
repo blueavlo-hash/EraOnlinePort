@@ -96,6 +96,7 @@ var _pause_menu: PauseMenuUI = null
 var _death_screen: DeathScreenUI = null
 # Bank UI
 var _bank_ui: BankUI = null
+var _pets_ui: PetsUI = null
 # Trade UI
 var _trade_ui: TradeUI = null
 # Quest UI
@@ -230,6 +231,9 @@ class CharData:
 	var char_name: String = ""
 	var is_criminal: bool = false
 	var peaceful: bool = false   # not something to fight
+	var mount: int = 0           # species being ridden
+	var ride_t: float = 0.0      # seconds of its stride
+	var stood: float = 0.0       # seconds since the last step
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +327,7 @@ func _ready() -> void:
 	add_child(_character_panel)
 	_character_panel.use_requested.connect(_use_from_list)
 	_character_panel.quests_requested.connect(func() -> void: _quest_ui.open())
+	_character_panel.pets_requested.connect(func() -> void: _pets_ui.open())
 
 	# Wire unified HUD hotbar → slot routing
 	if _hud_ui != null:
@@ -340,6 +345,8 @@ func _ready() -> void:
 	_craft_ui.work_requested.connect(_go_and_work)
 	_craft_ui.craft_requested.connect(func(skill: int, recipe: int, gem: int) -> void:
 		_go_and(_work_place(skill, false), func() -> void: Network.send_craft(recipe, gem)))
+	_pets_ui = PetsUI.new()
+	add_child(_pets_ui)
 	_market_ui = MarketUI.new()
 	add_child(_market_ui)
 	Network.on_skill_progress.connect(_on_skill_progress)
@@ -903,8 +910,10 @@ func set_char(c_idx: int, body: int, head: int, weapon: int, shield: int,
 	c.char_name = name_str
 	c.is_criminal = is_criminal
 	c.peaceful = peaceful
+	c.mount = Network.mounts.get(c_idx, 0)
 	var before := _chars.get(c_idx, null) as CharData
 	if before != null:   # a change of looks must not cut a swing short
+		c.ride_t = before.ride_t
 		c.swing = before.swing
 		c.swing_art = before.swing_art
 		c.work = before.work
@@ -1049,7 +1058,13 @@ func _tick_anims() -> void:
 
 ## Slide camera and NPC offsets toward their targets at MOVE_PX_PER_SEC.
 func _advance_movement(delta: float) -> void:
-	var step := MOVE_PX_PER_SEC * delta
+	for id in _chars:
+		var r: CharData = _chars[id]
+		if r.mount != 0:
+			r.stood = 0.0 if r.moving else r.stood + delta
+			r.ride_t = r.ride_t + delta if r.stood < 0.12 else 0.0
+	var me := _chars.get(_player_idx, null) as CharData
+	var step := _speed(me) * delta
 
 	# Camera: detect the transition "was moving → just arrived".
 	# cam_was_moving is evaluated after _handle_input may have set a new _cam_target,
@@ -1066,7 +1081,7 @@ func _advance_movement(delta: float) -> void:
 		var c: CharData = _chars[c_idx]
 		if not c.moving:
 			continue
-		c.move_offset = c.move_offset.move_toward(Vector2.ZERO, step)
+		c.move_offset = c.move_offset.move_toward(Vector2.ZERO, _speed(c) * delta)
 		if c.move_offset == Vector2.ZERO:
 			c.moving = false
 			_stop_walk_anims(c)
@@ -1078,6 +1093,13 @@ func _advance_movement(delta: float) -> void:
 		if c.move_offset == Vector2.ZERO:
 			c.moving = false
 			_stop_walk_anims(c)
+
+
+## Pixels per second on foot or in the saddle.
+func _speed(c: CharData) -> float:
+	if c == null or c.mount == 0:
+		return MOVE_PX_PER_SEC
+	return MOVE_PX_PER_SEC * (1.0 + float(GameData.pet_kind(c.mount).get("ride", {}).get("speed", 0)) / 100.0)
 
 
 func _finish_player_move() -> void:
@@ -1375,6 +1397,21 @@ func _person_entries(id: int) -> Array:
 			add.call("Attack", near.call(_attack.bind(id), 1), "bad", true)
 		add.call("Pickpocket", near.call(_on_context_pickpocket.bind(id), 1), "bad", true)
 		return out
+	if Network.owners.get(id, 0) != 0:
+		if id == Network.pet_id:
+			for i in Network.pets.size():
+				var pet: Dictionary = Network.pets[i]
+				if not pet["out"]:
+					continue
+				if GameData.pet_kind(pet["species"]).has("ride"):
+					add.call("Ride", near.call(Network.send_pet.bind(Network.Pet.RIDE, i), 2), "good")
+				add.call("Feed", Network.send_pet.bind(Network.Pet.FEED, i))
+				add.call("Follow me" if pet["stay"] else "Wait here", Network.send_pet.bind(Network.Pet.STAY, i))
+				add.call("Fight for me" if pet["peaceful"] else "Stay out of fights", Network.send_pet.bind(Network.Pet.PEACE, i))
+				add.call("Rename", _pets_ui.open.bind(i), "", true)
+				add.call("Send to rest", Network.send_pet.bind(Network.Pet.CALL, i), "", true)
+		add.call("Examine", _on_context_examine.bind(id))
+		return out
 	var talk: Callable = near.call(_on_context_talk.bind(id), 3)
 	var mark: String = _quest_indicators.get(id, "")
 	if not c.peaceful and flags & Network.NPC_QUESTS:      # the guard
@@ -1385,7 +1422,7 @@ func _person_entries(id: int) -> Array:
 	if not c.peaceful:
 		add.call("Attack", near.call(_attack.bind(id), 1), "bad")
 		if _tameable(c.char_name):
-			add.call("Tame", near.call(_on_context_skill.bind(18, c.tile_pos), 1))
+			add.call("Tame", near.call(_tame.bind(id), 2))
 		add.call("Examine", _on_context_examine.bind(id))
 		return out
 	if mark != "":
@@ -1402,6 +1439,17 @@ func _person_entries(id: int) -> Array:
 	if flags & ~3:       # pets have no pockets
 		add.call("Pickpocket", near.call(_on_context_skill.bind(13, c.tile_pos), 1), "bad", true)
 	return out
+
+
+## Animals wander, so look where it is by the time we get there.
+func _tame(id: int, tries := 4) -> void:
+	var c := _get_char(id)
+	if c == null:
+		return
+	if _tiles_apart(c.tile_pos, cam_tile) > 3 and tries > 0:
+		_go_and(c.tile_pos, _tame.bind(id, tries - 1), 2)
+	else:
+		_on_context_skill(18, c.tile_pos)
 
 
 func _open_shop(id: int) -> void:
@@ -1433,6 +1481,11 @@ func _about(id: int) -> String:
 	var flags: int = Network.npc_flags.get(id, 0)
 	if id < 10001:
 		return "An outlaw: anyone may attack." if c.is_criminal else "A fellow adventurer."
+	var boss: int = Network.owners.get(id, 0)
+	if boss != 0:
+		if id == Network.pet_id:
+			return "Yours. Press P for all your animals."
+		return "Yours, for a while." if boss == Network.local_char_id else "Belongs to %s." % _who(boss) if _get_char(boss) != null else "Somebody's companion."
 	if not c.peaceful and flags & Network.NPC_QUESTS:
 		return "Keeps the peace, and has work now and then."
 	if not c.peaceful:
@@ -1834,6 +1887,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif key.physical_keycode == KEY_H:
 		_drink_healing()
+	elif key.physical_keycode == KEY_P:
+		_pets_ui.toggle()
+		AudioManager.play_sound(SND_UI_CLICK)
 	elif key.physical_keycode == KEY_B:
 		_craft_ui.toggle()
 		AudioManager.play_sound(SND_UI_CLICK)
@@ -2445,7 +2501,8 @@ func _draw() -> void:
 		if p3_idx == _player_idx:
 			p3_col = Color(1.0, 0.95, 0.4, 1.0)
 		elif p3_is_npc:
-			p3_col = Color(0.96, 0.88, 0.70) if p3c.peaceful else Color(1.0, 0.62, 0.50)
+			p3_col = Color(0.55, 0.92, 0.70) if Network.owners.get(p3_idx, 0) == Network.local_char_id \
+					else Color(0.96, 0.88, 0.70) if p3c.peaceful else Color(1.0, 0.62, 0.50)
 		elif p3c.is_criminal:
 			p3_col = Color(1.0, 0.2, 0.2, 1.0)   # red for criminals
 		else:
@@ -2532,6 +2589,8 @@ func _draw() -> void:
 
 ## How far above its tile a character's name goes: just over the head.
 func _label_height(c: CharData) -> int:
+	if c.mount != 0:
+		return 42 - int(GameData.pet_kind(c.mount)["ride"]["seat"][_hidx(c.heading)][1])
 	var body := GameData.get_body(c.body_idx)
 	if not body.get("own_head", false):
 		return 42
@@ -2581,6 +2640,9 @@ func _draw_chars_at(map_tile: Vector2i, wx: int, wy: int) -> void:
 ## Every layer of a person is the same size and already hidden where the body is in front.
 func _draw_char(c: CharData, dx: int, dy: int) -> void:
 	var di := _hidx(c.heading)
+	if c.mount != 0:
+		_draw_rider(c, di, dx, dy)
+		return
 	var body_d := GameData.get_body(c.body_idx)
 	var hox: int = body_d.get("head_offset_x", 0)
 	var hoy: int = body_d.get("head_offset_y", 0)
@@ -2613,6 +2675,30 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 			_draw_work(c, dx, dy)
 	elif di < c.weapon_anims.size():
 		_draw_animator(c.weapon_anims[di] as GrhAnimator, dx, dy)
+
+
+const RIDER_CUT := 17    # the legs at the bottom of a person's picture; the mount's picture has its own
+
+## Somebody in the saddle: the animal, the upper half of the person, then whatever of
+## the animal and the legs is in front of them (tools/art/make_mounts.py).
+func _draw_rider(c: CharData, di: int, dx: int, dy: int) -> void:
+	var ride: Dictionary = GameData.pet_kind(c.mount)["ride"]
+	var frame := int(c.ride_t * _speed(c) / 15.0) % 8
+	_blit(GameData.get_grh_frame(int(ride["under"][di]), frame), dx, dy + int(ride["low"]), true)
+	var at := Vector2i(dx + int(ride["seat"][di][0]), dy + int(ride["seat"][di][1]))
+	var layers: Array = []
+	for anims in [c.body_anims, c.shield_anims, c.weapon_anims]:
+		layers.append((anims[di] as GrhAnimator).grh_index if di < anims.size() and anims[di] != null else 0)
+	layers.insert(1, GameData.get_head_grh(c.head_idx, di))
+	for grh in layers:
+		if grh <= 0:
+			continue
+		var fd: Dictionary = GameData.get_grh_frame(grh, 0).duplicate()
+		if int(fd.get("pixel_height", 0)) <= RIDER_CUT:
+			continue
+		fd["pixel_height"] = int(fd["pixel_height"]) - RIDER_CUT
+		_blit(fd, at.x, at.y - RIDER_CUT, true)
+	_blit(GameData.get_grh_frame(int(ride["over"][di]), frame), dx, dy + int(ride["low"]), true)
 
 
 ## Draw the weapon sweeping through an arc in front of the character.
@@ -3193,6 +3279,7 @@ func _on_net_set_char(char_id: int, body: int, head: int, weapon: int, shield: i
 			p.head_idx   = head
 			p.weapon_idx = weapon
 			p.shield_idx = shield
+			p.mount      = Network.mounts.get(char_id, 0)
 			p.heading    = heading
 			p.hp         = hp
 			p.max_hp     = max_hp

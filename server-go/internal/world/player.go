@@ -87,6 +87,9 @@ type Player struct {
 	disguiseTicks int
 
 	petID  int32 // tamed companion
+	Pets   []*db.PetData
+	mount  int // species being ridden, 0 = on foot
+	petFed time.Time
 	anchor *anchorPoint
 	zone   int // original map the player is on, see enterZone
 
@@ -242,6 +245,7 @@ func (p *Player) FromCharData(cd *db.CharData, connID uint64, instanceID int32, 
 	p.Karma = cd.Karma
 	p.MarriedTo = cd.MarriedTo
 	p.Craft, p.CraftChosen, p.Recipes = cd.Craft, cd.CraftChosen, cd.Recipes
+	p.Pets = cd.Pets
 	if p.Recipes == nil {
 		p.Recipes = map[int]bool{}
 	}
@@ -291,6 +295,7 @@ func (p *Player) ToCharData() *db.CharData {
 		Craft:          p.Craft,
 		CraftChosen:    p.CraftChosen,
 		Recipes:        p.Recipes,
+		Pets:           p.Pets,
 	}
 }
 
@@ -318,6 +323,8 @@ func (p *Player) buildSetCharNamed(name string) []byte {
 	w.WriteStr(name)
 	w.WriteU8(b2u(p.criminalTicks > 0))
 	w.WriteStr(p.ActiveTitle)
+	w.WriteI16(int16(p.mount))
+	w.WriteI32(0) // owner
 	return w.Bytes()
 }
 

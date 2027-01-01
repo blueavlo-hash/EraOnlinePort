@@ -101,6 +101,7 @@ signal on_prompt(skill: int, window_ms: int)
 signal on_craft_start(recipe: int, period_ms: int, width: int, centres: Array)
 signal on_craft_hit(blow: int, points: int)
 signal on_craft_book()
+signal on_pets()
 signal on_market_list(view: int, page: int, pages: int, rows: Array)
 signal on_market_box(rows: Array)
 signal on_market_price(info: Dictionary)
@@ -545,6 +546,43 @@ func send_salvage(slot: int) -> void:
 	var w := NetProtocol.PacketWriter.new()
 	w.write_u8(slot)
 	_send_auth(NetProtocol.MsgType.C_SALVAGE, w.get_bytes())
+
+
+## Orders for a pet; the numbers are the ones in server-go pets.go.
+enum Pet { CALL = 1, RIDE, STAY, PEACE, RENAME, FEED, LEAD, FREE }
+
+var pets: Array = []          # {species, name, level, xp, need, hp, max_hp, out, stay, peaceful, riding, down}
+var pet_room := 3
+var pet_id := 0               # the one at your side, 0 = none
+var mounts: Dictionary = {}   # char id -> species being ridden
+var owners: Dictionary = {}   # npc id -> whose pet it is
+
+
+func send_pet(command: int, which: int, text := "") -> void:
+	if state != State.CONNECTED:
+		return
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(command)
+	w.write_u8(which)
+	w.write_str(text)
+	_send_auth(NetProtocol.MsgType.C_PET, w.get_bytes())
+
+
+func _read_pets(r: NetProtocol.PacketReader) -> void:
+	pet_room = r.read_u8()
+	pet_id = r.read_i32()
+	pets = []
+	for _i in r.read_u8():
+		var p := {"species": r.read_u16(), "name": r.read_str(), "level": r.read_u8(), "xp": r.read_u16(), "need": r.read_u16(),
+				"hp": r.read_u16(), "max_hp": r.read_u16()}
+		var flags := r.read_u8()
+		p["out"] = flags & 1 != 0
+		p["stay"] = flags & 2 != 0
+		p["peaceful"] = flags & 4 != 0
+		p["riding"] = flags & 8 != 0
+		p["down"] = Time.get_ticks_msec() + r.read_u16() * 1000
+		pets.append(p)
+	on_pets.emit()
 
 
 ## Market requests; the numbers are the ones in server-go market.go.
@@ -1001,6 +1039,9 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var cname    := r.read_str()
 			var flags    := r.read_u8()  # 1 = criminal, 2 = not something to fight, see NPC_*
 			npc_flags[cid] = flags
+			r.read_str()   # title
+			mounts[cid] = r.read_i16()
+			owners[cid] = r.read_i32()
 			on_set_char.emit(cid, body, head, weapon, shield, cx, cy, heading, hp, max_hp, cname,
 					flags & 1 != 0, flags & 2 != 0)
 
@@ -1454,6 +1495,8 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			for _i in r.read_u16():
 				known_recipes[r.read_i16()] = true
 			on_craft_book.emit()
+		NetProtocol.MsgType.S_PETS:
+			_read_pets(r)
 		NetProtocol.MsgType.S_MARKET:
 			_read_market(r)
 		NetProtocol.MsgType.S_SWING:
