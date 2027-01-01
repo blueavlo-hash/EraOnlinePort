@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.42-alpha — Crafts and the Market",
+        "body": "Crafting is rebuilt: see yourself mine, saw, sew, fish and hammer, strike at the right moment for Fine, Superior and Masterwork gear, and press B for every recipe. Everyone can learn all crafts to 20, then you choose one, and the best items need parts from the others. Trade them at the new player market, at any banker: fixed prices, auctions and offers to buy."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.41-alpha — New People",
         "body": "Everyone has been redrawn: every outfit, face, weapon and shield now matches the new creatures. The yeti, the cyclops and the dragon are much bigger, and character creation shows a large preview."
     },
