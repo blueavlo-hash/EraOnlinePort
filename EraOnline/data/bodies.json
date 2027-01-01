@@ -1,5 +1,5 @@
 {
-  "count": 66,
+  "count": 69,
   "entries": {
     "1": {
       "walk": [
@@ -694,6 +694,42 @@
       ],
       "head_offset_x": 0,
       "head_offset_y": 0
+    },
+    "67": {
+      "walk": [
+        30032,
+        30033,
+        30034,
+        30035
+      ],
+      "head_offset_x": 0,
+      "head_offset_y": 0,
+      "own_head": true,
+      "low": 22
+    },
+    "68": {
+      "walk": [
+        30082,
+        30083,
+        30084,
+        30085
+      ],
+      "head_offset_x": 0,
+      "head_offset_y": 0,
+      "own_head": true,
+      "low": 22
+    },
+    "69": {
+      "walk": [
+        30132,
+        30133,
+        30134,
+        30135
+      ],
+      "head_offset_x": 0,
+      "head_offset_y": 0,
+      "own_head": true,
+      "low": 22
     }
   }
 }

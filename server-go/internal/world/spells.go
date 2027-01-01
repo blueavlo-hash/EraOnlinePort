@@ -378,6 +378,10 @@ func (w *World) castTeleport(p *Player) {
 		w.say(p, "You cannot teleport out of a duel.")
 		return
 	}
+	if w.realm.backs[p.charDBID] != nil {
+		w.say(p, "Not with a trade pack on your back.")
+		return
+	}
 	if p.anchor == nil {
 		p.anchor = &anchorPoint{p.MapID, p.X, p.Y}
 		w.say(p, "You anchor yourself here. Cast again to return.")

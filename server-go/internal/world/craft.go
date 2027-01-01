@@ -643,6 +643,7 @@ func (w *World) finishCraft(p *Player, c *craft, cw *craftWork) {
 	case c.skill == SkillCooking && made.Meal > 0:
 		w.onCookItem(p)
 	}
+	w.earnRenown(p, callTradesmen, 1+plan.ReqSkill/10)
 	xp := craftXP(plan.ReqSkill)
 	w.earn(p, c.skill, xp+xp*score/300, 12+plan.ReqSkill)
 }

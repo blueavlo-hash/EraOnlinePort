@@ -44,8 +44,10 @@ type NPC struct {
 
 	// Companions: tamed or summoned creatures.
 	OwnerID  int32
-	PetTicks int // ticks until it leaves
+	PetTicks int         // ticks until it leaves
 	pet      *db.PetData // set if it is one the owner keeps
+	wagon    *Wagon      // set if it is a wagon
+	war      *soldier    // set if it is a soldier (lands.go)
 
 	petFoe      int32 // the pet it has turned on
 	petFoeTicks int
@@ -102,10 +104,19 @@ func (n *NPC) BuildSetChar() []byte {
 	if n.OwnerID == 0 && !n.Def.Hostile && len(questsForNPCByName(n.Def.Name)) > 0 { // guards too
 		flags |= 32
 	}
+	if n.DefIndex == hawkerNPC || n.DefIndex == fenceNPC {
+		flags |= 128
+	}
+	if n.wagon != nil {
+		flags = 64
+	}
 	w.WriteU8(flags)
 	w.WriteStr("") // title
-	w.WriteI16(0)   // mount
+	w.WriteI16(0)  // mount
 	w.WriteI32(n.OwnerID)
+	w.WriteStr("") // faction
+	w.WriteU8(0)
+	w.WriteU8(0)
 	return w.Bytes()
 }
 

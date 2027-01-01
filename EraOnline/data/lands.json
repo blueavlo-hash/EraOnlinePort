@@ -1,0 +1,416 @@
+{
+ "lands": [
+  {
+   "id": "sheepfold",
+   "name": "Sheepfold",
+   "kind": "outpost",
+   "map": 68,
+   "x": 50,
+   "y": 45,
+   "level": 8,
+   "guards": 4,
+   "near": "greathill",
+   "goods": 152,
+   "amount": 24,
+   "gold": 40
+  },
+  {
+   "id": "mistwood",
+   "name": "Mistwood Camp",
+   "kind": "outpost",
+   "map": 119,
+   "x": 50,
+   "y": 50,
+   "level": 10,
+   "guards": 4,
+   "near": "woodhill",
+   "goods": 114,
+   "amount": 30,
+   "gold": 40
+  },
+  {
+   "id": "thornfield",
+   "name": "Thornfield",
+   "kind": "outpost",
+   "map": 69,
+   "x": 66,
+   "y": 70,
+   "level": 12,
+   "guards": 4,
+   "near": "angelmoor",
+   "goods": 114,
+   "amount": 36,
+   "gold": 45
+  },
+  {
+   "id": "oldquarry",
+   "name": "Old Quarry",
+   "kind": "outpost",
+   "map": 112,
+   "x": 54,
+   "y": 46,
+   "level": 14,
+   "guards": 4,
+   "near": "angelmoor",
+   "goods": 154,
+   "amount": 30,
+   "gold": 50
+  },
+  {
+   "id": "lakewatch",
+   "name": "Lakewatch",
+   "kind": "outpost",
+   "map": 44,
+   "x": 66,
+   "y": 42,
+   "level": 14,
+   "guards": 5,
+   "near": "angelmoor",
+   "goods": 117,
+   "amount": 20,
+   "gold": 60
+  },
+  {
+   "id": "greenfield",
+   "name": "Greenfield",
+   "kind": "outpost",
+   "map": 48,
+   "x": 26,
+   "y": 26,
+   "level": 12,
+   "guards": 4,
+   "near": "sandreach",
+   "goods": 151,
+   "amount": 18,
+   "gold": 50
+  },
+  {
+   "id": "sunwell",
+   "name": "The Sunwell",
+   "kind": "outpost",
+   "map": 57,
+   "x": 60,
+   "y": 32,
+   "level": 20,
+   "guards": 4,
+   "near": "sandreach",
+   "goods": 393,
+   "amount": 10,
+   "gold": 60
+  },
+  {
+   "id": "bonesand",
+   "name": "Bonesand Mine",
+   "kind": "outpost",
+   "map": 59,
+   "x": 36,
+   "y": 50,
+   "level": 22,
+   "guards": 5,
+   "near": "sandreach",
+   "goods": 336,
+   "amount": 30,
+   "gold": 65
+  },
+  {
+   "id": "whitepine",
+   "name": "Whitepine Camp",
+   "kind": "outpost",
+   "map": 105,
+   "x": 72,
+   "y": 68,
+   "level": 20,
+   "guards": 4,
+   "near": "darkroam",
+   "goods": 148,
+   "amount": 30,
+   "gold": 60
+  },
+  {
+   "id": "icevein",
+   "name": "Icevein Mine",
+   "kind": "outpost",
+   "map": 95,
+   "x": 48,
+   "y": 32,
+   "level": 24,
+   "guards": 5,
+   "near": "darkroam",
+   "goods": 153,
+   "amount": 14,
+   "gold": 70
+  },
+  {
+   "id": "frostwatch",
+   "name": "Frostwatch",
+   "kind": "outpost",
+   "map": 97,
+   "x": 48,
+   "y": 56,
+   "level": 26,
+   "guards": 6,
+   "near": "darkroam",
+   "goods": 394,
+   "amount": 8,
+   "gold": 80
+  },
+  {
+   "id": "longmeadow",
+   "name": "Long Meadow",
+   "kind": "outpost",
+   "map": 182,
+   "x": 50,
+   "y": 46,
+   "level": 24,
+   "guards": 5,
+   "near": "valenfall",
+   "goods": 151,
+   "amount": 24,
+   "gold": 70
+  },
+  {
+   "id": "valenwatch",
+   "name": "Valen Watch",
+   "kind": "outpost",
+   "map": 158,
+   "x": 52,
+   "y": 56,
+   "level": 28,
+   "guards": 6,
+   "near": "valenfall",
+   "goods": 391,
+   "amount": 24,
+   "gold": 80
+  },
+  {
+   "id": "cinderpit",
+   "name": "The Cinder Pit",
+   "kind": "outpost",
+   "map": 203,
+   "x": 36,
+   "y": 62,
+   "level": 32,
+   "guards": 6,
+   "near": "ashgate",
+   "goods": 153,
+   "amount": 20,
+   "gold": 90
+  },
+  {
+   "id": "ashwatch",
+   "name": "Ashwatch",
+   "kind": "outpost",
+   "map": 201,
+   "x": 40,
+   "y": 68,
+   "level": 34,
+   "guards": 7,
+   "near": "ashgate",
+   "goods": 344,
+   "amount": 6,
+   "gold": 100
+  },
+  {
+   "id": "blackstone",
+   "name": "Blackstone",
+   "kind": "outpost",
+   "map": 188,
+   "x": 58,
+   "y": 76,
+   "level": 36,
+   "guards": 7,
+   "near": "emberkeep",
+   "goods": 343,
+   "amount": 6,
+   "gold": 110
+  },
+  {
+   "id": "greathill",
+   "name": "GreatHill",
+   "kind": "town",
+   "map": 3,
+   "x": 49,
+   "y": 26,
+   "level": 16,
+   "guards": 6
+  },
+  {
+   "id": "woodhill",
+   "name": "WoodHill",
+   "kind": "town",
+   "map": 115,
+   "x": 34,
+   "y": 67,
+   "level": 18,
+   "guards": 6
+  },
+  {
+   "id": "angelmoor",
+   "name": "AngelMoor",
+   "kind": "town",
+   "map": 18,
+   "x": 37,
+   "y": 61,
+   "level": 20,
+   "guards": 7
+  },
+  {
+   "id": "sandreach",
+   "name": "Sandreach",
+   "kind": "town",
+   "map": 22,
+   "x": 59,
+   "y": 44,
+   "level": 26,
+   "guards": 7
+  },
+  {
+   "id": "darkroam",
+   "name": "DarkRoam",
+   "kind": "town",
+   "map": 140,
+   "x": 63,
+   "y": 55,
+   "level": 28,
+   "guards": 8
+  },
+  {
+   "id": "valenfall",
+   "name": "ValenFall",
+   "kind": "town",
+   "map": 169,
+   "x": 61,
+   "y": 58,
+   "level": 32,
+   "guards": 8
+  },
+  {
+   "id": "ashgate",
+   "name": "Ashgate",
+   "kind": "town",
+   "map": 206,
+   "x": 49,
+   "y": 42,
+   "level": 36,
+   "guards": 8
+  },
+  {
+   "id": "emberkeep",
+   "name": "Ember Keep",
+   "kind": "keep",
+   "map": 194,
+   "x": 78,
+   "y": 90,
+   "level": 42,
+   "guards": 10
+  }
+ ],
+ "depots": {
+  "castlefall": {
+   "name": "CastleFall",
+   "map": 81,
+   "x": 24,
+   "y": 46,
+   "wants": [
+    1,
+    3
+   ],
+   "makes": [
+    5
+   ]
+  },
+  "greathill": {
+   "name": "GreatHill",
+   "map": 3,
+   "x": 51,
+   "y": 43,
+   "wants": [
+    0,
+    4
+   ],
+   "makes": [
+    2,
+    3
+   ]
+  },
+  "woodhill": {
+   "name": "WoodHill",
+   "map": 115,
+   "x": 72,
+   "y": 72,
+   "wants": [
+    0,
+    2
+   ],
+   "makes": [
+    1
+   ]
+  },
+  "angelmoor": {
+   "name": "AngelMoor",
+   "map": 18,
+   "x": 57,
+   "y": 75,
+   "wants": [
+    5,
+    4
+   ],
+   "makes": [
+    1
+   ]
+  },
+  "sandreach": {
+   "name": "Sandreach",
+   "map": 22,
+   "x": 64,
+   "y": 43,
+   "wants": [
+    1,
+    3
+   ],
+   "makes": [
+    0
+   ]
+  },
+  "darkroam": {
+   "name": "DarkRoam",
+   "map": 140,
+   "x": 65,
+   "y": 50,
+   "wants": [
+    3,
+    2
+   ],
+   "makes": [
+    0
+   ]
+  },
+  "valenfall": {
+   "name": "ValenFall",
+   "map": 169,
+   "x": 66,
+   "y": 65,
+   "wants": [
+    5,
+    0
+   ],
+   "makes": [
+    4,
+    2
+   ]
+  },
+  "ashgate": {
+   "name": "Ashgate",
+   "map": 206,
+   "x": 50,
+   "y": 32,
+   "wants": [
+    4,
+    3
+   ],
+   "makes": [
+    5
+   ]
+  }
+ }
+}

@@ -226,6 +226,8 @@ func (w *World) mountUp(p *Player, pet *db.PetData) {
 		w.say(p, pet.Name+" is still recovering.")
 	case p.InCombat || p.InDuel:
 		w.say(p, "You cannot mount while fighting.")
+	case w.hauling(p):
+		w.say(p, "Not while you lead a wagon or carry a pack.")
 	case p.Spectating || p.CarriedByID != 0 || p.CarryingID != 0 || hasEffect(p, FXStun) || hasEffect(p, FXRoot):
 		w.say(p, "You cannot do that now.")
 	case pet.Out && npc != nil && npc.pet == pet && !near(p, npc.MapID, npc.X, npc.Y, 4):

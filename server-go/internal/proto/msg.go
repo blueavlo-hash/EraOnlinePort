@@ -207,6 +207,10 @@ const (
 
 	// Pets
 	MsgCPet  uint16 = 0x0590 // u8 command, u8 which, str text (world/pets.go)
+	// Factions, lands, wagons and robbery (world/realm.go)
+	MsgCRealm uint16 = 0x0610 // op:u8, a:str, b:str, n:i32, m:i32
+	MsgSRealm uint16 = 0x0611 // kind:u8, json:str
+
 	MsgSPets uint16 = 0x0591 // u8 room, i32 npc_id, u8 count, count×(u16 species, str name, u8 level, u16 xp, u16 need, u16 hp, u16 max, u8 flags, u16 down_secs)
 
 	// Faction
@@ -243,7 +247,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 8
+	ProtocolVersion  = 9
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)
@@ -278,6 +282,7 @@ var RateLimits = map[uint16]RateLimit{
 	MsgCChat:         {2, 5},
 	MsgCUseSkill:     {2, 4},
 	MsgCPet:          {3, 6},
+	MsgCRealm:        {4, 10},
 	MsgCWorkHit:      {5, 8},
 	MsgCCraft:        {2, 4},
 	MsgCChooseCraft:  {1, 2},

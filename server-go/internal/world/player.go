@@ -93,6 +93,11 @@ type Player struct {
 	anchor *anchorPoint
 	zone   int // original map the player is on, see enterZone
 
+	lastTown string // the town they were last in (lands.go)
+	tag      string // short name of their faction, and its colour
+	tagColor int
+	pack     bool // has a trade pack on their back
+
 	// What this player's client has been told about (see view.go).
 	seen      map[int32]bool
 	seenItems map[int16]bool
@@ -325,6 +330,9 @@ func (p *Player) buildSetCharNamed(name string) []byte {
 	w.WriteStr(p.ActiveTitle)
 	w.WriteI16(int16(p.mount))
 	w.WriteI32(0) // owner
+	w.WriteStr(p.tag)
+	w.WriteU8(uint8(p.tagColor))
+	w.WriteU8(b2u(p.pack))
 	return w.Bytes()
 }
 

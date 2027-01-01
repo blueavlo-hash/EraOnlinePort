@@ -99,6 +99,7 @@ type Config struct {
 // World is the single-goroutine world state machine.
 type World struct {
 	market      map[int64]*db.Listing
+	realm       realmState
 	lastListing int64
 
 	cfg      Config
@@ -185,12 +186,13 @@ type GroundItem struct {
 	Timeout  int       // world ticks until auto-despawn
 	Enchant  int       // pre-applied enchant level (0 = none); set on NPC rare drops
 	bed      *plantBed // where a plant grows, nil for dropped things
+	pack     *Pack     // a trade pack
 }
 
 // New creates a new World. Call Run() to start the game loop.
 func New(cfg Config, database *db.DB, gd *gamedata.GameData, log *slog.Logger) *World {
 	cfg.SpawnMap, cfg.SpawnX, cfg.SpawnY = gd.Place(cfg.SpawnMap, cfg.SpawnX, cfg.SpawnY)
-	return &World{
+	w := &World{
 		cfg:              cfg,
 		db:               database,
 		gameData:         gd,
@@ -214,6 +216,8 @@ func New(cfg Config, database *db.DB, gd *gamedata.GameData, log *slog.Logger) *
 		bossInstances:    make(map[int]int32),
 		tourneyScores:    make(map[int32]tourneyScore),
 	}
+	w.resetRealm()
+	return w
 }
 
 // Run starts the world loop. It blocks until ctx is cancelled and returns nil.
@@ -235,12 +239,16 @@ func (w *World) Run(ctx context.Context) error {
 	if err := w.openMarket(ctx); err != nil {
 		return err
 	}
+	if err := w.openRealm(ctx); err != nil {
+		return err
+	}
 
 	for {
 		select {
 		case <-ctx.Done():
 			w.log.Info("world loop shutting down — saving all players")
 			w.saveAll(context.Background())
+			w.keepWagons()
 			return nil
 
 		case msg := <-w.Inbox:
@@ -411,6 +419,8 @@ func (w *World) handleMsg(msg ClientMsg) {
 		w.handleReadSign(p, msg.Payload)
 	case proto.MsgCMarryPropose:
 		w.handleMarryPropose(p, msg.Payload)
+	case proto.MsgCRealm:
+		w.handleRealm(p, msg.Payload)
 	case proto.MsgCPet:
 		w.handlePet(p, msg.Payload)
 	case proto.MsgCMarryRespond:
@@ -458,6 +468,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	}
 
 	w.refreshGear(p)
+	w.wearColors(p)
 
 	// Send their full stat set.
 	w.sendTo(p, proto.MsgSStats, p.BuildStats())
@@ -513,6 +524,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	w.sendCraftBook(p)
 	w.sendPets(p)
 	w.greetFromMarket(p)
+	w.realmJoin(p)
 
 	// Daily login streak.
 	w.checkDailyLogin(p)
@@ -552,6 +564,7 @@ func (w *World) handleLeave(connID uint64) {
 	w.cancelTrade(p, "The other player has left.")
 	w.notePet(p)
 	w.removePets(p)
+	w.realmLeave(p)
 	delete(w.pendingTrades, p.InstanceID)
 	// Remove any pending challenge or proposal from this player.
 	delete(w.pendingDuels, p.InstanceID)
@@ -654,6 +667,11 @@ func (w *World) tick(timeIncPerTick float64) {
 	w.tickWorldEvent(deltaSec)
 	w.tickTourney(deltaSec)
 	w.tickMarket()
+	if w.regenTicks%4 == 0 { // once a second
+		w.tickLands()
+		w.tickWagons()
+		w.tickHoldups()
+	}
 
 	// Social systems.
 	w.tickDuels(deltaSec)
@@ -705,6 +723,8 @@ func (w *World) playerDied(p *Player, killerName string) {
 	w.cancelDuel(p)
 	w.releaseCarry(p)
 	p.mount = 0
+	home := w.homeLand(p)
+	w.loseLoad(p)
 	w.notePet(p)
 	w.removePets(p)
 	w.clearEffects(p)
@@ -740,6 +760,10 @@ func (w *World) playerDied(p *Player, killerName string) {
 
 	w.hideEntity(p.InstanceID)
 	p.MapID, p.X, p.Y = w.cfg.SpawnMap, w.cfg.SpawnX, w.cfg.SpawnY
+	if home != nil {
+		p.MapID, p.X, p.Y = home.mapID, home.x, home.y
+		w.say(p, "You wake at "+home.def.Name+".")
+	}
 	p.HP, p.MP, p.Stamina = p.MaxHP, p.MaxMP, p.MaxStamina
 	if p.Hunger < 50 {
 		p.Hunger = 50
@@ -862,6 +886,10 @@ func (w *World) saveAll(ctx context.Context) {
 			w.log.Error("autosave failed", "char", p.CharName, "err", err)
 		}
 	}
+	for id := range w.realm.wagons {
+		w.realm.wagonDirt[id] = true
+	}
+	w.keep()
 }
 
 // PlayerCount returns the current number of players in the world.

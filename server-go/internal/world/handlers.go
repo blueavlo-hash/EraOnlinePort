@@ -65,6 +65,8 @@ func (w *World) handleChatCommand(p *Player, msg string) {
 			wr.WriteStr(arg)
 			return wr.Bytes()
 		}())
+	case "/f":
+		w.factionSay(p, arg)
 	case "/divorce":
 		if p.MarriedTo == "" {
 			w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("You are not married."))
@@ -137,6 +139,10 @@ func (w *World) handlePickup(p *Player, payload []byte) {
 		return
 	}
 
+	if gi.pack != nil {
+		w.pickPack(p, gi)
+		return
+	}
 	if obj := w.gameData.GetObject(gi.ObjIndex); obj != nil && obj.ObjType == objTypeCoins {
 		p.Gold += gi.Amount
 		w.say(p, fmt.Sprintf("You pick up %d gold.", gi.Amount))

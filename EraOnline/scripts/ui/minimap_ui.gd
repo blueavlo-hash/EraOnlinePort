@@ -149,6 +149,16 @@ func _draw_big_map() -> void:
 	_big_map.draw_rect(frame.grow(2), C_BORDER)
 	_big_map.draw_rect(frame, C_PANEL)
 	_big_map.draw_texture_rect(_world_tex, rect, false)
+	_named.clear()
+	for l: Dictionary in Network.lands:
+		_banner(_big_map, rect.position + Vector2(int(l["x"]), int(l["y"])) * scale, l, true)
+	var g: Dictionary = Network.wagon
+	if g.get("has", false) and g.has("x") and GameData.is_world(int(g["map"])):
+		var w := rect.position + Vector2(int(g["x"]), int(g["y"])) * scale
+		_big_map.draw_rect(Rect2(w - Vector2(5, 4), Vector2(10, 8)), Color.BLACK)
+		_big_map.draw_rect(Rect2(w - Vector2(4, 3), Vector2(8, 6)), Color(0.95, 0.75, 0.45))
+		_big_map.draw_string_outline(ThemeDB.fallback_font, w + Vector2(8, 5), "your wagon", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color.BLACK)
+		_big_map.draw_string(ThemeDB.fallback_font, w + Vector2(8, 5), "your wagon", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.95, 0.85, 0.65))
 	for m in _world.quest_marks():
 		var q := rect.position + Vector2(m[1]) * scale
 		_diamond(_big_map, q, 7.0)
@@ -347,10 +357,43 @@ func _draw_dots() -> void:
 		)
 
 
+	if _in_world:
+		for l: Dictionary in Network.lands:
+			var at := (Vector2(int(l["x"]), int(l["y"])) - corner) * scale
+			if Rect2(8, 12, MAP_PX - 16, MAP_PX - 16).has_point(at):
+				_banner(_dots_layer, at, l, false)
 	# Where the quests lead, on the edge if it is further than the map shows.
 	if _in_world:
 		for m in _world.quest_marks():
 			_diamond(_dots_layer, ((Vector2(m[1]) - corner) * scale).clamp(Vector2(6, 6), Vector2(MAP_PX - 6, MAP_PX - 6)), 5.0)
+
+
+## A little flag in the holder's colour.
+func _banner(on: Control, at: Vector2, l: Dictionary, named: bool) -> void:
+	var col: Color = RealmUI.COLORS[int(l["color"]) if int(l["holder"]) > 0 else 12 if l["kind"] != "outpost" else 9]
+	var big := 1.0 if l["kind"] == "outpost" else 1.4
+	on.draw_line(at, at + Vector2(0, -13) * big, Color.BLACK, 3.0)
+	on.draw_rect(Rect2(at + Vector2(0, -14) * big, Vector2(11, 8) * big), Color.BLACK)
+	on.draw_rect(Rect2(at + Vector2(1, -13) * big, Vector2(9, 6) * big), col.lightened(0.12))
+	if not named:
+		return
+	var hot: bool = l["by"] != ""
+	var size := 11 if l["kind"] == "outpost" else 13
+	var text: String = l["name"] + (" <%s>" % l["tag"] if l["tag"] != "" else "") + (" under siege" if hot and int(l["siege"]) < 0 else "")
+	# A name that would lie across another goes above its banner.
+	var wide := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var lies := Rect2(at + Vector2(-wide * 0.5, 0), Vector2(wide, size))
+	var up := 0.0
+	if _named.any(func(o: Rect2) -> bool: return o.intersects(lies)):
+		up = -31.0
+		lies.position.y += up
+	_named.append(lies)
+	at.y += up
+	on.draw_string_outline(ThemeDB.fallback_font, at + Vector2(-60, 12), text, HORIZONTAL_ALIGNMENT_CENTER, 120, size, 4, Color.BLACK)
+	on.draw_string(ThemeDB.fallback_font, at + Vector2(-60, 12), text, HORIZONTAL_ALIGNMENT_CENTER, 120, size, Color(1, 0.5, 0.4) if hot else Color(0.95, 0.9, 0.78))
+
+
+var _named: Array[Rect2] = []        # where names already lie on the map
 
 
 func _diamond(on: Control, at: Vector2, r: float) -> void:

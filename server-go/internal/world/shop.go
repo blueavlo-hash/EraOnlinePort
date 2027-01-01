@@ -153,6 +153,7 @@ func (w *World) handleBuy(p *Player, payload []byte) {
 
 	p.Gold -= totalCost
 	w.trainMerchant(p, totalCost)
+	w.toll(p, totalCost, "Shops")
 	w.sendBuyResult(p, true, "")
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
 	w.sendTo(p, proto.MsgSStats, p.BuildStats())

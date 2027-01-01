@@ -217,6 +217,13 @@ func (w *World) tickNPC(npc *NPC, dt float64) {
 		return
 	}
 	rooted := npc.Effects.has(FXRoot)
+	if npc.wagon != nil {
+		return
+	}
+	if npc.war != nil {
+		w.tickSoldier(npc, rooted)
+		return
+	}
 	if npc.OwnerID != 0 {
 		w.tickPet(npc, rooted)
 		return
@@ -441,6 +448,10 @@ func (w *World) npcDied(killer *Player, npc *NPC) {
 		w.petBeaten(npc)
 		return
 	}
+	if npc.wagon != nil {
+		w.wagonBroken(npc, killer)
+		return
+	}
 	w.vacate(npc)
 	npc.Dead = true
 	npc.RespawnTicks = npcRespawn
@@ -468,6 +479,9 @@ func (w *World) npcDied(killer *Player, npc *NPC) {
 	}
 	if npc.IsBoss || npc.IsEventNPC {
 		delete(w.npcs, npc.InstanceID)
+	}
+	if npc.war != nil {
+		w.soldierDied(npc, killer)
 	}
 
 	// A corpse is only a picture; anything else listed there is a real drop.

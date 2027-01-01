@@ -1,5 +1,5 @@
 {
-  "count": 451,
+  "count": 452,
   "entries": {
     "1": {
       "name": "trace of a dead element",
@@ -14213,6 +14213,34 @@
       "pet": 524,
       "shop_max": 600,
       "about": "Use it to make the animal yours. Needs Animal Taming 40."
+    },
+    "453": {
+      "name": "trade pack",
+      "category": "Trade",
+      "grh_index": 29930,
+      "obj_type": 63,
+      "value": "0",
+      "pickable": 0,
+      "sellable": 0,
+      "food": 0,
+      "level": 0,
+      "spell_type": 0,
+      "make_item": 0,
+      "need_planks": 0,
+      "need_folded_cloth": 0,
+      "need_steel": 0,
+      "skill": 0,
+      "min_hit": 0,
+      "max_hit": 0,
+      "min_hp": 0,
+      "max_hp": 0,
+      "def": 0,
+      "clothing_type": 0,
+      "handle_rain": 0,
+      "shield_anim": 0,
+      "weapon_anim": 0,
+      "class_forbid": [],
+      "about": "Sell it to a trade factor in another town."
     }
   }
 }

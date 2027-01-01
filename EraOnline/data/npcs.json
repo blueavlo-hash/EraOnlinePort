@@ -1,5 +1,5 @@
 {
-  "count": 279,
+  "count": 281,
   "entries": {
     "1": {
       "name": "a peasant",
@@ -17488,6 +17488,62 @@
           "equipped": 0
         }
       ]
+    },
+    "537": {
+      "name": "a trade factor",
+      "desc": "",
+      "hail": "",
+      "head": 13,
+      "body": 22,
+      "heading": 3,
+      "movement": 1,
+      "npc_type": 200,
+      "weapon_anim": 2,
+      "shield_anim": 2,
+      "hostile": 0,
+      "attackable": 0,
+      "tameable": 0,
+      "death_obj": 0,
+      "npc_number": 537,
+      "level": 0,
+      "give_exp": 0,
+      "give_gld": 0,
+      "loot_chance": 0,
+      "max_hp": 0,
+      "min_hp": 0,
+      "max_hit": 0,
+      "min_hit": 0,
+      "def": 0,
+      "category": "Trade",
+      "inventory": []
+    },
+    "538": {
+      "name": "a fence",
+      "desc": "",
+      "hail": "",
+      "head": 32,
+      "body": 38,
+      "heading": 3,
+      "movement": 1,
+      "npc_type": 200,
+      "weapon_anim": 2,
+      "shield_anim": 2,
+      "hostile": 0,
+      "attackable": 0,
+      "tameable": 0,
+      "death_obj": 0,
+      "npc_number": 538,
+      "level": 0,
+      "give_exp": 0,
+      "give_gld": 0,
+      "loot_chance": 0,
+      "max_hp": 0,
+      "min_hp": 0,
+      "max_hit": 0,
+      "min_hit": 0,
+      "def": 0,
+      "category": "Trade",
+      "inventory": []
     }
   }
 }

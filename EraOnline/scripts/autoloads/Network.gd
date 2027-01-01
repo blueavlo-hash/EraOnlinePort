@@ -129,6 +129,7 @@ signal on_sign_remove(x: int, y: int)
 signal on_sign_content(text: String, placed_by: String)
 var npc_flags: Dictionary = {}      # character id -> the flags byte of S_SET_CHAR
 
+signal on_realm(kind: int)
 signal on_marry_request(from_id: int, from_name: String)
 signal on_marry_result(result: int, spouse_name: String)   # 1=married,2=divorced
 signal on_spectate_state(spectating: bool)
@@ -142,6 +143,8 @@ const NPC_VENDOR  := 4
 const NPC_BANKER  := 8
 const NPC_TRAINER := 16
 const NPC_QUESTS  := 32
+const NPC_WAGON   := 64
+const NPC_FACTOR  := 128    # trade factors and fences
 const DEFAULT_PORT      : int   = 6969
 const PING_INTERVAL     : float = 5.0
 const TIMEOUT_SECS      : float = 30.0
@@ -566,6 +569,55 @@ func send_pet(command: int, which: int, text := "") -> void:
 	w.write_u8(which)
 	w.write_str(text)
 	_send_auth(NetProtocol.MsgType.C_PET, w.get_bytes())
+
+
+## Factions, lands and wagons; the numbers are the ones in server-go realm.go.
+## First what we ask for, then the kinds of answers.
+enum Realm { VIEW = 1, FOUND, INVITE, JOIN, LEAVE, KICK, RANK, DEPOSIT, WITHDRAW, RISE, WAR, PEACE, ALLY, MOTTO, REFUSE,
+	COLLECT = 31, GUARDS, SIEGE, HOUR,
+	WAGON = 50, BUY_WAGON, HITCH, LOAD, TAKE, PACK, SELL_PACKS, PACK_UP, PACK_DOWN, PACK_DROP, REPAIR, PRY, OPEN_PACK, SELL_WAGON, DEPOT,
+	ROB = 80, ANSWER,
+	FACTION = 1, LANDS, WAGON_INFO, DEPOT_INFO, HOLDUP, INVITED, NOTE }
+
+var realm: Dictionary = {}        # mine, invite, all
+var lands: Array = []
+var wagon: Dictionary = {"has": false}
+var depot: Dictionary = {}
+var holdup: Dictionary = {}
+var realm_note: Dictionary = {}
+var tags: Dictionary = {}         # player id -> [short name of their faction, its colour]
+var packs: Dictionary = {}        # player id -> true with a trade pack on their back
+
+
+func send_realm(op: int, a := "", b := "", n := 0, m := 0) -> void:
+	if state != State.CONNECTED:
+		return
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(op)
+	w.write_str(a)
+	w.write_str(b)
+	w.write_i32(n)
+	w.write_i32(m)
+	_send_auth(NetProtocol.MsgType.C_REALM, w.get_bytes())
+
+
+func _read_realm(r: NetProtocol.PacketReader) -> void:
+	var kind := r.read_u8()
+	var got: Variant = JSON.parse_string(r.read_str())
+	match kind:
+		Realm.FACTION: realm = got
+		Realm.LANDS: lands = got
+		Realm.WAGON_INFO: wagon = got
+		Realm.DEPOT_INFO: depot = got
+		Realm.HOLDUP: holdup = got
+		Realm.NOTE: realm_note = got
+	on_realm.emit(kind)
+
+
+## Whether fighting between us and another faction has begun.
+func at_war(tag: String) -> bool:
+	return tag != "" and realm.get("all", []).any(func(o: Dictionary) -> bool:
+		return o["tag"] == tag and int(o["war"]) > 0 and int(o["soon"]) == 0)
 
 
 func _read_pets(r: NetProtocol.PacketReader) -> void:
@@ -1042,8 +1094,10 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			r.read_str()   # title
 			mounts[cid] = r.read_i16()
 			owners[cid] = r.read_i32()
+			tags[cid] = [r.read_str(), r.read_u8()]
+			packs[cid] = r.read_u8() != 0
 			on_set_char.emit(cid, body, head, weapon, shield, cx, cy, heading, hp, max_hp, cname,
-					flags & 1 != 0, flags & 2 != 0)
+					flags & 1 != 0, flags & (2 | NPC_WAGON) != 0)
 
 		NetProtocol.MsgType.S_REMOVE_CHAR:
 			on_remove_char.emit(r.read_i32())
@@ -1495,6 +1549,8 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			for _i in r.read_u16():
 				known_recipes[r.read_i16()] = true
 			on_craft_book.emit()
+		NetProtocol.MsgType.S_REALM:
+			_read_realm(r)
 		NetProtocol.MsgType.S_PETS:
 			_read_pets(r)
 		NetProtocol.MsgType.S_MARKET:

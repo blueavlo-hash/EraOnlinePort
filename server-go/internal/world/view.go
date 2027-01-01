@@ -90,6 +90,9 @@ func (w *World) showMove(e entity) {
 
 // showLooks resends e's appearance to everyone who can see it, itself included.
 func (w *World) showLooks(e entity) {
+	if p, ok := e.(*Player); ok {
+		w.wearColors(p)
+	}
 	id := e.entityID()
 	for _, p := range w.players {
 		if p.InstanceID == id || p.seen[id] {

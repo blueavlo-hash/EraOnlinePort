@@ -93,6 +93,7 @@ func (w *World) tryMove(p *Player, dir uint8) {
 	p.X, p.Y = nx, ny
 	w.sneak(p)
 	w.showMove(p)
+	w.pullWagon(p, oldX, oldY)
 	w.lookAround(p)
 
 	// If carrying someone, drag them along.
@@ -108,6 +109,7 @@ func (w *World) tryMove(p *Player, dir uint8) {
 func (w *World) enterZone(p *Player) {
 	if m := w.gameData.Zone(p.MapID, p.X, p.Y); m != nil && m.ID != p.zone {
 		p.zone = m.ID
+		w.enterTown(p)
 		w.onExploreMap(p, m.ID)
 	}
 }
@@ -261,6 +263,7 @@ func (w *World) handleUnstuck(p *Player) {
 		}
 	}
 	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Teleporting to spawn..."))
+	w.loseLoad(p)
 	w.warpPlayer(p, w.cfg.SpawnMap, w.cfg.SpawnX, w.cfg.SpawnY)
 }
 

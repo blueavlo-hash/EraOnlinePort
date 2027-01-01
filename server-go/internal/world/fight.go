@@ -126,6 +126,12 @@ func (w *World) whyNotAttack(p, target *Player) string {
 	if target.InDuel {
 		return target.CharName + " is in a duel."
 	}
+	if w.friends(w.realm.memberOf[p.charDBID], w.realm.memberOf[target.charDBID]) {
+		return "They fight on your side."
+	}
+	if w.fighting(p, target) {
+		return ""
+	}
 	if m := w.gameData.GetMap(p.MapID); m == nil || w.pkFree(p.MapID, p.X, p.Y) || w.pkFree(target.MapID, target.X, target.Y) {
 		return "Players cannot be attacked here."
 	}
@@ -133,6 +139,12 @@ func (w *World) whyNotAttack(p, target *Player) string {
 }
 
 func (w *World) whyNotAttackNPC(p *Player, npc *NPC) string {
+	if npc.wagon != nil {
+		return w.whyNotAttackWagon(p, npc.wagon)
+	}
+	if npc.war != nil && npc.war.side > 0 && w.friends(npc.war.side, w.realm.memberOf[p.charDBID]) {
+		return "They fight on your side."
+	}
 	if npc.OwnerID == p.InstanceID {
 		return "That is your own companion."
 	}
@@ -387,7 +399,7 @@ func (w *World) strikeNPC(p *Player, npc *NPC, a attackStats, mult float64, ab *
 // ended a duel.
 func (w *World) strikePlayer(p, target *Player, a attackStats, mult float64, ab *gamedata.AbilityData, sure bool) bool {
 	duel := duelling(p, target)
-	if !duel && target.criminalTicks == 0 {
+	if !duel && target.criminalTicks == 0 && !w.openFoes(p, target) {
 		w.markCriminal(p, criminalTicks)
 	}
 	d := w.defenceOf(target)
@@ -488,8 +500,9 @@ func (w *World) playerKilled(killer, victim *Player) {
 		w.checkAchievements(killer, "bounties_collected", 1)
 		victim.Bounty = 0
 	}
-	if victim.criminalTicks > 0 {
-		return // killing a criminal is not a crime
+	w.warKill(killer, victim)
+	if victim.criminalTicks > 0 || w.openFoes(killer, victim) {
+		return // killing a criminal is not a crime, and nor is war
 	}
 	w.markCriminal(killer, murdererTicks)
 	killer.Bounty += 200
@@ -512,6 +525,14 @@ func (w *World) hurtNPC(by *Player, npc *NPC, dmg int) bool {
 	if npc.HP == 0 {
 		w.npcDied(by, npc)
 		return true
+	}
+	if npc.wagon != nil {
+		w.wagonHit(npc.wagon, by)
+		return false
+	}
+	if npc.war != nil && by != nil {
+		w.soldierHurt(npc, by)
+		return false
 	}
 	w.provoke(npc, by)
 	return false

@@ -97,6 +97,10 @@ var _death_screen: DeathScreenUI = null
 # Bank UI
 var _bank_ui: BankUI = null
 var _pets_ui: PetsUI = null
+var _realm_ui: RealmUI = null
+var _wagon_ui: WagonUI = null
+var _place_label: Label = null       # the name of the place just entered
+var _place_in := ""
 # Trade UI
 var _trade_ui: TradeUI = null
 # Quest UI
@@ -162,7 +166,8 @@ var _tint := Color.WHITE             # what _blit colours pictures with
 ##   aoe ring:   {type="aoe",   center, timer, max_timer, max_r, color}
 ##   flash:      {type="flash", center, timer, max_timer, color}
 ##   chain:      {type="chain", points, timer, max_timer, color}
-var _spell_effects: Array = []
+var _fx := SpellFX.new()
+var _cast_by := 0                  # who cast last
 
 ## NPC id of the last shop we requested, so _on_shop_list can forward it.
 var _last_shop_npc_id: int = 0
@@ -234,6 +239,7 @@ class CharData:
 	var mount: int = 0           # species being ridden
 	var ride_t: float = 0.0      # seconds of its stride
 	var stood: float = 0.0       # seconds since the last step
+	var pack := false            # a trade pack on the back
 
 
 # ---------------------------------------------------------------------------
@@ -328,6 +334,8 @@ func _ready() -> void:
 	_character_panel.use_requested.connect(_use_from_list)
 	_character_panel.quests_requested.connect(func() -> void: _quest_ui.open())
 	_character_panel.pets_requested.connect(func() -> void: _pets_ui.open())
+	_character_panel.faction_requested.connect(func() -> void: _realm_ui.open())
+	_character_panel.wagon_requested.connect(func() -> void: _wagon_ui.open())
 
 	# Wire unified HUD hotbar → slot routing
 	if _hud_ui != null:
@@ -347,6 +355,10 @@ func _ready() -> void:
 		_go_and(_work_place(skill, false), func() -> void: Network.send_craft(recipe, gem)))
 	_pets_ui = PetsUI.new()
 	add_child(_pets_ui)
+	_realm_ui = RealmUI.new()
+	add_child(_realm_ui)
+	_wagon_ui = WagonUI.new()
+	add_child(_wagon_ui)
 	_market_ui = MarketUI.new()
 	add_child(_market_ui)
 	Network.on_skill_progress.connect(_on_skill_progress)
@@ -363,6 +375,9 @@ func _ready() -> void:
 	add_child(_level_up_ui)
 	Network.on_xp_gain.connect(_on_net_xp_gain)
 	Network.on_level_up.connect(_on_net_level_up)
+	Network.on_realm.connect(func(_kind: int) -> void:
+		if _chars.has(_player_idx):
+			(_chars[_player_idx] as CharData).pack = Network.wagon.has("back"))
 
 	# Pause / ESC menu (layer 20 — topmost)
 	_pause_menu = PauseMenuUI.new()
@@ -416,6 +431,14 @@ func _ready() -> void:
 
 	# Day/night lighting — dark overlay on layer 5 (above world=0, below HUD=10).
 	# This guarantees the HUD is never dimmed regardless of Godot API version.
+	_fx.place = _fx_place
+	_fx.overlay().z_index = 1
+	add_child(_fx.overlay())
+	var glow := CanvasLayer.new()      # above the dark of night
+	glow.layer = 6
+	glow.follow_viewport_enabled = true
+	add_child(glow)
+	glow.add_child(_fx)
 	_night_layer = CanvasLayer.new()
 	_night_layer.layer = 5
 	add_child(_night_layer)
@@ -516,7 +539,7 @@ func _load_map_at(map_id: int, spawn: Vector2i) -> void:
 	if is_inside_tree():
 		_camera.position = _cam_pixel  # sync Camera2D immediately
 	_world_floaters.clear()
-	_spell_effects.clear()
+	_fx.clear()
 	_neighbor_tiles.clear()
 	_neighbor_ids.clear()
 	# Pre-seed reverse neighbor: the map we just left renders behind us.
@@ -531,6 +554,7 @@ func _load_map_at(map_id: int, spawn: Vector2i) -> void:
 
 	# Player placeholder — preserves appearance; overwritten by _on_net_set_char in online mode.
 	_chars[_player_idx] = _make_char(prev_body, prev_head, prev_wpn, prev_shd, cam_tile, prev_head_v)
+	(_chars[_player_idx] as CharData).pack = Network.wagon.has("back")
 
 	if Network.state != Network.State.CONNECTED:
 		# Offline / debug mode only — online NPCs come from server via S_SET_CHAR.
@@ -911,6 +935,7 @@ func set_char(c_idx: int, body: int, head: int, weapon: int, shield: int,
 	c.is_criminal = is_criminal
 	c.peaceful = peaceful
 	c.mount = Network.mounts.get(c_idx, 0)
+	c.pack = Network.packs.get(c_idx, false)
 	var before := _chars.get(c_idx, null) as CharData
 	if before != null:   # a change of looks must not cut a swing short
 		c.ride_t = before.ride_t
@@ -1007,12 +1032,7 @@ func _process(delta: float) -> void:
 				_corpses.remove_at(i)
 		queue_redraw()
 
-	# Tick spell visual effects
-	if _spell_effects.size() > 0:
-		for i in range(_spell_effects.size() - 1, -1, -1):
-			_spell_effects[i]["timer"] -= delta
-			if _spell_effects[i]["timer"] <= 0.0:
-				_spell_effects.remove_at(i)
+	if _fx.busy():
 		queue_redraw()
 
 	# Drunk camera tilt + green overlay — fades as sobriety returns
@@ -1095,10 +1115,60 @@ func _advance_movement(delta: float) -> void:
 			_stop_walk_anims(c)
 
 
+const WAGON_PACE := [0.88, 0.80, 0.75]     # handcart, farm wagon, covered wagon
+
+
+func _is_wagon(c: CharData) -> bool:
+	return c.body_idx >= 67 and c.body_idx <= 69
+
+
+func _land_at(tile: Vector2i, reach := 0) -> Dictionary:
+	for l: Dictionary in Network.lands:
+		if int(l["map"]) == cur_map_id and _tiles_apart(tile, Vector2i(int(l["x"]), int(l["y"]))) <= (int(l["r"]) if reach == 0 else reach):
+			return l
+	return {}
+
+
+## Says where we are when we come to a place that can be held.
+func _note_place() -> void:
+	var l := _land_at(cam_tile)
+	var id: String = l.get("id", "")
+	if id == _place_in:
+		return
+	_place_in = id
+	if id == "":
+		return
+	if _place_label == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 9
+		add_child(layer)
+		_place_label = UIKit.label("", 26, UIKit.GOLD)
+		_place_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_place_label.offset_top = 92
+		_place_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_place_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_place_label.add_theme_constant_override("outline_size", 7)
+		_place_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_place_label)
+	_place_label.text = "%s\nheld by %s" % [l["name"], l["who"]]
+	_place_label.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_place_label, "modulate:a", 1.0, 0.5)
+	tw.tween_interval(2.6)
+	tw.tween_property(_place_label, "modulate:a", 0.0, 1.0)
+
+
 ## Pixels per second on foot or in the saddle.
 func _speed(c: CharData) -> float:
-	if c == null or c.mount == 0:
+	if c == null:
 		return MOVE_PX_PER_SEC
+	if c.mount == 0:
+		var load := 0.8 if c.pack else 1.0
+		if _is_wagon(c):
+			load = WAGON_PACE[c.body_idx - 67]
+		elif c == _chars.get(_player_idx, null) and Network.wagon.get("hitched", false):
+			load = minf(load, WAGON_PACE[int(Network.wagon["kind"])])
+		return MOVE_PX_PER_SEC * load
 	return MOVE_PX_PER_SEC * (1.0 + float(GameData.pet_kind(c.mount).get("ride", {}).get("speed", 0)) / 100.0)
 
 
@@ -1107,6 +1177,7 @@ func _finish_player_move() -> void:
 	if p == null:
 		return
 	p.moving = false
+	_note_place()
 	# Do NOT reset animation here — let it run continuously while walking.
 	# _handle_input will stop and reset it when the player releases all keys.
 
@@ -1347,6 +1418,16 @@ func _open_menu(tile: Vector2i, at: Vector2, who := 0) -> void:
 		groups.append({"title": "", "items": all.filter(func(e: Dictionary) -> bool: return not e.get("more", false))})
 		groups.append({"title": "Other", "items": all.filter(func(e: Dictionary) -> bool: return e.get("more", false))})
 
+	var land := _land_at(tile, 1)
+	if not land.is_empty():
+		var at_banner := [{"text": "About " + land["name"], "do": _realm_ui.open.bind("Lands")}]
+		if int(land["stock"]) > 0:
+			at_banner.append({"text": "Collect what it has made", "tone": "good", "do": _go_and.bind(tile, Network.send_realm.bind(Network.Realm.COLLECT, land["id"]), 3)})
+		groups.append({"title": "Banner, held by " + land["who"] if who != 0 else "", "items": at_banner})
+		if who == 0:
+			title = land["name"]
+			under = "Held by %s." % land["who"]
+
 	var items := []
 	for id in _items_near(tile, 1).slice(0, 5):
 		items.append({"text": "Pick up " + _item_text(_ground_items[id]), "do": _take.bind(id)})
@@ -1365,7 +1446,7 @@ func _open_menu(tile: Vector2i, at: Vector2, who := 0) -> void:
 			others.append({"text": _who(id) + " ...", "do": _open_menu.bind(tile, at, id)})
 	groups.append({"title": "Also here", "items": others})
 
-	if who == 0 and items.is_empty():
+	if who == 0 and items.is_empty() and land.is_empty():
 		title = "You" if tile == cam_tile else "Here"
 		if work.is_empty():
 			under = "%d, %d" % [tile.x, tile.y]
@@ -1390,12 +1471,31 @@ func _person_entries(id: int) -> Array:
 		if _carries(45):
 			add.call("Bandage", near.call(_on_context_skill.bind(23, c.tile_pos), 1), "good")
 		add.call("Challenge to a duel", near.call(_on_context_duel.bind(id), 2))
+		var mine: Dictionary = Network.realm.get("mine", {})
+		if not mine.is_empty() and int(mine["rank"]) >= 2 and Network.tags.get(id, ["", 0])[0] == "":
+			add.call("Invite to %s" % mine["name"], near.call(Network.send_realm.bind(Network.Realm.INVITE, "", "", id), 3), "good")
 		add.call("Examine", _on_context_examine.bind(id))
 		add.call("Carry", near.call(_on_context_carry.bind(id), 1), "", true)
 		add.call("Propose marriage", near.call(_on_context_marry.bind(id), 1), "", true)
 		if not c.is_criminal:
 			add.call("Attack", near.call(_attack.bind(id), 1), "bad", true)
 		add.call("Pickpocket", near.call(_on_context_pickpocket.bind(id), 1), "bad", true)
+		add.call("Hold up for 100 gold", near.call(Network.send_realm.bind(Network.Realm.ROB, "", "", id, 100), 2), "bad", true)
+		add.call("Hold up for a fortune", near.call(Network.send_realm.bind(Network.Realm.ROB, "", "", id, 1000000), 2), "bad", true)
+		return out
+	if flags & Network.NPC_WAGON:
+		if id == int(Network.wagon.get("id", 0)):
+			add.call("Open it", near.call(func() -> void: _wagon_ui.open(), 3))
+			if not Network.wagon.get("broken", false):
+				add.call("Leave it here" if Network.wagon["hitched"] else "Lead it", near.call(Network.send_realm.bind(Network.Realm.HITCH), 3), "good")
+		else:
+			add.call("Examine", _on_context_examine.bind(id))
+			add.call("Steal a pack", near.call(Network.send_realm.bind(Network.Realm.PRY, "", "", id), 1), "bad", true)
+			add.call("Attack the wagon", near.call(_attack.bind(id), 1), "bad", true)
+		return out
+	if flags & Network.NPC_FACTOR:
+		add.call("Trade packs and wagons", near.call(Network.send_realm.bind(Network.Realm.DEPOT), 2))
+		add.call("Examine", _on_context_examine.bind(id))
 		return out
 	if Network.owners.get(id, 0) != 0:
 		if id == Network.pet_id:
@@ -1480,7 +1580,15 @@ func _about(id: int) -> String:
 	var c := _get_char(id)
 	var flags: int = Network.npc_flags.get(id, 0)
 	if id < 10001:
+		var tag: String = Network.tags.get(id, ["", 0])[0]
+		for o: Dictionary in Network.realm.get("all", []):
+			if tag != "" and o["tag"] == tag:
+				return "%s of %s.%s%s" % [o["tier"], o["name"], " An outlaw." if c.is_criminal else "", " You are at war." if Network.at_war(tag) else ""]
 		return "An outlaw: anyone may attack." if c.is_criminal else "A fellow adventurer."
+	if flags & Network.NPC_WAGON:
+		return "Yours. Press J to see what is on it." if id == int(Network.wagon.get("id", 0)) else "Robbing it makes you an outlaw."
+	if flags & Network.NPC_FACTOR:
+		return "Deals in trade packs, and asks few questions." if c.char_name.contains("fence") else "Buys trade packs from other towns, and sells wagons."
 	var boss: int = Network.owners.get(id, 0)
 	if boss != 0:
 		if id == Network.pet_id:
@@ -1890,6 +1998,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_P:
 		_pets_ui.toggle()
 		AudioManager.play_sound(SND_UI_CLICK)
+	elif key.physical_keycode == KEY_G:
+		_realm_ui.toggle()
+		AudioManager.play_sound(SND_UI_CLICK)
+	elif key.physical_keycode == KEY_J:
+		_wagon_ui.toggle()
+		AudioManager.play_sound(SND_UI_CLICK)
 	elif key.physical_keycode == KEY_B:
 		_craft_ui.toggle()
 		AudioManager.play_sound(SND_UI_CLICK)
@@ -2128,7 +2242,7 @@ func _walkable(tile: Vector2i) -> bool:
 		if idx == _player_idx:
 			continue
 		var c = _chars[idx]
-		if c.tile_pos == tile:
+		if c.tile_pos == tile and not _is_wagon(c):
 			return false
 	return true
 
@@ -2149,6 +2263,11 @@ func _draw() -> void:
 			things.get_or_add(on, []).append(gi)
 	for corpse in _corpses:
 		bodies.get_or_add(Vector2i(corpse["x"], corpse["y"]), []).append(corpse)
+	var flags := {}           # tile -> picture of a banner
+	for l: Dictionary in Network.lands:
+		if int(l["map"]) == cur_map_id:
+			var cloth := int(l["color"]) if int(l["holder"]) > 0 else 12 if l["kind"] != "outpost" else 9
+			flags[Vector2i(int(l["x"]), int(l["y"]))] = 30200 + cloth * 10 + int(Time.get_ticks_msec() / 130.0) % 6
 	draw_rect(Rect2(_cam_pixel - Vector2(30, 30) * TILE, Vector2(60, 60) * TILE), Color.BLACK)
 
 	# Derive visible tile range from smooth camera pixel position
@@ -2199,6 +2318,7 @@ func _draw() -> void:
 		_draw_neighbor_layer2(_neighbor_tiles["west"],  -100 * TILE, 0)
 	if _neighbor_tiles.has("east"):
 		_draw_neighbor_layer2(_neighbor_tiles["east"],   100 * TILE, 0)
+	_fx.paint_ground(self)
 	for ty in range(min_y, max_y + 1):
 		for tx in range(min_x, max_x + 1):
 			var t: Dictionary = _tiles.get("%d,%d" % [ty, tx], {})
@@ -2228,6 +2348,8 @@ func _draw() -> void:
 			if things.has(Vector2i(tx, ty)):
 				_draw_things(things[Vector2i(tx, ty)], wx, wy)
 
+			if flags.has(Vector2i(tx, ty)):
+				_draw_grh(flags[Vector2i(tx, ty)], wx, wy, true)
 			# Characters at this tile (head, body, shield, weapon)
 			_draw_chars_at(Vector2i(tx, ty), wx, wy)
 
@@ -2259,8 +2381,7 @@ func _draw() -> void:
 	if _aoe_aim_spell > 0:
 		var sp: Dictionary  = GameData.get_spell(_aoe_aim_spell)
 		var radius: int     = sp.get("aoe_radius", 3)
-		var col: Color      = _SPELL_COLORS.get(sp.get("effect_type", "aoe_burst"),
-				Color(1.0, 0.5, 0.1))
+		var col: Color = SpellFX.look(_aoe_aim_spell)[1].lightened(0.2)
 		# Get mouse tile in world space
 		var vp_sz: Vector2  = get_viewport().get_visible_rect().size
 		var zm: float       = _camera.zoom.x if _camera != null else 2.0
@@ -2269,205 +2390,13 @@ func _draw() -> void:
 		var mt: Vector2i    = Vector2i((wp / TILE).floor())
 		var center: Vector2 = Vector2(mt.x * TILE + 16, mt.y * TILE + 16)
 		var pulse: float    = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
-		draw_arc(center, float(radius) * TILE + 8.0, 0.0, TAU, 32,
-				Color(col.r, col.g, col.b, pulse), 2.5)
-		draw_circle(center, 6.0, Color(col.r, col.g, col.b, pulse * 0.8))
+		_fx.rune(self, center, float(radius) * TILE + 16.0, Color(col, pulse), Time.get_ticks_msec() * 0.0008)
 		draw_string(ThemeDB.fallback_font,
 				Vector2(center.x - 40, center.y - float(radius) * TILE - 16),
 				sp.get("name", "Spell"), HORIZONTAL_ALIGNMENT_CENTER, 80, 11,
 				Color(col.r, col.g, col.b, pulse))
 
 	_draw_bits()
-
-	# --- Spell visual effects ---
-	for fx in _spell_effects:
-		var t: float    = fx["timer"]
-		var mt: float   = fx["max_timer"]
-		var frac: float = clampf(t / mt, 0.0, 1.0)   # 1.0→0.0 over lifetime
-		var alpha: float = frac
-		var c: Color    = fx["color"]
-		match fx["type"]:
-			"proj":
-				# Bolt with trailing glow circles
-				var pos: Vector2 = fx["from"].lerp(fx["to"], 1.0 - frac)
-				for i in range(6):
-					var trail_t: float = float(i) / 6.0
-					var tp: Vector2 = fx["from"].lerp(pos, trail_t)
-					var ta: float = alpha * (1.0 - trail_t) * 0.55
-					draw_circle(tp, maxf(1.5, 4.0 - trail_t * 2.5), Color(c.r, c.g, c.b, ta))
-				draw_circle(pos, 5.5, Color(c.r, c.g, c.b, alpha))
-				draw_circle(pos, 3.5, Color(1.0, 1.0, 1.0, alpha * 0.9))
-			"aoe_burst":
-				var ctr: Vector2  = fx["center"]
-				var max_r: float  = fx["max_r"]
-				var r: float      = max_r * (1.0 - frac)
-				var r2: float     = r * 0.60
-				var r3: float     = max_r * (1.0 - frac * 0.5)
-				# Three expanding rings
-				draw_arc(ctr, r,  0.0, TAU, 64, Color(c.r, c.g, c.b, alpha),       3.0)
-				draw_arc(ctr, r2, 0.0, TAU, 48, Color(c.r, c.g, c.b, alpha * 0.7), 2.0)
-				draw_arc(ctr, r3, 0.0, TAU, 40, Color(c.r, c.g, c.b, alpha * 0.35),1.5)
-				# Radiating spokes
-				for i in range(10):
-					var angle: float = (TAU * i) / 10.0
-					var dir := Vector2(cos(angle), sin(angle))
-					draw_line(ctr, ctr + dir * r, Color(c.r, c.g, c.b, alpha * 0.80), 2.0)
-				# Bright center flash
-				draw_circle(ctr, r * 0.15 + 4.0, Color(c.r, c.g, c.b, alpha * 0.6))
-			"nova":
-				var ctr: Vector2  = fx["center"]
-				var max_r: float  = fx["max_r"]
-				var r: float      = max_r * (1.0 - frac)
-				var spike_n := 20
-				# Jagged spike polygon
-				var pts: PackedVector2Array = PackedVector2Array()
-				for i in range(spike_n * 2):
-					var angle: float = (TAU * i) / (spike_n * 2)
-					var rad: float   = r * (1.18 if (i % 2) == 0 else 0.88)
-					pts.append(ctr + Vector2(cos(angle), sin(angle)) * rad)
-				draw_polygon(pts, PackedColorArray([Color(c.r, c.g, c.b, alpha * 0.28)]))
-				draw_polyline(pts, Color(c.r, c.g, c.b, alpha), 1.8)
-				pts.append(pts[0])
-				# Smooth outer ring
-				draw_arc(ctr, r, 0.0, TAU, 96, Color(c.r, c.g, c.b, alpha), 2.5)
-				draw_arc(ctr, r * 0.55, 0.0, TAU, 64, Color(c.r, c.g, c.b, alpha * 0.6), 1.8)
-			"chain":
-				var chain_pts: Array = fx["points"]
-				for pi in range(chain_pts.size() - 1):
-					var p1: Vector2 = chain_pts[pi]
-					var p2: Vector2 = chain_pts[pi + 1]
-					var dir: Vector2 = (p2 - p1).normalized()
-					var perp: Vector2 = Vector2(-dir.y, dir.x)
-					# Zigzag midpoints
-					var seg: PackedVector2Array = PackedVector2Array()
-					seg.append(p1)
-					for j in range(1, 4):
-						var mid: Vector2 = p1.lerp(p2, float(j) / 4.0)
-						mid += perp * ((randf() - 0.5) * 8.0)
-						seg.append(mid)
-					seg.append(p2)
-					draw_polyline(seg, Color(c.r, c.g, c.b, alpha), 3.0)
-					draw_polyline(seg, Color(1.0, 1.0, 1.0, alpha * 0.6), 1.5)
-					# Branch
-					if seg.size() > 2:
-						var branch_end: Vector2 = seg[2] + Vector2(randf() - 0.5, randf() - 0.5).normalized() * 22.0
-						draw_line(seg[2], branch_end, Color(c.r, c.g, c.b, alpha * 0.55), 1.5)
-			"status_fx":
-				var ctr: Vector2 = fx["center"]
-				var spin: float  = Time.get_ticks_msec() * 0.004
-				var pulse: float = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.007)
-				# Pulsing center glow
-				draw_circle(ctr, 7.0 * pulse, Color(c.r, c.g, c.b, alpha * 0.9))
-				# Three orbiting dots
-				for i in range(3):
-					var phase: float  = spin + (TAU * i) / 3.0
-					var orb: Vector2  = ctr + Vector2(cos(phase), sin(phase)) * 36.0
-					var op: float     = 0.75 + 0.25 * sin(spin * 2.0 + phase)
-					draw_circle(orb, 4.5 * op, Color(c.r, c.g, c.b, alpha * op))
-					draw_circle(orb, 2.5 * op, Color(1.0, 1.0, 1.0, alpha * op * 0.7))
-				draw_arc(ctr, 36.0, 0.0, TAU, 32, Color(c.r, c.g, c.b, alpha * 0.35), 1.5)
-			"heal_fx":
-				var ctr: Vector2   = fx["center"]
-				var age: float     = mt - t
-				var part_n := 10
-				for i in range(part_n):
-					var spawn_t: float = (float(i) / part_n) * mt * 0.6
-					var a2: float      = age - spawn_t
-					if a2 < 0.0:
-						continue
-					var af: float  = clampf(a2 / (mt - spawn_t), 0.0, 1.0)
-					var drift_x    = sin(a2 * 3.0 + i * 1.7) * 14.0
-					var pp: Vector2 = ctr + Vector2(drift_x, -72.0 * af)
-					var pa: float  = alpha * (1.0 - af) * 0.95
-					draw_circle(pp, maxf(1.0, 5.5 * (1.0 - af * 0.5)), Color(c.r, c.g, c.b, pa))
-					draw_circle(pp, maxf(1.0, 3.0 * (1.0 - af * 0.5)), Color(1.0, 1.0, 1.0, pa * 0.7))
-				# Swirling center
-				var spin2: float = Time.get_ticks_msec() * 0.005
-				for i in range(4):
-					var a3: float = spin2 + (TAU * i / 4.0)
-					var sp: Vector2 = ctr + Vector2(cos(a3), sin(a3)) * 18.0
-					draw_circle(sp, 3.2, Color(c.r, c.g, c.b, alpha * 0.7))
-			"drain_fx":
-				var part_n := 14
-				for i in range(part_n):
-					var phase: float = frac + float(i) / part_n
-					if phase > 1.0: phase -= 1.0
-					var pp: Vector2  = fx["from"].lerp(fx["to"], 1.0 - phase)
-					var dev_ang: float = atan2(fx["to"].y - fx["from"].y, fx["to"].x - fx["from"].x) + PI * 0.5
-					pp += Vector2(cos(dev_ang), sin(dev_ang)) * sin(phase * TAU) * 9.0
-					var pa: float    = alpha * sin(phase * PI)
-					draw_circle(pp, 4.0, Color(c.r, c.g, c.b, pa))
-					draw_circle(pp, 2.5, Color(1.0, 0.8, 1.0, pa * 0.8))
-			"push_fx":
-				var ctr: Vector2    = fx["center"]
-				var expand: float   = 110.0 * (1.0 - frac)
-				for i in range(14):
-					var angle: float = (TAU * i) / 14.0
-					var dir := Vector2(cos(angle), sin(angle))
-					var inner: Vector2 = ctr + dir * expand * 0.2
-					var outer: Vector2 = ctr + dir * expand
-					draw_line(inner, outer, Color(c.r, c.g, c.b, alpha), 2.5)
-				draw_circle(ctr, 9.0, Color(c.r, c.g, c.b, alpha * 0.75))
-				draw_arc(ctr, 9.0, 0.0, TAU, 18, Color(1.0, 1.0, 1.0, alpha), 2.0)
-			"shimmer_fx":
-				var ctr: Vector2 = fx["center"]
-				var spin3: float = Time.get_ticks_msec() * 0.003
-				for i in range(9):
-					var angle: float = (TAU * i) / 9.0 + spin3
-					var dist: float  = 22.0 + 16.0 * sin(float(i) * 1.3)
-					var sp: Vector2  = ctr + Vector2(cos(angle), sin(angle)) * dist
-					var tw: float    = abs(sin(spin3 * 2.0 + float(i)))
-					draw_circle(sp, 3.5 * tw + 1.0, Color(c.r, c.g, c.b, alpha * tw))
-					draw_circle(sp, (3.5 * tw + 1.0) * 0.5, Color(1.0, 1.0, 1.0, alpha * tw * 0.7))
-				draw_circle(ctr, 6.0, Color(c.r, c.g, c.b, alpha * 0.6))
-			"summon_fx":
-				var ctr: Vector2 = fx["center"]
-				var rot: float   = Time.get_ticks_msec() * 0.004 * (1.0 + (1.0 - frac) * 2.0)
-				# Wavy concentric rings (3)
-				for ring_i in range(3):
-					var rr: float = 22.0 + ring_i * 18.0
-					var ring_pts: PackedVector2Array = PackedVector2Array()
-					for j in range(64):
-						var ang: float = (TAU * j) / 64.0
-						var wave: float = sin(ang * 3.0 + rot) * 3.5
-						ring_pts.append(ctr + Vector2(cos(ang), sin(ang)) * (rr + wave))
-					draw_polyline(ring_pts, Color(c.r, c.g, c.b, alpha * (1.0 - ring_i * 0.28)), 2.0)
-				# Orbiting dots
-				for i in range(10):
-					var phase: float = rot * 0.7 + (TAU * i) / 10.0
-					var orb: Vector2 = ctr + Vector2(cos(phase), sin(phase)) * 42.0
-					var op: float    = 0.65 + 0.35 * sin(rot + phase)
-					draw_circle(orb, 3.5 * op, Color(c.r, c.g, c.b, alpha * op))
-					draw_circle(orb, 2.0 * op, Color(1.0, 1.0, 1.0, alpha * op * 0.6))
-			"portal_fx":
-				var ctr: Vector2   = fx["center"]
-				var tgt_r: float   = fx.get("target_r", 80.0)
-				var phase_f: float = 1.0 - (t / mt)
-				var cur_r: float
-				if phase_f < 0.25:
-					cur_r = tgt_r * (phase_f / 0.25)
-				else:
-					cur_r = tgt_r * (0.93 + 0.07 * sin((phase_f - 0.25) * TAU * 2.5))
-				draw_arc(ctr, cur_r, 0.0, TAU, 128, Color(c.r, c.g, c.b, alpha),       3.5)
-				draw_arc(ctr, cur_r * 0.93, 0.0, TAU, 112, Color(c.r, c.g, c.b, alpha * 0.7), 2.0)
-				draw_arc(ctr, cur_r * 0.65, 0.0, TAU, 80,  Color(c.r, c.g, c.b, alpha * 0.4), 1.5)
-				draw_circle(ctr, cur_r * 0.55, Color(c.r, c.g, c.b, alpha * 0.08))
-				# Cardinal sparkles
-				var spin4: float = Time.get_ticks_msec() * 0.005
-				for i in range(4):
-					var ang: float = (TAU * i) / 4.0 + spin4
-					var sp: Vector2 = ctr + Vector2(cos(ang), sin(ang)) * (cur_r + 12.0)
-					var sp2: float  = 0.55 + 0.45 * sin(spin4 * 3.0 + ang)
-					draw_circle(sp, 3.0 * sp2, Color(1.0, 1.0, 1.0, alpha * sp2))
-			"hit_flash":
-				var ctr: Vector2   = fx["center"]
-				var fs: float      = fx.get("flash_size", 22.0)
-				draw_circle(ctr, fs, Color(c.r, c.g, c.b, alpha * 0.75))
-				draw_circle(ctr, fs * 0.65, Color(1.0, 1.0, 1.0, alpha))
-				var ring_r: float  = fs * (1.0 - frac * 0.6)
-				draw_arc(ctr, ring_r, 0.0, TAU, 24, Color(c.r, c.g, c.b, alpha), 2.5)
-				var ring_r2: float = fs * 0.55 * (1.0 - frac * 0.6)
-				draw_arc(ctr, ring_r2, 0.0, TAU, 18, Color(1.0, 1.0, 1.0, alpha * 0.5), 1.5)
 
 	# --- Pass 3: Name labels and HP bars above all visible characters ---
 	# Drawn last so they appear on top of all tile/sprite content.
@@ -2507,11 +2436,14 @@ func _draw() -> void:
 			p3_col = Color(1.0, 0.2, 0.2, 1.0)   # red for criminals
 		else:
 			p3_col = Color(1.0, 1.0, 1.0, 1.0)
+		var p3_tag: Array = Network.tags.get(Network.local_char_id if p3_idx == _player_idx else p3_idx, ["", 0])
+		if p3_tag[0] != "" and p3_idx != _player_idx and Network.at_war(p3_tag[0]):
+			p3_col = Color(1.0, 0.45, 0.3)
 		var p3_ly: int = p3y - _label_height(p3c)
 		if p3_idx != _player_idx and p3c.max_hp > 0 and p3c.hp < p3c.max_hp:
 			var p3_frac := clampf(float(p3c.hp) / float(p3c.max_hp), 0.0, 1.0)
 			var p3_bx: int = p3x - p3_bar_w / 2 + 16
-			var p3_by: int = p3_ly - p3_bar_h - 3
+			var p3_by: int = p3_ly + 3
 			draw_rect(Rect2(float(p3_bx - 1), float(p3_by - 1), float(p3_bar_w + 2), float(p3_bar_h + 2)), Color(0.0, 0.0, 0.0, 0.75))
 			draw_rect(Rect2(float(p3_bx), float(p3_by), float(p3_bar_w), float(p3_bar_h)), Color(0.30, 0.02, 0.02, 0.95))
 			var p3_fc: Color
@@ -2522,6 +2454,15 @@ func _draw() -> void:
 			draw_rect(Rect2(float(p3_bx), float(p3_by), float(p3_bar_w) * p3_frac, float(p3_bar_h)), p3_fc)
 		var p3_nw: float = p3_font.get_string_size(p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz).x
 		var p3_nx: int = p3x + 16 - int(p3_nw * 0.5)
+		if p3_tag[0] != "":
+			var p3_t := "<%s> " % p3_tag[0]
+			var p3_tw := p3_font.get_string_size(p3_t, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz).x
+			p3_nx -= int(p3_tw * 0.5)
+			var p3_tc: Color = RealmUI.COLORS[int(p3_tag[1]) % 12]
+			p3_tc = p3_tc.lightened(0.45 if p3_tc.get_luminance() < 0.3 else 0.15)
+			draw_string_outline(p3_font, Vector2(p3_nx, p3_ly), p3_t, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, 3, Color(0, 0, 0, 0.8))
+			draw_string(p3_font, Vector2(p3_nx, p3_ly), p3_t, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, p3_tc)
+			p3_nx += int(p3_tw)
 		draw_string_outline(p3_font, Vector2(float(p3_nx), float(p3_ly)), p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, 3, Color(0.0, 0.0, 0.0, 0.8))
 		draw_string(p3_font, Vector2(float(p3_nx), float(p3_ly)), p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, p3_col)
 		# Draw "WANTED" indicator above other players with bounties
@@ -2562,7 +2503,7 @@ func _draw() -> void:
 		if p3c.max_hp > 0 and p3c.hp < p3c.max_hp:
 			var p3_frac := clampf(float(p3c.hp) / float(p3c.max_hp), 0.0, 1.0)
 			var p3_bx: int = p3x - p3_bar_w / 2 + 16
-			var p3_by: int = p3_ly - p3_bar_h - 3
+			var p3_by: int = p3_ly + 3
 			draw_rect(Rect2(float(p3_bx - 1), float(p3_by - 1), float(p3_bar_w + 2), float(p3_bar_h + 2)), Color(0.0, 0.0, 0.0, 0.75))
 			draw_rect(Rect2(float(p3_bx), float(p3_by), float(p3_bar_w), float(p3_bar_h)), Color(0.30, 0.02, 0.02, 0.95))
 			var p3_fc: Color
@@ -2595,7 +2536,7 @@ func _label_height(c: CharData) -> int:
 	if not body.get("own_head", false):
 		return 42
 	var walk: Array = body.get("walk", [0, 0, 0, 0])
-	return maxi(14, int(GameData.get_grh_frame(walk[2], 0).get("pixel_height", 0)) - 26)
+	return maxi(14, int(GameData.get_grh_frame(walk[2], 0).get("pixel_height", 0)) - 26 - int(body.get("low", 0)))
 
 
 func _draw_chars_at(map_tile: Vector2i, wx: int, wy: int) -> void:
@@ -2661,8 +2602,12 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 
 	# Animals and monsters are drawn whole, head included
 	var hgrh := 0 if body_d.get("own_head", false) else GameData.get_head_grh(c.head_idx, di)
+	if c.pack and di == 2:
+		_draw_pack(di, dx, dy)
 	if di < c.body_anims.size():
-		_draw_animator(c.body_anims[di] as GrhAnimator, dx, dy)
+		_draw_animator(c.body_anims[di] as GrhAnimator, dx, dy + int(body_d.get("low", 0)))
+	if c.pack and di != 2:
+		_draw_pack(di, dx, dy)
 	if hgrh > 0:
 		_draw_grh(hgrh, dx + hox, dy + hoy, true)
 	if di < c.shield_anims.size():
@@ -2675,6 +2620,11 @@ func _draw_char(c: CharData, dx: int, dy: int) -> void:
 			_draw_work(c, dx, dy)
 	elif di < c.weapon_anims.size():
 		_draw_animator(c.weapon_anims[di] as GrhAnimator, dx, dy)
+
+
+## The trade pack on somebody's back.
+func _draw_pack(di: int, dx: int, dy: int) -> void:
+	_draw_grh(29931 + di, dx + [0, -9, 0, 9][di], dy + [-9, -8, -13, -8][di], true)
 
 
 const RIDER_CUT := 17    # the legs at the bottom of a person's picture; the mount's picture has its own
@@ -3044,19 +2994,6 @@ func _draw_work(c: CharData, dx: int, dy: int) -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(dx + 10, y), "!", HORIZONTAL_ALIGNMENT_CENTER, 12, 22, Color(1.0, 0.85, 0.25))
 
 
-func _draw_hp_bar(c: CharData, wx: int, wy: int) -> void:
-	if c.max_hp <= 0:
-		return
-	var frac := clampf(float(c.hp) / float(c.max_hp), 0.0, 1.0)
-	const BAR_W := 28
-	const BAR_H := 4
-	var bx := wx - BAR_W / 2 + 16
-	var by := wy - 28
-	draw_rect(Rect2(float(bx - 1), float(by - 1), float(BAR_W + 2), float(BAR_H + 2)), Color(0.0, 0.0, 0.0, 0.75))
-	draw_rect(Rect2(float(bx), float(by), float(BAR_W), float(BAR_H)), Color(0.18, 0.02, 0.02, 0.95))
-	draw_rect(Rect2(float(bx), float(by), float(BAR_W) * frac, float(BAR_H)), Color(0.88, 0.12, 0.12, 1.0))
-
-
 ## Draw a selection bracket under the keyboard-targeted entity.
 func _draw_target_bracket(wx: int, wy: int) -> void:
 	const S := 6; const T := 2  # bracket size, thickness
@@ -3280,6 +3217,7 @@ func _on_net_set_char(char_id: int, body: int, head: int, weapon: int, shield: i
 			p.weapon_idx = weapon
 			p.shield_idx = shield
 			p.mount      = Network.mounts.get(char_id, 0)
+			p.pack       = Network.wagon.has("back")
 			p.heading    = heading
 			p.hp         = hp
 			p.max_hp     = max_hp
@@ -3446,6 +3384,7 @@ func _on_net_xp_gain(amount: int) -> void:
 func _on_net_level_up(new_level: int) -> void:
 	if _level_up_ui != null:
 		_level_up_ui.show_level_up(new_level)
+	_fx.rise(Network.local_char_id)
 
 
 ## Connection dropped unexpectedly — return to main menu.
@@ -3528,7 +3467,7 @@ func _cycle_target() -> void:
 		if cid == _player_idx:
 			continue
 		var c: CharData = _chars[cid]
-		if not c.active:
+		if not c.active or c.peaceful or Network.owners.get(cid, 0) == Network.local_char_id:
 			continue
 		candidates.append(cid)
 	for nid in _map_npcs:
@@ -3865,22 +3804,6 @@ func _on_net_corpse(x: int, y: int, grh_index: int, body: int, head: int) -> voi
 # ---------------------------------------------------------------------------
 # Spell FX colors by effect_type
 # ---------------------------------------------------------------------------
-const _SPELL_COLORS: Dictionary = {
-	"projectile": Color(0.35, 0.70, 1.00),   # cyan-blue bolt
-	"aoe_burst":  Color(1.00, 0.45, 0.10),   # orange-red fire
-	"nova":       Color(0.55, 0.92, 1.00),   # frost blue
-	"chain":      Color(1.00, 0.95, 0.20),   # yellow lightning
-	"status":     Color(0.75, 0.10, 0.95),   # bright purple
-	"heal":       Color(0.20, 0.92, 0.38),   # green
-	"drain":      Color(0.90, 0.20, 0.90),   # magenta-purple
-	"push":       Color(0.92, 0.92, 1.00),   # near-white
-	"shimmer":    Color(1.00, 0.80, 0.10),   # gold
-	"summon":     Color(0.50, 0.20, 0.90),   # deep purple
-	"portal":     Color(0.15, 0.90, 0.75),   # teal
-	"warp":       Color(0.15, 0.90, 0.75),   # teal (alias for portal)
-	"hit":        Color(1.00, 0.30, 0.10),   # red-orange
-}
-
 func _entity_world_pos(entity_id: int) -> Vector2:
 	## Returns the center pixel position of a char/NPC by their ID.
 	## Returns Vector2.ZERO if not found.
@@ -3895,106 +3818,36 @@ func _entity_world_pos(entity_id: int) -> Vector2:
 	return Vector2.ZERO
 
 
-func _spell_color(spell_id: int) -> Color:
-	var sp: Dictionary = GameData.get_spell(spell_id)
-	var et: String = sp.get("effect_type", "hit")
-	return _SPELL_COLORS.get(et, Color(0.5, 0.5, 1.0))
+## Where somebody is standing at this moment, between tiles too.
+func _fx_place(id: int) -> Vector2:
+	if id == Network.local_char_id or id == _player_idx:
+		return _cam_pixel + Vector2(16, 16)
+	var c := _chars.get(id, _map_npcs.get(id, null)) as CharData
+	return _entity_world_pos(id) if c == null else Vector2(c.tile_pos) * TILE + Vector2(16, 16) + c.move_offset
 
 
 func _on_spell_cast_fx(caster_id: int, spell_id: int, target_id: int, tx: int, ty: int) -> void:
 	var sp: Dictionary = GameData.get_spell(spell_id)
-	var et: String     = sp.get("effect_type", "hit")
-	var col: Color     = _SPELL_COLORS.get(et, Color(0.5, 0.5, 1.0))
-	var from_pos: Vector2 = _entity_world_pos(caster_id)
-	var aoe_r: float = float(sp.get("aoe_radius", 3)) * TILE + 32.0
-
-	match et:
-		"projectile", "hit":
-			var to_pos: Vector2
-			if target_id >= 10001 or _chars.has(target_id) or target_id == -1:
-				to_pos = _entity_world_pos(target_id)
-			else:
-				to_pos = Vector2(tx * TILE + 16, ty * TILE + 16)
-			if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "proj", "from": from_pos, "to": to_pos,
-					"timer": 0.35, "max_timer": 0.35, "color": col
-				})
-		"drain":
-			var to_pos: Vector2 = _entity_world_pos(target_id)
-			if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "drain_fx", "from": to_pos, "to": from_pos,
-					"timer": 0.65, "max_timer": 0.65, "color": col
-				})
-		"aoe_burst":
-			var center := Vector2(tx * TILE + 16, ty * TILE + 16)
-			_spell_effects.append({
-				"type": "aoe_burst", "center": center,
-				"timer": 0.65, "max_timer": 0.65,
-				"max_r": aoe_r, "color": col
-			})
-		"nova":
-			if from_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "nova", "center": from_pos,
-					"timer": 0.70, "max_timer": 0.70,
-					"max_r": aoe_r, "color": col
-				})
-		"status":
-			var tgt_pos: Vector2 = _entity_world_pos(target_id)
-			if tgt_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "status_fx", "center": tgt_pos,
-					"timer": 1.40, "max_timer": 1.40, "color": col
-				})
-		"heal":
-			var tgt_pos: Vector2 = _entity_world_pos(
-				target_id if target_id != -1 else caster_id)
-			if tgt_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "heal_fx", "center": tgt_pos,
-					"timer": 0.90, "max_timer": 0.90, "color": col
-				})
-		"push":
-			var tgt_pos: Vector2 = _entity_world_pos(target_id)
-			if tgt_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "push_fx", "center": tgt_pos,
-					"timer": 0.50, "max_timer": 0.50, "color": col
-				})
-		"shimmer":
-			var tgt_pos: Vector2 = _entity_world_pos(
-				target_id if target_id != -1 else caster_id)
-			if tgt_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "shimmer_fx", "center": tgt_pos,
-					"timer": 0.85, "max_timer": 0.85, "color": col
-				})
-		"summon":
-			var center := Vector2(tx * TILE + 16, ty * TILE + 16)
-			_spell_effects.append({
-				"type": "summon_fx", "center": center,
-				"timer": 1.20, "max_timer": 1.20, "color": col
-			})
-		"portal", "warp":
-			var center := Vector2(tx * TILE + 16, ty * TILE + 16)
-			if tx == 0 and ty == 0 and from_pos != Vector2.ZERO:
-				center = from_pos
-			_spell_effects.append({
-				"type": "portal_fx", "center": center,
-				"timer": 1.80, "max_timer": 1.80, "color": col,
-				"target_r": 80.0
-			})
-		"chain":
-			# Chain effects are handled separately in _on_spell_chain_fx
-			# Just spawn a quick proj from caster to first target
-			var to_pos: Vector2 = _entity_world_pos(target_id)
-			if from_pos != Vector2.ZERO and to_pos != Vector2.ZERO:
-				_spell_effects.append({
-					"type": "proj", "from": from_pos, "to": to_pos,
-					"timer": 0.25, "max_timer": 0.25, "color": col
-				})
+	var from := _fx_place(caster_id)
+	var ground := Vector2(tx * TILE + 16, ty * TILE + 16)
+	var target := target_id if target_id != 0 else caster_id
+	var to := _fx_place(target)
+	var aoe_r: float = float(sp.get("aoe_radius", 3)) * TILE + 16.0
+	if from == Vector2.ZERO:
+		return
+	_cast_by = caster_id
+	_fx.gather(caster_id, spell_id)
+	match sp.get("effect_type", "hit"):
+		"projectile", "hit": _fx.bolt(from, to if to != Vector2.ZERO else ground, spell_id)
+		"drain": _fx.drain(target, caster_id, spell_id)
+		"aoe_burst": _fx.burst(ground, aoe_r, spell_id)
+		"nova": _fx.nova(from, aoe_r, spell_id)
+		"status": _fx.bind(target, spell_id)
+		"heal": _fx.heal(target, spell_id)
+		"push": _fx.push(from, to, spell_id)
+		"shimmer": _fx.shimmer(target, spell_id)
+		"summon": _fx.summon(ground, spell_id)
+		"portal", "warp": _fx.portal(from if tx == 0 and ty == 0 else ground, spell_id)
 
 
 func _on_spell_hit_fx(target_id: int, spell_id: int, damage: int, heal: int, mana_drain: int) -> void:
@@ -4020,14 +3873,11 @@ func _on_spell_hit_fx(target_id: int, spell_id: int, damage: int, heal: int, man
 	if tgt_pos == Vector2.ZERO:
 		tgt_pos = Vector2(cam_tile.x * TILE + 16.0, cam_tile.y * TILE + 16.0)
 
-	var col: Color = _spell_color(spell_id)
-	# Impact flash
-	_spell_effects.append({
-		"type": "hit_flash", "center": tgt_pos,
-		"timer": 0.22, "max_timer": 0.22,
-		"flash_size": 22.0 + minf(float(damage) / 5.0, 18.0),
-		"color": col
-	})
+	# It lands when the bolt does.
+	var from := _fx_place(_cast_by)
+	var flies: bool = GameData.get_spell(spell_id).get("effect_type", "hit") in ["projectile", "hit"]
+	if damage > 0:
+		_fx.impact(tgt_pos, spell_id, clampf(0.8 + damage / 120.0, 0.8, 1.6), SpellFX.flight(from, tgt_pos) if flies and from != Vector2.ZERO else 0.0)
 
 	# Damage/heal number floaters
 	var jitter_x := randf_range(-10.0, 10.0)
@@ -4048,25 +3898,14 @@ func _on_spell_hit_fx(target_id: int, spell_id: int, damage: int, heal: int, man
 func _on_spell_chain_fx(_spell_id: int, target_ids: Array) -> void:
 	if target_ids.size() < 1:
 		return
-	var col: Color = _SPELL_COLORS.get("chain", Color(1, 0.95, 0.2))
 	# Collect positions
 	var points: Array = []
 	for tid in target_ids:
-		var p: Vector2 = _entity_world_pos(tid)
+		var p: Vector2 = _fx_place(tid)
 		if p != Vector2.ZERO:
 			points.append(p)
 	if points.size() >= 2:
-		_spell_effects.append({
-			"type": "chain", "points": points,
-			"timer": 0.50, "max_timer": 0.50, "color": col
-		})
-	# Flash on each target
-	for p in points:
-		_spell_effects.append({
-			"type": "hit_flash", "center": p,
-			"timer": 0.20, "max_timer": 0.20,
-			"flash_size": 18.0, "color": col
-		})
+		_fx.strike(points.map(func(p: Vector2) -> Vector2: return p + Vector2(0, -10)), SpellFX.LOOK["storm"])
 
 
 func _on_net_projectile(caster_id: int, target_id: int, proj_type: int) -> void:
@@ -4076,16 +3915,7 @@ func _on_net_projectile(caster_id: int, target_id: int, proj_type: int) -> void:
 	var to_pos: Vector2   = _entity_world_pos(target_id)
 	if from_pos == Vector2.ZERO or to_pos == Vector2.ZERO:
 		return
-	var dist: float = from_pos.distance_to(to_pos)
-	var flight_time: float = clampf(dist / (12.0 * TILE), 0.15, 0.9)
-	var proj_col: Color
-	match proj_type:
-		1:    proj_col = Color(0.7, 0.75, 0.85)   # crossbow bolt: steel blue
-		_:    proj_col = Color(0.85, 0.72, 0.30)  # arrow: warm gold
-	_spell_effects.append({
-		"type": "proj", "from": from_pos, "to": to_pos,
-		"color": proj_col, "timer": flight_time, "max_timer": flight_time
-	})
+	_fx.arrow(from_pos, to_pos, proj_type == 1)
 
 
 func _do_cast_spell(spell_id: int, target_id: int, tx: int, ty: int) -> void:

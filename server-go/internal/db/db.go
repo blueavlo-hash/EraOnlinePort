@@ -106,7 +106,7 @@ func (db *DB) allowNewSkills() error {
 	return tx.Commit()
 }
 
-const schema = marketSchema + `
+const schema = marketSchema + realmSchema + `
 -- Accounts table: one row per registered user.
 CREATE TABLE IF NOT EXISTS accounts (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

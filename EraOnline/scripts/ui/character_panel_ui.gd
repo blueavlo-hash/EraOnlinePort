@@ -6,6 +6,8 @@ extends CanvasLayer
 signal use_requested(skill_id: int)
 signal quests_requested()
 signal pets_requested()
+signal faction_requested()
+signal wagon_requested()
 
 const SIZE := Vector2(760, 540)
 const TABS := ["Character", "Skills", "Moves", "Spells", "Achievements"]
@@ -90,6 +92,12 @@ func _build() -> void:
 	bar.add_child(UIKit.wide(UIKit.button("Animals", func() -> void:
 		hide()
 		pets_requested.emit(), UIKit.BTN, 13)))
+	bar.add_child(UIKit.wide(UIKit.button("Faction", func() -> void:
+		hide()
+		faction_requested.emit(), UIKit.BTN, 13)))
+	bar.add_child(UIKit.wide(UIKit.button("Wagon", func() -> void:
+		hide()
+		wagon_requested.emit(), UIKit.BTN, 13)))
 	all.add_child(bar)
 	_body = UIKit.scroller(all, Vector2(SIZE.x - 30, SIZE.y - 110))
 	_body.set_meta("tab", _tab)

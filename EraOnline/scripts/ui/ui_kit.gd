@@ -145,6 +145,10 @@ static func clear(c: Node) -> void:
 		n.queue_free()
 
 
+static func cap(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
 static func gold(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""

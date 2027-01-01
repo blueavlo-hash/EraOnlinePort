@@ -19,6 +19,8 @@ type GameData struct {
 	// Abilities: combat abilities by ID.
 	Abilities map[int]*AbilityData
 	Pets      map[int]*PetKind // animals that can be kept, by NPC index
+	Lands     []LandDef        // places factions can hold
+	Depots    map[string]*Depot
 	// HardcodedSpawns: map_id → list of extra NPC spawns from npc_spawns.json.
 	HardcodedSpawns map[int][]HardcodedSpawn
 }
@@ -35,6 +37,33 @@ type PetKind struct {
 	Ride *struct {
 		Speed int `json:"speed"` // percent faster than walking
 	} `json:"ride"`
+}
+
+// LandDef is a place a faction can hold (data/lands.json). Kind is outpost, town
+// or keep. X, Y is its banner, on the original map.
+type LandDef struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`
+	Map    int    `json:"map"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Level  int    `json:"level"` // of its guards
+	Guards int    `json:"guards"`
+	Near   string `json:"near"`  // outposts: the town it opens the way to
+	Goods  int    `json:"goods"` // outposts: what it makes, and how much an hour
+	Amount int    `json:"amount"`
+	Gold   int    `json:"gold"` // an hour, for the treasury
+}
+
+// Depot is where a trade factor stands. Wants and Makes are kinds of goods.
+type Depot struct {
+	Name  string `json:"name"`
+	Map   int    `json:"map"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+	Wants []int  `json:"wants"`
+	Makes []int  `json:"makes"`
 }
 
 // HardcodedSpawn is one entry from npc_spawns.json.
@@ -117,6 +146,14 @@ func Load(dir string) (*GameData, error) {
 		return nil, err
 	}
 	gd.Pets = pets.Species
+	var lands struct {
+		Lands  []LandDef         `json:"lands"`
+		Depots map[string]*Depot `json:"depots"`
+	}
+	if err := loadJSON(filepath.Join(dir, "lands.json"), &lands); err != nil {
+		return nil, fmt.Errorf("gamedata: load lands.json: %w", err)
+	}
+	gd.Lands, gd.Depots = lands.Lands, lands.Depots
 	if err := loadJSON(filepath.Join(dir, "combat_abilities.json"), &gd.Abilities); err != nil {
 		return nil, fmt.Errorf("gamedata: load combat_abilities.json: %w", err)
 	}
