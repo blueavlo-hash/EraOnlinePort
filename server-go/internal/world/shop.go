@@ -156,7 +156,7 @@ func (w *World) handleBuy(p *Player, payload []byte) {
 	w.toll(p, totalCost, "Shops")
 	w.sendBuyResult(p, true, "")
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 }
 
 func (w *World) sendBuyResult(p *Player, success bool, reason string) {
@@ -210,5 +210,5 @@ func (w *World) handleSell(p *Player, payload []byte) {
 
 	w.sendBuyResult(p, true, "")
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 }

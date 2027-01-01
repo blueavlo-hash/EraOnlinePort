@@ -197,7 +197,7 @@ func (w *World) completeTrade(a, b *Player) {
 
 // swapped works out a player's inventory after giving some items and receiving
 // others, without touching the real one.
-func (w *World) swapped(p *Player, giving, getting []TradeOffer) (inv [20]*db.InventorySlot, ok bool) {
+func (w *World) swapped(p *Player, giving, getting []TradeOffer) (inv [db.InvSlots]*db.InventorySlot, ok bool) {
 	trial := &Player{}
 	for i, s := range p.Inventory {
 		if s != nil {

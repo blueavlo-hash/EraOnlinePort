@@ -329,6 +329,10 @@ func (w *World) handleMsg(msg ClientMsg) {
 		w.handleEquip(p, msg.Payload)
 	case proto.MsgCUnequip:
 		w.handleUnequip(p, msg.Payload)
+	case proto.MsgCMoveItem:
+		w.handleMoveItem(p, msg.Payload)
+	case proto.MsgCSortBag:
+		w.changeBag(p, func() string { w.sortBag(p); return "" })
 	case proto.MsgCUseItem:
 		w.handleUseItem(p, msg.Payload)
 	case proto.MsgCShopOpen:
@@ -471,7 +475,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	w.wearColors(p)
 
 	// Send their full stat set.
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 
 	// Send inventory.
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
@@ -489,14 +493,7 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 
 	// Send saved hotbar.
 	if hotbarSlots, err := w.db.LoadHotbar(context.Background(), p.charDBID); err == nil && len(hotbarSlots) > 0 {
-		wr := proto.NewWriter(4 + len(hotbarSlots)*3)
-		wr.WriteU8(uint8(len(hotbarSlots)))
-		for _, s := range hotbarSlots {
-			wr.WriteU8(uint8(s.Slot))
-			wr.WriteU8(uint8(s.ItemType))
-			wr.WriteU8(uint8(s.ItemID))
-		}
-		w.sendTo(p, proto.MsgSHotbar, wr.Bytes())
+		w.sendHotbar(p, hotbarSlots)
 	}
 
 	// Send initial vitals (hunger/thirst).
@@ -1178,7 +1175,7 @@ func (w *World) endFishingTourney() {
 		// Award gold to online winner.
 		if p, ok := w.players[e.instanceID]; ok {
 			p.Gold += prize
-			w.sendTo(p, proto.MsgSStats, p.BuildStats())
+			w.sendStats(p)
 			w.sendTo(p, proto.MsgSServerMsg,
 				buildServerMsg(fmt.Sprintf("You placed %s in the Fishing Tournament! Prize: %d gold!", places[i], prize)))
 		}
@@ -1249,7 +1246,7 @@ func (w *World) checkDailyLogin(p *Player) {
 	wr.WriteI32(int32(r.gold))
 	wr.WriteStr(r.msg)
 	w.sendTo(p, proto.MsgSLoginReward, wr.Bytes())
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 
 	if err := w.db.SetLoginStreak(ctx, p.AccountID, streak, today); err != nil {
 		w.log.Warn("failed to save login streak", "char", p.CharName, "err", err)

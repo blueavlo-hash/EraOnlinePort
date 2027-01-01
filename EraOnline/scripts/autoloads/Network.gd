@@ -435,6 +435,19 @@ func send_unequip(slot: int) -> void:
 	_send_auth(NetProtocol.MsgType.C_UNEQUIP, w.get_bytes())
 
 
+## Move amount (0 = all) from one slot to another; 20 and up are where things are worn.
+func send_move_item(from: int, to: int, amount := 0) -> void:
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u8(from)
+	w.write_u8(to)
+	w.write_u16(amount)
+	_send_auth(NetProtocol.MsgType.C_MOVE_ITEM, w.get_bytes())
+
+
+func send_sort_bag() -> void:
+	_send_auth(NetProtocol.MsgType.C_SORT_BAG, PackedByteArray())
+
+
 func send_use_item(slot: int) -> void:
 	var w := NetProtocol.PacketWriter.new()
 	w.write_u8(slot)
@@ -463,9 +476,11 @@ func send_chat(message: String) -> void:
 	_send_auth(NetProtocol.MsgType.C_CHAT, w.get_bytes())
 
 
+const HOTBAR_KINDS := ["ability", "spell", "item"]
+
 func send_hotbar(slots: Array) -> void:
 	## Send unified hotbar state to server for persistence.
-	## slots: Array of {type: "ability"|"spell", id: int} indexed 0-9 (null = empty)
+	## slots: Array of {type: "ability"|"spell"|"item", id: int} indexed 0-9 (null = empty)
 	var w := NetProtocol.PacketWriter.new()
 	var non_empty: Array = []
 	for i in mini(slots.size(), 10):
@@ -474,8 +489,8 @@ func send_hotbar(slots: Array) -> void:
 	w.write_u8(non_empty.size())
 	for entry in non_empty:
 		w.write_u8(entry["slot"])
-		w.write_u8(0 if entry["type"] == "ability" else 1)
-		w.write_u8(entry["id"])
+		w.write_u8(maxi(0, HOTBAR_KINDS.find(entry["type"])))
+		w.write_u16(entry["id"])
 	_send_auth(NetProtocol.MsgType.C_SAVE_HOTBAR, w.get_bytes())
 
 
@@ -1126,6 +1141,10 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 				"sta":      r.read_i16(), "max_sta":  r.read_i16(),
 				"exp":      r.read_i32(), "next_exp": r.read_i32(),
 				"gold":     r.read_i32(),
+				"min_hit":  r.read_i16(), "max_hit":  r.read_i16(),
+				"def":      r.read_i16(),
+				"str":      r.read_i16(), "agi": r.read_i16(), "int_": r.read_i16(),
+				"evade":    r.read_i16(), "class": r.read_i16(),
 			})
 
 		NetProtocol.MsgType.S_HEALTH:
@@ -1570,8 +1589,8 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			for _hi in hb_count:
 				var slot_idx := r.read_u8()
 				var slot_type := r.read_u8()
-				var slot_id   := r.read_u8()
-				hb_slots.append({"slot": slot_idx, "type": "ability" if slot_type == 0 else "spell", "id": slot_id})
+				var slot_id   := r.read_u16()
+				hb_slots.append({"slot": slot_idx, "type": HOTBAR_KINDS[mini(slot_type, 2)], "id": slot_id})
 			on_hotbar.emit(hb_slots)
 
 		NetProtocol.MsgType.S_KARMA_UPDATE:

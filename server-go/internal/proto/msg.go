@@ -42,6 +42,8 @@ const (
 	MsgCEquip        uint16 = 0x0104 // slot:u8
 	MsgCUnequip      uint16 = 0x0105 // slot:u8
 	MsgCUseItem      uint16 = 0x0106 // slot:u8
+	MsgCMoveItem     uint16 = 0x010D // from:u8, to:u8, amount:u16 (0 = all)
+	MsgCSortBag      uint16 = 0x010E // (no payload)
 	MsgCCastSpell    uint16 = 0x0107 // u8 spell_id, i32 target_id, i16 tx, i16 ty
 	MsgCChat         uint16 = 0x0108 // message:str
 	MsgCUseSkill     uint16 = 0x0109 // u8 skill_id (1-28), i16 tile_x, i16 tile_y
@@ -247,7 +249,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 9
+	ProtocolVersion  = 10
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)

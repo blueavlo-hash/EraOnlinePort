@@ -259,6 +259,24 @@ def paint(n, im):
     elif n == 379:
         for x, y in ((306, 229), (465, 229), (633, 229), (31, 394)): paste(im, x, y, window(61, 50, BAMBOO, BAMBOO, seed=x))
         paste(im, 160, 395, door(49, im.shape[0] - 395, (150, 112, 60), BAMBOO, fw=5, seed=16))
+    elif n == 352:
+        for x in (224, 350, 468): paste(im, x - 3, 156, window(46, 52, OAK, BLUE, flowers=True, seed=x))
+        for x in (19, 129): paste(im, x, 287, window(44, 50, OAK, BLUE, flowers=True, seed=x))
+        paste(im, 68, 277, door(56, 76, RED, STONE, arch=True, fw=7, light=True, seed=22))
+    elif n == 34:                                                                     # the temple: dressed stone, church windows, a proper door
+        s, r = Art(520, 52, 34), np.random.default_rng(34)
+        s.put(s.box(0, 0, 520, 52), (120, 114, 108), 0)
+        for i in range(4):
+            x = -12.0 * (i % 2)
+            while x < 520:
+                w = r.uniform(24, 36); s.put(s.box(x + .4, i * 13 + .4, x + w - .4, i * 13 + 12.6), np.array((206, 200, 190)) * r.uniform(.92, 1.06), 1.2, .025, round_=.6); x += w
+        im[344:396] = s.done()[0]
+        for x in (10, 58, 106, 154, 202, 282, 330, 378, 426, 474): paste(im, x, 346, lancet(36, 42, seed=x))
+        paste(im, 241, 338, door(39, 60, (126, 62, 34), STONE, arch=True, fw=5, seed=23, double=True))
+    elif n == 384:                                                                    # a frame round the gate of the fort
+        for x in (163, 211):
+            s = Art(10, 62, x); s.put(s.box(0, 0, 10, 62), DARK, 3, .1, round_=2); im[321:383, x:x + 10] = s.done()[0]
+        s = Art(66, 11, 9); s.put(s.box(0, 0, 66, 11), np.array(DARK) * 1.15, 3, .1, True, round_=2); im[316:327, 159:225] = s.done()[0]
     elif n in (361, 362, 363):
         iron(im)
     elif n == 30:
@@ -308,4 +326,4 @@ def one(n):
 if __name__ == '__main__':
     os.makedirs(SRC, exist_ok=True)
     with Pool(4) as pool:
-        print(pool.map(one, (80, 83, 84, 85, 86, 87, 350, 351, 353, 354, 355, 373, 374, 375, 376, 377, 379, 380, 382, 30, 32, 293, 361, 362, 363), 1))
+        print(pool.map(one, (80, 83, 84, 85, 86, 87, 350, 351, 353, 354, 355, 373, 374, 375, 376, 377, 379, 380, 382, 352, 34, 384, 30, 32, 293, 361, 362, 363), 1))

@@ -74,6 +74,7 @@ var _thirst_fill:  ColorRect; var _thirst_label: Label; var _thirst_lbl_left: La
 ## Per-slot display nodes
 var _slot_panels:    Array[Panel]     = []
 var _slot_name_lbls: Array[Label]     = []
+var _slot_pics:      Array[TextureRect] = []
 var _slot_cost_lbls: Array[Label]     = []
 var _slot_cd_overs:  Array[ColorRect] = []
 var _slot_cd_lbls:   Array[Label]     = []
@@ -139,6 +140,7 @@ func _ready() -> void:
 	PlayerState.vitals_changed.connect(_refresh_vitals)
 	PlayerState.unified_hotbar_changed.connect(_refresh_all_slots)
 	PlayerState.spellbook_changed.connect(_refresh_all_slots)
+	PlayerState.inventory_changed.connect(_refresh_all_slots)
 	CombatSystem.damage_dealt.connect(_on_damage_dealt)
 	CombatSystem.target_died.connect(_on_target_died)
 	Network.on_combat_state.connect(_on_combat_state)
@@ -360,6 +362,16 @@ func _build_hotbar(parent: Control, x0: int, y0: int) -> void:
 		slot.add_child(cd_lbl)
 		_slot_cd_lbls.append(cd_lbl)
 
+		# Things can be dragged here from the bag.
+		var pic := UIKit.icon(0, 0)
+		pic.position = Vector2(8, 10)
+		pic.size = Vector2(SLOT_W - 16, SLOT_H - 20)
+		slot.add_child(pic)
+		_slot_pics.append(pic)
+		slot.set_drag_forwarding(Callable(), func(_at: Vector2, d: Variant) -> bool:
+			return d is Dictionary and d.has("bag_slot") and (PlayerState.place_of(d["obj"]) != "" or PlayerState.use_word(d["obj"]) != ""),
+			func(_at: Vector2, d: Variant) -> void: PlayerState.set_unified_hotbar_slot(i, "item", d["obj"]))
+
 		# Click handler
 		slot.gui_input.connect(_on_slot_input.bind(i))
 
@@ -427,6 +439,7 @@ func _refresh_all_slots() -> void:
 
 func _refresh_slot(i: int) -> void:
 	var entry = PlayerState.get_unified_hotbar_slot(i)
+	_slot_pics[i].visible = false
 	if entry == null:
 		_slot_name_lbls[i].text = "—"
 		_slot_name_lbls[i].add_theme_color_override("font_color", C_TEXT_DIM)
@@ -438,6 +451,17 @@ func _refresh_slot(i: int) -> void:
 	var sid:   int    = entry.get("id", 0)
 
 	match stype:
+		"item":
+			var n := PlayerState.count_kind(sid)
+			_slot_pics[i].visible = true
+			_slot_pics[i].texture = UIKit.picture(sid)
+			_slot_pics[i].modulate = Color.WHITE if n > 0 else Color(0.5, 0.5, 0.5, 0.5)
+			_slot_name_lbls[i].text = ""
+			_slot_cost_lbls[i].text = str(n) if PlayerState.place_of(sid) == "" else ""
+			_slot_cost_lbls[i].add_theme_color_override("font_color", C_TEXT if n > 0 else C_TEXT_DIM)
+			var on := n > 0 and PlayerState.get_equipped(PlayerState.place_of(sid)) == sid
+			_slot_panels[i].add_theme_stylebox_override("panel", _box(C_SLOT_BG_FULL, C_GOLD_DIM, 2 if on else 1, 3))
+
 		"ability":
 			var ab: Dictionary = GameData.get_ability(sid)
 			var nm: String = ab.get("name", "Ability")
@@ -767,6 +791,10 @@ func _show_tooltip(idx: int, mouse_pos: Vector2) -> void:
 	var lines: Array[String] = []
 
 	match stype:
+		"item":
+			lines.append(UIKit.cap(GameData.item_name(sid)))
+			lines.append(UIKit.stats(sid))
+			lines.append("You have %d" % PlayerState.count_kind(sid))
 		"ability":
 			var ab: Dictionary = GameData.get_ability(sid)
 			lines.append(ab.get("name", "Ability"))

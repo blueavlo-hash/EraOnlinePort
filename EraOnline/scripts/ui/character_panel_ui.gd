@@ -24,7 +24,7 @@ const SKILLS := [
 ]
 ## Skills that are used deliberately; the others work by themselves.
 const USABLE := [1, 2, 3, 4, 5, 7, 9, 10, 12, 13, 15, 18, 19, 20, 21, 23, 24, 25, 26, 27, 29, 30]
-const WORN := [["weapon", "Weapon"], ["shield", "Shield"], ["armor", "Armour"], ["helmet", "Helmet"], ["boots", "Boots"]]
+const WORN := [["weapon", "Weapon"], ["shield", "Shield"], ["armor", "Armour"], ["helmet", "Helmet"], ["boots", "Boots"], ["necklace", "Necklace"]]
 
 var _tab := 0
 var _body: VBoxContainer = null
@@ -172,7 +172,7 @@ func _character() -> void:
 	grid.columns = 4
 	grid.add_theme_constant_override("v_separation", 6)
 	for p: Array in [["Strength", s.get("str", 0)], ["Damage", "%d-%d" % [s.get("min_hit", 0), s.get("max_hit", 0)]], ["Agility", s.get("agi", 0)], ["Defence", s.get("def", 0)],
-			["Intellect", s.get("int_", 0)], ["Food", "%d%%" % PlayerState.hunger], ["Charisma", s.get("cha", 0)], ["Water", "%d%%" % PlayerState.thirst]]:
+			["Intellect", s.get("int_", 0)], ["Food", "%d%%" % PlayerState.hunger], ["Evade", "%d%%" % s.get("evade", 0)], ["Water", "%d%%" % PlayerState.thirst]]:
 		grid.add_child(_fixed(p[0], 84, 13, UIKit.DIM))
 		grid.add_child(_fixed(str(p[1]), 66, 14))
 	left.add_child(grid)
@@ -197,7 +197,8 @@ func _character() -> void:
 		var names := VBoxContainer.new()
 		names.add_theme_constant_override("separation", 0)
 		names.add_child(UIKit.label(GameData.item_name(obj, ench), 14, GameData.item_color(ench) if ench > 0 else UIKit.TEXT))
-		names.add_child(UIKit.label(UIKit.stats(obj), 11, UIKit.DIM))
+		var k := PlayerState.gear_numbers(obj, ench)
+		names.add_child(UIKit.label("Damage %d to %d" % [k["min"], k["max"]] if w[0] == "weapon" else "Defence %d" % k["def"], 11, UIKit.DIM))
 		row.add_child(UIKit.wide(names))
 		row.add_child(UIKit.button("Take off", PlayerState.unequip_slot.bind(w[0])))
 

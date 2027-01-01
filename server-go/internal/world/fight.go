@@ -80,7 +80,7 @@ type defenceStats struct {
 func (w *World) defenceOf(p *Player) defenceStats {
 	var d defenceStats
 	shield := false
-	for _, slot := range []gearSlot{slotShield, slotHelmet, slotArmour} {
+	for _, slot := range []gearSlot{slotShield, slotHelmet, slotArmour, slotBoots, slotNecklace} {
 		if inv, obj := w.equipped(p, slot); obj != nil {
 			d.def += obj.Defense + plusOf(inv.Enchant) + (obj.Defense*qualityOf(inv.Enchant)+9)/10
 			shield = shield || slot == slotShield

@@ -204,6 +204,7 @@ func TestQualityMatters(t *testing.T) {
 	p.Level = 50
 	i := give(t, w, p, 71, 1)
 	w.handleEquip(p, []byte{uint8(i)})
+	i = wornAt(slotWeapon)
 	plain := w.attackOf(p)
 	last := plain
 	for q := 1; q <= 3; q++ {

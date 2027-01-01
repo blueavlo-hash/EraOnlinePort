@@ -85,7 +85,7 @@ func (w *World) marketSay(p *Player, ok bool, msg string) {
 // in the change and may alter p's pack and gold; it returns what to tell p, or
 // an error for a refusal. Either everything is saved or nothing has changed.
 func (w *World) deal(p *Player, do func(ch *db.MarketChange) (string, error)) bool {
-	var inv [20]*db.InventorySlot
+	var inv [db.InvSlots]*db.InventorySlot
 	var gold int
 	if p != nil {
 		gold = p.Gold

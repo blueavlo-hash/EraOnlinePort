@@ -14,14 +14,17 @@ signal spell_cast_started(spell_id: int)
 signal hotbar_changed()
 signal unified_hotbar_changed()
 
-const MAX_SLOTS := 20
+const MAX_SLOTS := 20                # the bag
+## Where things are worn, in the order of the slots that follow the bag (gear.go).
+const PLACES := ["weapon", "shield", "helmet", "armor", "boots", "necklace"]
+const INV_SLOTS := 26
 const SKILL_COUNT := 30
 
 var hunger: int = 80
 var thirst: int = 80
 
-## Inventory slots 0..19. Each slot is {} (empty) or:
-##   {obj_index:int, amount:int, equipped:bool}
+## Slots 0..19 are the bag, 20..25 what is worn. Each is {} (empty) or:
+##   {obj_index:int, amount:int, equipped:bool, enchant:int}
 var inventory: Array = []
 
 ## Skills: 30 values (0-indexed), but exposed 1-indexed via get_skill/set_skill.
@@ -36,7 +39,7 @@ var learned_abilities: Array[int] = [0]
 ## Hotbar spell assignments: 5 slots, each is a spell_id or 0 (empty)
 var hotbar_spells: Array[int] = [0, 0, 0, 0, 0]
 ## Unified action hotbar: 10 slots. Each is null (empty) or
-## {type: "ability"|"spell", id: int}
+## {type: "ability"|"spell"|"item", id: int}
 var unified_hotbar: Array = []
 ## Active status effects: status_id → expiry time (Time.get_ticks_msec() ms)
 var active_statuses: Dictionary = {}
@@ -50,9 +53,10 @@ var equipment: Dictionary = {
 	"helmet": 0,
 	"armor":  0,
 	"boots":  0,
+	"necklace": 0,
 }
 
-## Live stats. min_hit/max_hit/def are recomputed from equipment.
+## Live stats, as the server counts them.
 var stats: Dictionary = {
 	"level":    1,
 	"hp":       100, "max_hp":   100,
@@ -72,8 +76,8 @@ var stats: Dictionary = {
 # ---------------------------------------------------------------------------
 
 func _ready() -> void:
-	inventory.resize(MAX_SLOTS)
-	for i in MAX_SLOTS:
+	inventory.resize(INV_SLOTS)
+	for i in INV_SLOTS:
 		inventory[i] = {}
 
 	skills.resize(SKILL_COUNT)
@@ -89,7 +93,6 @@ func _ready() -> void:
 
 	# Hook Network signals for online mode (safe even if server is down)
 	Network.on_inventory.connect(_on_net_inventory)
-	Network.on_equip_change.connect(_on_net_equip_change)
 	Network.on_stats.connect(_on_net_stats)
 	Network.on_health.connect(_on_net_health)
 	Network.on_skills_received.connect(_on_net_skills)
@@ -125,6 +128,15 @@ func set_unified_hotbar_slot(idx: int, slot_type: String, slot_id: int) -> void:
 	unified_hotbar_changed.emit()
 	if Network.state == Network.State.CONNECTED:
 		Network.send_hotbar(unified_hotbar)
+
+
+func hotbar_name(entry: Variant) -> String:
+	if not entry is Dictionary:
+		return "empty"
+	match entry["type"]:
+		"item": return GameData.bare(GameData.item_name(entry["id"]))
+		"spell": return GameData.get_spell(entry["id"]).get("name", "?")
+	return GameData.get_ability(entry["id"]).get("name", "?")
 
 
 func clear_unified_hotbar_slot(idx: int) -> void:
@@ -272,8 +284,6 @@ func remove_item(slot: int, amount: int = 1) -> bool:
 	var s = inventory[slot]
 	s["amount"] -= amount
 	if s["amount"] <= 0:
-		if s.get("equipped", false):
-			unequip_slot(_get_equip_slot_for_obj(s["obj_index"]))
 		inventory[slot] = {}
 	inventory_changed.emit()
 	return true
@@ -283,52 +293,163 @@ func remove_item(slot: int, amount: int = 1) -> bool:
 # Equipment
 # ---------------------------------------------------------------------------
 
-## Equip the item in inventory `slot`. Swaps out current item in that slot.
-func equip_item(slot: int) -> void:
-	if slot < 0 or slot >= MAX_SLOTS or inventory[slot].is_empty():
-		return
-	var obj_idx: int = inventory[slot]["obj_index"]
-	var obj_data     := GameData.get_object(obj_idx)
-	if obj_data.is_empty():
-		return
-	var eq_slot := _get_equip_slot(obj_data)
-	if eq_slot.is_empty():
-		return
-
-	# Unequip whatever is currently in that slot
-	if equipment[eq_slot] > 0:
-		_clear_equip_flag(equipment[eq_slot])
-	equipment[eq_slot] = obj_idx
-	inventory[slot]["equipped"] = true
-
-	_recalculate_combat_stats()
-	inventory_changed.emit()
-	equipment_changed.emit()
-
-	if Network.state == Network.State.CONNECTED:
-		Network.send_equip(slot)
+## The place a thing is worn, or "". The server uses the same rule (gear.go, gearSlotOf).
+func place_of(obj_index: int) -> String:
+	var o := GameData.get_object(obj_index)
+	var type := int(o.get("obj_type", 0))
+	match type:
+		24: return "shield"
+		14: return "helmet"
+		3, 15: return "armor"
+		44: return "boots"
+		12: return "necklace"
+		18: return ""            # arrows are used, not worn
+	match o.get("category", ""):
+		"Weapon", "Archery": return "weapon"
+		"Instrument": return "weapon" if type == 2 else ""
+	return ""
 
 
-## Unequip whatever is in the named equipment slot (e.g. "weapon").
-func unequip_slot(eq_slot: String) -> void:
-	if eq_slot.is_empty() or equipment.get(eq_slot, 0) == 0:
-		return
-	var obj_idx: int = equipment[eq_slot]
-	# Find the inventory slot of this equipped item before clearing it
-	var inv_slot: int = -1
+func place_slot(place: String) -> int:
+	return MAX_SLOTS + PLACES.find(place) if place in PLACES else -1
+
+
+func free_slot() -> int:
 	for i in MAX_SLOTS:
-		var s = inventory[i]
-		if not s.is_empty() and s["obj_index"] == obj_idx and s.get("equipped", false):
-			inv_slot = i
-			break
-	_clear_equip_flag(obj_idx)
-	equipment[eq_slot] = 0
-	_recalculate_combat_stats()
-	inventory_changed.emit()
-	equipment_changed.emit()
+		if inventory[i].is_empty():
+			return i
+	return -1
 
-	if Network.state == Network.State.CONNECTED:
-		Network.send_unequip(inv_slot if inv_slot >= 0 else 0)
+
+const PROFESSIONS := {0: "Warrior", 1: "Mage", 2: "Thief", 5: "Cleric", 6: "Paladin", 7: "Assasin"}   # gear.go
+
+func class_may_use(o: Dictionary) -> bool:
+	var prof: String = PROFESSIONS.get(int(stats.get("class", -1)), "")
+	return prof == "" or not prof in o.get("class_forbid", [])
+
+
+## Why we cannot wear it, or "".
+func cannot_wear(obj_index: int) -> String:
+	var o := GameData.get_object(obj_index)
+	if int(stats["level"]) < int(o.get("level", 0)):
+		return "You need level %d to equip that." % int(o["level"])
+	return "" if class_may_use(o) else "Your class cannot use that."
+
+
+## What a worn thing counts for with its enchantment and quality (fight.go).
+func gear_numbers(obj_index: int, enchant: int) -> Dictionary:
+	var o := GameData.get_object(obj_index)
+	var plus := enchant & 15
+	var q := enchant >> 4
+	var out := {"min": 0, "max": 0, "def": 0}
+	if place_of(obj_index) == "weapon":
+		@warning_ignore("integer_division")
+		out = {"min": (int(o.get("min_hit", 0)) + plus) * (100 + 8 * q) / 100, "max": (int(o.get("max_hit", 0)) + 2 * plus) * (100 + 8 * q) / 100, "def": 0}
+	else:
+		var d := int(o.get("def", 0))
+		@warning_ignore("integer_division")
+		out["def"] = d + plus + ((d * q + 9) / 10 if q > 0 else 0)
+	return out
+
+
+## Is this better than what we wear in its place?
+func worth_wearing(slot: int) -> bool:
+	var s: Dictionary = inventory[slot]
+	var a := gear_numbers(s["obj_index"], int(s.get("enchant", 0)))
+	var worn: Dictionary = inventory[place_slot(place_of(s["obj_index"]))]
+	var b := gear_numbers(worn["obj_index"], int(worn.get("enchant", 0))) if not worn.is_empty() else {"min": 0, "max": 0, "def": 0}
+	return a["min"] + a["max"] + 2 * a["def"] > b["min"] + b["max"] + 2 * b["def"]
+
+
+## What using a thing is called, or "" if it cannot be used from the bag.
+func use_word(obj_index: int) -> String:
+	var o := GameData.get_object(obj_index)
+	var type := int(o.get("obj_type", 0))
+	if int(o.get("make_item", 0)) > 0:
+		return "Learn it"
+	if o.get("potion", "") != "":
+		return "Drink"
+	if int(o.get("pet", 0)) != 0:
+		return "Let it out"
+	if type == 45:
+		return "Bandage yourself"
+	if type == 23:
+		return "Read"
+	if type == 41 or obj_index == 326:
+		return "Open"
+	if o.get("category", "") == "Food" and type in [6, 7] or int(o.get("meal", 0)) > 0 or int(o.get("food", 0)) > 0:
+		return "Drink" if type == 7 else "Eat"
+	return ""
+
+
+## Wear, take off or use what is in a slot, whichever makes sense.
+func use_slot(slot: int) -> void:
+	var s: Dictionary = inventory[slot]
+	if s.is_empty():
+		return
+	var place := place_of(s["obj_index"])
+	if slot >= MAX_SLOTS:
+		if free_slot() < 0:
+			Network.on_server_msg.emit("Your bag is full.")
+		else:
+			move_item(slot, free_slot())
+	elif place != "":
+		var no := cannot_wear(s["obj_index"])
+		if no != "":
+			Network.on_server_msg.emit(no)
+		else:
+			move_item(slot, place_slot(place))
+	elif use_word(s["obj_index"]) != "":
+		Network.send_use_item(slot)
+	else:
+		Network.on_server_msg.emit("You cannot use that by itself.")
+
+
+## A number key: use one of these, or wear it.
+func use_kind(obj_index: int) -> void:
+	for i in MAX_SLOTS:
+		if not inventory[i].is_empty() and inventory[i]["obj_index"] == obj_index:
+			use_slot(i)
+			return
+	if get_equipped(place_of(obj_index)) != obj_index:
+		Network.on_server_msg.emit("You have no %s left." % GameData.bare(GameData.item_name(obj_index)))
+
+
+func count_kind(obj_index: int) -> int:
+	var n := 0
+	for s: Dictionary in inventory:
+		if not s.is_empty() and s["obj_index"] == obj_index:
+			n += int(s["amount"])
+	return n
+
+
+## Move things from slot to slot; amount 0 is all of them. Wearing and taking off are
+## moves too. Shown at once; the server answers with how things really are.
+func move_item(from: int, to: int, amount := 0) -> void:
+	if from == to or from < 0 or to < 0 or inventory[from].is_empty():
+		return
+	var a: Dictionary = inventory[from]
+	var b: Dictionary = inventory[to]
+	var gear := place_of(a["obj_index"]) != ""
+	if int(a["amount"]) == 1 and (b.is_empty() or gear and place_of(b["obj_index"]) == place_of(a["obj_index"])) \
+			and (to < MAX_SLOTS or cannot_wear(a["obj_index"]) == "") and (from < MAX_SLOTS or b.is_empty() or cannot_wear(b["obj_index"]) == ""):
+		inventory[from] = b
+		inventory[to] = a
+		for i in [from, to]:
+			if not inventory[i].is_empty():
+				inventory[i]["equipped"] = i >= MAX_SLOTS
+		_gear_changed()
+	Network.send_move_item(from, to, amount)
+
+
+func equip_item(slot: int) -> void:
+	if slot >= 0 and slot < MAX_SLOTS and not inventory[slot].is_empty() and place_of(inventory[slot]["obj_index"]) != "":
+		use_slot(slot)
+
+
+func unequip_slot(place: String) -> void:
+	if place_slot(place) >= 0:
+		use_slot(place_slot(place))
 
 
 ## Return the equipped obj_index for a given slot name, 0 if empty.
@@ -355,18 +476,27 @@ func heal(amount: int) -> void:
 # ---------------------------------------------------------------------------
 
 func _on_net_inventory(items: Array) -> void:
-	for i in MAX_SLOTS:
+	for i in INV_SLOTS:
 		inventory[i] = {}
 	for item in items:
 		var slot: int = item.get("slot", 1) - 1  # Server is 1-based
-		if slot >= 0 and slot < MAX_SLOTS:
+		if slot >= 0 and slot < INV_SLOTS:
 			inventory[slot] = {
 				"obj_index": item.get("obj_index", 0),
 				"amount":    item.get("amount",    1),
-				"equipped":  item.get("equipped",  0) != 0,
+				"equipped":  slot >= MAX_SLOTS,
 				"enchant":   item.get("enchant",   0),
 			}
-	_rebuild_equipment_from_inventory()
+	_gear_changed()
+
+
+func _gear_changed() -> void:
+	var night := 0
+	for p: String in PLACES:
+		var s: Dictionary = inventory[place_slot(p)]
+		equipment[p] = 0 if s.is_empty() else int(s["obj_index"])
+		night += int(GameData.get_object(equipment[p]).get("night_sight", 0))
+	stats["night_sight"] = night
 	inventory_changed.emit()
 	equipment_changed.emit()
 
@@ -377,12 +507,6 @@ func worn_enchant(obj_index: int) -> int:
 		if s.get("equipped", false) and s.get("obj_index", 0) == obj_index:
 			return int(s.get("enchant", 0))
 	return 0
-
-
-func _on_net_equip_change(_slot: int, _obj_index: int, _amount: int) -> void:
-	_rebuild_equipment_from_inventory()
-	_recalculate_combat_stats()
-	equipment_changed.emit()
 
 
 func _on_net_stats(s: Dictionary) -> void:
@@ -402,86 +526,6 @@ func _on_net_vitals(h: int, t: int) -> void:
 	hunger = h
 	thirst = t
 	vitals_changed.emit()
-
-
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
-
-func _recalculate_combat_stats() -> void:
-	stats["min_hit"] = 1
-	stats["max_hit"] = 5
-	stats["def"]     = 0
-	if equipment["weapon"] > 0:
-		var obj := GameData.get_object(equipment["weapon"])
-		stats["min_hit"] = obj.get("min_hit", 1)
-		stats["max_hit"] = obj.get("max_hit", 5)
-	if equipment["armor"] > 0:
-		var obj := GameData.get_object(equipment["armor"])
-		stats["def"] += obj.get("def", 0)
-	if equipment["helmet"] > 0:
-		var obj := GameData.get_object(equipment["helmet"])
-		stats["def"] += obj.get("def", 0)
-	if equipment["shield"] > 0:
-		var obj := GameData.get_object(equipment["shield"])
-		stats["def"] += obj.get("def", 0)
-	# Night Sight: sum from all equipped items that carry the property
-	var ns: int = 0
-	for eq_slot in equipment:
-		var idx: int = equipment[eq_slot]
-		if idx > 0:
-			ns += GameData.get_object(idx).get("night_sight", 0)
-	stats["night_sight"] = ns
-	stats_changed.emit()
-
-
-func _rebuild_equipment_from_inventory() -> void:
-	for k in equipment:
-		equipment[k] = 0
-	for i in MAX_SLOTS:
-		var s = inventory[i]
-		if s.is_empty() or not s.get("equipped", false):
-			continue
-		var obj := GameData.get_object(s["obj_index"])
-		var slot := _get_equip_slot(obj)
-		if not slot.is_empty():
-			equipment[slot] = s["obj_index"]
-
-
-## Where an item is worn. The server uses the same rule (gear.go, gearSlotOf).
-func _get_equip_slot(obj_data: Dictionary) -> String:
-	# ObjType 24 = OBJTYPE_SHIELD in VB6 (category stored as "Armor" in OBJ.dat)
-	if obj_data.get("obj_type", 0) == 24:
-		return "shield"
-	# ObjType 14 = OBJTYPE_HELMET; equipping changes body animation via clothing_type
-	if obj_data.get("obj_type", 0) == 14:
-		return "helmet"
-	var obj_type: int = obj_data.get("obj_type", 0)
-	if obj_type == 18:
-		return ""   # arrows are used, not worn
-	match obj_data.get("category", ""):
-		"Weapon", "Archery": return "weapon"
-		"Instrument":
-			if obj_type == 2:
-				return "weapon"
-	# Clothing (obj_type 15) and Armor (obj_type 3): any non-zero clothing_type
-	# means equipping changes the body sprite via that clothing_type index.
-	# OBJ2 "Armour" has clothing_type=0 but category="Armor" and obj_type=3.
-	if obj_type == 15 or obj_type == 3:
-		return "armor"
-	return ""
-
-
-func _get_equip_slot_for_obj(obj_index: int) -> String:
-	return _get_equip_slot(GameData.get_object(obj_index))
-
-
-func _clear_equip_flag(obj_index: int) -> void:
-	for i in MAX_SLOTS:
-		var s = inventory[i]
-		if not s.is_empty() and s["obj_index"] == obj_index and s.get("equipped", false):
-			s["equipped"] = false
-			return
 
 
 # ---------------------------------------------------------------------------

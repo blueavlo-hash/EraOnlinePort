@@ -114,3 +114,41 @@ func TestOldSkillsTable(t *testing.T) {
 		d.Close()
 	}
 }
+
+// What is worn is kept apart from the bag, and the bag keeps its places.
+func TestWornIsSaved(t *testing.T) {
+	d, err := Open(t.TempDir()+"/t.db", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	ctx := context.Background()
+	if err := d.CreateAccount(ctx, "worn", "password1"); err != nil {
+		t.Fatal(err)
+	}
+	acc, _ := d.VerifyAccount(ctx, "worn", "password1")
+	if err := d.CreateChar(ctx, acc.ID, "Worn", 1, 1, 1, 81, 50, 49); err != nil {
+		t.Fatal(err)
+	}
+	c, err := d.LoadChar(ctx, acc.ID, "Worn")
+	if err != nil || c.Inventory[0] == nil || !c.Inventory[0].Equipped {
+		t.Fatal("no starting weapon", err)
+	}
+	c.Inventory[BagSlots] = c.Inventory[0]
+	c.Inventory[BagSlots].Enchant = 18
+	c.Inventory[0] = nil
+	c.Inventory[19] = &InventorySlot{Slot: 3, ObjIndex: 29, Amount: 7} // the index is what counts
+	c.Inventory[InvSlots-1] = &InventorySlot{ObjIndex: 119, Amount: 1}
+	for n := 0; n < 2; n++ {
+		if err := d.SaveChar(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		if c, err = d.LoadChar(ctx, acc.ID, "Worn"); err != nil {
+			t.Fatal(err)
+		}
+		a, b, z := c.Inventory[BagSlots], c.Inventory[19], c.Inventory[InvSlots-1]
+		if a == nil || a.Enchant != 18 || !a.Equipped || b == nil || b.Amount != 7 || b.Equipped || z == nil || z.ObjIndex != 119 || c.Inventory[0] != nil {
+			t.Fatalf("%+v %+v %+v", a, b, z)
+		}
+	}
+}

@@ -11,6 +11,7 @@ import (
 // Object types used by the rules (OBJ.dat numbering).
 const (
 	objTypeArmour     = 3
+	objTypeNecklace   = 12
 	objTypeHelmet     = 14
 	objTypeClothing   = 15
 	objTypeFishingRod = 16
@@ -29,6 +30,7 @@ const (
 	objTypeCampFire2  = 34
 	objTypeRawFood    = 39
 	objTypeCoins      = 41
+	objTypeBoots      = 44
 	objTypeBandage    = 45
 	objTypePickaxe    = 48
 	objTypeForge      = 50
@@ -52,6 +54,8 @@ const (
 	slotShield
 	slotHelmet
 	slotArmour
+	slotBoots
+	slotNecklace
 )
 
 // gearSlotOf says where an object is worn. The client uses the same rule in
@@ -67,6 +71,10 @@ func gearSlotOf(obj *gamedata.ObjectData) gearSlot {
 		return slotHelmet
 	case objTypeArmour, objTypeClothing:
 		return slotArmour
+	case objTypeBoots:
+		return slotBoots
+	case objTypeNecklace:
+		return slotNecklace
 	case objTypeArrow:
 		return slotNone
 	}
@@ -99,57 +107,34 @@ func classMayUse(classID int, obj *gamedata.ObjectData) bool {
 
 // equipped returns the inventory entry worn in a slot and its object, or nil.
 func (w *World) equipped(p *Player, slot gearSlot) (*db.InventorySlot, *gamedata.ObjectData) {
-	for _, inv := range p.Inventory {
-		if inv != nil && inv.Equipped {
-			if obj := w.gameData.GetObject(inv.ObjIndex); gearSlotOf(obj) == slot {
-				return inv, obj
-			}
+	if inv := p.Inventory[wornAt(slot)]; inv != nil {
+		if obj := w.gameData.GetObject(inv.ObjIndex); gearSlotOf(obj) == slot {
+			return inv, obj
 		}
 	}
 	return nil, nil
 }
 
-// refreshGear recomputes everything that depends on what is worn. It also
-// repairs characters saved by older servers, which left several items marked as
-// worn in the same place.
+// refreshGear recomputes everything that depends on what is worn.
 func (w *World) refreshGear(p *Player) {
+	w.settleWorn(p)
 	p.WeaponSlot, p.ShieldSlot, p.HelmetSlot, p.ArmorSlot = 0, 0, 0, 0
 	p.weaponAnim, p.shieldAnim, p.wornBody = 0, 0, 0
 	helmetBody := 0
 	disguised := false
-	for _, inv := range p.Inventory {
-		if inv == nil || !inv.Equipped {
-			continue
-		}
-		obj := w.gameData.GetObject(inv.ObjIndex)
-		var worn *int
-		switch gearSlotOf(obj) {
-		case slotWeapon:
-			worn = &p.WeaponSlot
-		case slotShield:
-			worn = &p.ShieldSlot
-		case slotHelmet:
-			worn = &p.HelmetSlot
-		case slotArmour:
-			worn = &p.ArmorSlot
-		}
-		if worn == nil || *worn != 0 {
-			inv.Equipped = false
-			continue
-		}
-		*worn = obj.Index
-		switch gearSlotOf(obj) {
-		case slotWeapon:
-			p.weaponAnim = obj.WeaponAnim
-		case slotShield:
-			p.shieldAnim = obj.ShieldAnim
-		case slotHelmet:
-			helmetBody = obj.ClothingType
-			n := strings.ToLower(obj.Name)
-			disguised = strings.Contains(n, "mask") || strings.Contains(n, "disguise")
-		case slotArmour:
-			p.wornBody = obj.ClothingType
-		}
+	if _, o := w.equipped(p, slotWeapon); o != nil {
+		p.WeaponSlot, p.weaponAnim = o.Index, o.WeaponAnim
+	}
+	if _, o := w.equipped(p, slotShield); o != nil {
+		p.ShieldSlot, p.shieldAnim = o.Index, o.ShieldAnim
+	}
+	if _, o := w.equipped(p, slotArmour); o != nil {
+		p.ArmorSlot, p.wornBody = o.Index, o.ClothingType
+	}
+	if _, o := w.equipped(p, slotHelmet); o != nil {
+		p.HelmetSlot, helmetBody = o.Index, o.ClothingType
+		n := strings.ToLower(o.Name)
+		disguised = strings.Contains(n, "mask") || strings.Contains(n, "disguise")
 	}
 	if helmetBody > 0 {
 		p.wornBody = helmetBody
@@ -170,64 +155,9 @@ func b2u(b bool) uint8 {
 }
 
 func (w *World) sendInventory(p *Player) { w.sendTo(p, proto.MsgSInventory, p.BuildInventory()) }
-func (w *World) sendStats(p *Player)     { w.sendTo(p, proto.MsgSStats, p.BuildStats()) }
+func (w *World) sendStats(p *Player)     { w.sendTo(p, proto.MsgSStats, w.buildStats(p)) }
 func (w *World) sendHealth(p *Player) {
 	w.sendTo(p, proto.MsgSHealth, buildHealth(p.HP, p.MP, p.Stamina))
-}
-
-func (w *World) handleEquip(p *Player, payload []byte) {
-	r := proto.NewReader(payload)
-	slot, err := r.ReadU8()
-	if err != nil || int(slot) >= len(p.Inventory) || p.Inventory[slot] == nil {
-		return
-	}
-	inv := p.Inventory[slot]
-	// The client shows the item as worn straight away, so every refusal is
-	// followed by the real inventory.
-	defer func() {
-		w.sendInventory(p)
-		w.showLooks(p)
-	}()
-	obj := w.gameData.GetObject(inv.ObjIndex)
-	place := gearSlotOf(obj)
-	switch {
-	case place == slotNone:
-		w.say(p, "You cannot wear or wield that.")
-		return
-	case p.Level < obj.Level:
-		w.say(p, "You need level "+itoa(obj.Level)+" to equip that.")
-		return
-	case !classMayUse(p.ClassID, obj):
-		w.say(p, "Your class cannot use that.")
-		return
-	}
-	if inv.Amount > 1 {
-		// Wear one of a pile and keep the rest separate.
-		free := p.freeSlot()
-		if free < 0 {
-			w.say(p, "You need a free inventory slot to split that pile.")
-			return
-		}
-		p.Inventory[free] = &db.InventorySlot{Slot: free, ObjIndex: inv.ObjIndex, Amount: inv.Amount - 1, Enchant: inv.Enchant}
-		inv.Amount = 1
-	}
-	if old, _ := w.equipped(p, place); old != nil {
-		old.Equipped = false
-	}
-	inv.Equipped = true
-	w.refreshGear(p)
-}
-
-func (w *World) handleUnequip(p *Player, payload []byte) {
-	r := proto.NewReader(payload)
-	slot, err := r.ReadU8()
-	if err != nil || int(slot) >= len(p.Inventory) || p.Inventory[slot] == nil {
-		return
-	}
-	p.Inventory[slot].Equipped = false
-	w.refreshGear(p)
-	w.sendInventory(p)
-	w.showLooks(p)
 }
 
 // ---------------------------------------------------------------------------
@@ -235,7 +165,7 @@ func (w *World) handleUnequip(p *Player, payload []byte) {
 // ---------------------------------------------------------------------------
 
 func (p *Player) freeSlot() int {
-	for i, s := range p.Inventory {
+	for i, s := range p.Inventory[:db.BagSlots] {
 		if s == nil || s.ObjIndex == 0 {
 			return i
 		}
@@ -244,7 +174,7 @@ func (p *Player) freeSlot() int {
 }
 
 func (p *Player) freeSlots() (n int) {
-	for _, s := range p.Inventory {
+	for _, s := range p.Inventory[:db.BagSlots] {
 		if s == nil || s.ObjIndex == 0 {
 			n++
 		}

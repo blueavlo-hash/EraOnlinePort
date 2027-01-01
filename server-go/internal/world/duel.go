@@ -165,7 +165,7 @@ func (w *World) handleDuelBet(p *Player, payload []byte) {
 	}
 
 	p.Gold -= int(gold)
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 
 	// Positive = on challenger, negative = on target.
 	if side == 0 {
@@ -280,7 +280,7 @@ func (w *World) resolveDuel(winnerID int32) {
 		} else {
 			w.sendTo(bettor, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("You lost your %d gold duel bet.", abs)))
 		}
-		w.sendTo(bettor, proto.MsgSStats, bettor.BuildStats())
+		w.sendStats(bettor)
 	}
 }
 
@@ -344,7 +344,7 @@ func (w *World) cancelDuel(p *Player) {
 			continue
 		}
 		bettor.Gold += int(abs)
-		w.sendTo(bettor, proto.MsgSStats, bettor.BuildStats())
+		w.sendStats(bettor)
 		w.sendTo(bettor, proto.MsgSServerMsg, buildServerMsg(fmt.Sprintf("Duel cancelled — %d gold refunded.", abs)))
 	}
 }

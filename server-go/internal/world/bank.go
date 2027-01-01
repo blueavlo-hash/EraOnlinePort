@@ -149,7 +149,7 @@ func (w *World) handleBankDepositGold(p *Player, payload []byte) {
 	}
 	p.Gold -= actual
 	p.BankGold += actual
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 	w.sendBankContents(p)
 }
 
@@ -165,7 +165,7 @@ func (w *World) handleBankWithdrawGold(p *Player, payload []byte) {
 	}
 	p.BankGold -= actual
 	p.Gold += actual
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 	w.sendBankContents(p)
 }
 

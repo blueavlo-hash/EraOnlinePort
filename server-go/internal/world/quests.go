@@ -723,7 +723,7 @@ func (w *World) handleQuestTurnin(p *Player, payload []byte) {
 	wr.WriteI32(int32(qd.RewardXP))
 	w.sendTo(p, proto.MsgSQuestComplete, wr.Bytes())
 	w.sendTo(p, proto.MsgSInventory, p.BuildInventory())
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 	if qd.CompletionMsg != "" {
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(qd.CompletionMsg))
 	}
@@ -993,7 +993,7 @@ func (w *World) onExploreMap(p *Player, mapID int) {
 func (w *World) countInInventory(p *Player, objIndex int) int {
 	count := 0
 	for _, slot := range p.Inventory {
-		if slot != nil && slot.ObjIndex == objIndex {
+		if slot != nil && !slot.Equipped && slot.ObjIndex == objIndex {
 			count += slot.Amount
 		}
 	}
@@ -1011,7 +1011,7 @@ func (w *World) countInInventoryByTypes(p *Player, objTypes []int) int {
 	}
 	count := 0
 	for _, slot := range p.Inventory {
-		if slot == nil {
+		if slot == nil || slot.Equipped {
 			continue
 		}
 		obj := w.gameData.GetObject(slot.ObjIndex)
@@ -1036,7 +1036,7 @@ func (w *World) removeItemsFromInventoryByTypes(p *Player, objTypes []int, requi
 		if remaining <= 0 {
 			break
 		}
-		if slot == nil {
+		if slot == nil || slot.Equipped {
 			continue
 		}
 		obj := w.gameData.GetObject(slot.ObjIndex)

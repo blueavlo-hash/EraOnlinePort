@@ -113,8 +113,9 @@ func TestEquipSwapSplitAndRefuse(t *testing.T) {
 	a, b := give(t, w, p, 33, 1), give(t, w, p, 32, 1)
 	w.handleEquip(p, []byte{uint8(a)})
 	w.handleEquip(p, []byte{uint8(b)})
-	if p.Inventory[a].Equipped || !p.Inventory[b].Equipped || p.WeaponSlot != 32 {
-		t.Fatal("swapping weapons left both or neither equipped")
+	hand := wornAt(slotWeapon)
+	if a == b || p.Inventory[a] != nil || p.Inventory[b] == nil || p.Inventory[b].ObjIndex != 33 || p.WeaponSlot != 32 || !p.Inventory[hand].Equipped {
+		t.Fatal("the weapons did not change places")
 	}
 	if p.weaponAnim != w.gameData.GetObject(32).WeaponAnim {
 		t.Fatal("weapon not visible")
@@ -129,18 +130,17 @@ func TestEquipSwapSplitAndRefuse(t *testing.T) {
 	// A pile saved by an older server.
 	p.Inventory[10] = &db.InventorySlot{Slot: 10, ObjIndex: 33, Amount: 3}
 	w.handleEquip(p, []byte{10})
-	if p.Inventory[10].Amount != 1 || !p.Inventory[10].Equipped || p.countItem(33) != 3 {
+	if p.Inventory[10].Amount != 2 || p.WeaponSlot != 33 || p.countItem(33) != 3 || p.countItem(32) != 1 {
 		t.Fatalf("pile not split: %+v, %d loose", p.Inventory[10], p.countItem(33))
 	}
 	// Two items flagged as worn in one place.
-	p.Inventory[b].Equipped = true
+	p.Inventory[a].Equipped, p.Inventory[b].Equipped = true, true
 	w.refreshGear(p)
-	if p.Inventory[b].Equipped == p.Inventory[10].Equipped {
+	if p.Inventory[a].Equipped || p.Inventory[b].Equipped || p.WeaponSlot != 33 {
 		t.Fatal("two weapons still worn")
 	}
-	w.handleUnequip(p, []byte{10})
-	w.handleUnequip(p, []byte{uint8(b)})
-	if p.WeaponSlot != 0 || p.weaponAnim != 0 {
+	w.handleUnequip(p, []byte{uint8(hand)})
+	if p.WeaponSlot != 0 || p.weaponAnim != 0 || p.countItem(33) != 4 {
 		t.Fatal("still armed")
 	}
 }
@@ -170,7 +170,7 @@ func TestGearChangesDamage(t *testing.T) {
 	if armed.max <= bare.max || d1.def <= d0.def {
 		t.Fatalf("attack %v -> %v, defence %v -> %v", bare, armed, d0, d1)
 	}
-	p.Inventory[i].Enchant = 4
+	p.Inventory[wornAt(slotShield)].Enchant = 4
 	if w.defenceOf(p).def != d1.def+4 {
 		t.Fatal("enchantment ignored")
 	}

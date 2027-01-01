@@ -46,6 +46,8 @@ enum MsgType {
 	C_EQUIP        = 0x0104,  # slot:u8
 	C_UNEQUIP      = 0x0105,  # slot:u8
 	C_USE_ITEM     = 0x0106,  # slot:u8
+	C_MOVE_ITEM    = 0x010D,  # from:u8, to:u8, amount:u16 (0 = all)
+	C_SORT_BAG     = 0x010E,  # (no payload)
 	C_CAST_SPELL   = 0x0107,  # u8 spell_id, i32 target_id (0=ground,-1=self), i16 target_x, i16 target_y
 	C_CHAT         = 0x0108,  # message:str
 	C_FLEE         = 0x010B,  # (no payload) — attempt to break combat
@@ -277,7 +279,7 @@ enum MsgType {
 # Protocol constants
 # ---------------------------------------------------------------------------
 
-const PROTOCOL_VERSION  : int = 9
+const PROTOCOL_VERSION  : int = 10
 const NONCE_SIZE        : int = 16
 const HMAC_SIZE         : int = 16    # Truncated HMAC-SHA256 (128-bit tag)
 const PREAUTH_HDR_SIZE  : int = 4     # u16 type + u16 len
@@ -306,6 +308,8 @@ const RATE_LIMITS : Dictionary = {
 	0x0104: [5,  10],  # C_EQUIP
 	0x0105: [5,  10],  # C_UNEQUIP
 	0x0106: [5,  10],  # C_USE_ITEM
+	0x010D: [8,  16],  # C_MOVE_ITEM
+	0x010E: [1,  3],   # C_SORT_BAG
 	0x0107: [2,  4],   # C_CAST_SPELL
 	0x0108: [2,  5],   # C_CHAT
 	0x0109: [2,  4],   # C_USE_SKILL

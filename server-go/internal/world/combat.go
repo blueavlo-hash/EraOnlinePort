@@ -80,6 +80,27 @@ func xpToNextLevel(level int) int {
 	return int(1500.0 * math.Pow(1.25, float64(level-1)) * fmin(1, float64(level)/10))
 }
 
+// attributes are strength, agility and intellect; the one the class trains grows
+// by one a level.
+func attributes(classID, level int) (str, agi, wit int) {
+	s := baseStats(classID)
+	str, agi, wit = s.str_, s.agi, s.int_
+	gains, ok := classLevelGains[classID]
+	if !ok {
+		gains = classLevelGains[ClassWarrior]
+	}
+	up := imax(0, level-1)
+	switch gains.primaryStat {
+	case 1:
+		str += up
+	case 2:
+		agi += up
+	case 3:
+		wit += up
+	}
+	return
+}
+
 // recalcCombatStats recomputes a player's derived combat stats using fixed
 // per-level gains matching the original EO3 VB6 server.
 // Returns (maxHP, maxMP, maxSTA, minDmg, maxDmg, defense, agi, str_).
@@ -97,18 +118,8 @@ func recalcCombatStats(classID, level, weaponMinHit, weaponMaxHit, weaponDef, sh
 	maxMP = s.mp + levelsGained*gains.mp
 	maxSTA = s.sta + levelsGained*gains.sta
 
-	// Primary stat accumulates +1 per level.
-	str_ = s.str_
-	agi = s.agi
-	int_ := s.int_
-	switch gains.primaryStat {
-	case 1:
-		str_ += levelsGained
-	case 2:
-		agi += levelsGained
-	case 3:
-		int_ += levelsGained
-	}
+	var int_ int
+	str_, agi, int_ = attributes(classID, level)
 
 	// Each class hits with the stat it trains.
 	power := imax(str_, imax(agi, int_))

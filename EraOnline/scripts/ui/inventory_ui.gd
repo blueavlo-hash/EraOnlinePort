@@ -1,634 +1,541 @@
 class_name InventoryUI
 extends CanvasLayer
-## Era Online - Inventory & Equipment UI
-## Toggle with 'I'. Two tabs: Inventory grid and Equipment paper-doll.
-## Built entirely in GDScript for portability (no .tscn dependency).
+## The bag (I): you and what you wear on the left, what you carry on the right.
+## Everything can be dragged: within the bag, onto you, onto the number keys at
+## the bottom of the screen, or out of the window to drop it. A double click does
+## the obvious thing and a right click lists the rest.
 
+signal opened()
 signal enchant_requested(slot: int, item_name: String, enchant_level: int)
 
-# ---------------------------------------------------------------------------
-# Color palette — dark medieval fantasy
-# ---------------------------------------------------------------------------
-const C_BG          := Color(0.07, 0.05, 0.03, 0.96)
-const C_PANEL       := Color(0.11, 0.08, 0.05, 1.00)
-const C_GOLD        := Color(0.75, 0.58, 0.18, 1.00)
-const C_GOLD_DIM    := Color(0.45, 0.34, 0.11, 1.00)
-const C_SLOT        := Color(0.05, 0.04, 0.02, 1.00)
-const C_SLOT_HOVER  := Color(0.20, 0.15, 0.06, 1.00)
-const C_SLOT_EQUIP  := Color(0.28, 0.22, 0.05, 1.00)
-const C_TEXT        := Color(0.94, 0.84, 0.58, 1.00)
-const C_TEXT_DIM    := Color(0.58, 0.47, 0.28, 1.00)
-const C_RED         := Color(0.85, 0.15, 0.10, 1.00)
-const C_BLUE        := Color(0.15, 0.35, 0.85, 1.00)
-const C_GREEN       := Color(0.15, 0.72, 0.25, 1.00)
-const C_SEPARATOR   := Color(0.40, 0.30, 0.10, 0.60)
+const CELL := 60
+const COLUMNS := 5
+const PLACES := [["helmet", "Head"], ["armor", "Body"], ["boots", "Feet"], ["necklace", "Neck"], ["weapon", "Weapon"], ["shield", "Shield"]]
+const ENCHANT_DUST := 9       # object type used for enchanting (handlers.go)
 
-const SLOT_SIZE := 56
-const SLOT_PAD  := 4
-const INV_COLS  := 4
-const INV_ROWS  := 5
-const WIN_W     := 460
-const WIN_H     := 480
+## Returns {body, head, weapon, shield} for the figure; set by the world.
+var looks := Callable()
 
-var _window      : Panel
-var _tab_btns    : Array        = []
-var _inv_panel   : Control
-var _equip_panel : Control
-var _slot_panels : Array        = []   # 20 inventory slot controls
-var _equip_slots : Dictionary   = {}   # slot_name → Control
-var _tooltip     : Panel
-var _tooltip_lbl : Label
-var _cur_tab     : int = 0
-var _drag_slot   : int = -1
-
-var _tex_cache : TextureCache
-
-var _slot_popup : PopupMenu = null
-var _popup_slot : int = -1
-
-# Category sort order for the Sort button
-const _CAT_ORDER := ["Weapon", "Shield", "Armor", "Helmet", "Boots"]
+var _window: PanelContainer = null
+var _cells: Array[Cell] = []
+var _figure: Figure = null
+var _numbers: Label = null
+var _count: Label = null
+var _gold: Label = null
+var _menu: ContextMenuUI = null
+var _tip: PanelContainer = null
+var _tip_box: VBoxContainer = null
+var _tip_slot := -1
+var _ask: PanelContainer = null
+var _moving := false
+var _mouse := Vector2.ZERO
+var _held := {}          # what is being dragged
 
 
-# ---------------------------------------------------------------------------
-# Build
-# ---------------------------------------------------------------------------
+## One place for a thing: in the bag, or worn.
+class Cell extends Panel:
+	var slot := 0
+	var name_of_place := ""
+	var ui: InventoryUI = null
+	var icon: TextureRect = null
+	var amount: Label = null
+	var empty: Label = null
+	var better: Label = null
+	var hot := false
+
+	func _init(owner_ui: InventoryUI, index: int, place := "") -> void:
+		ui = owner_ui
+		slot = index
+		name_of_place = place
+		custom_minimum_size = Vector2(CELL, CELL)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		empty = UIKit.label(place, 11, Color(UIKit.DIM, 0.65))
+		empty.set_anchors_preset(Control.PRESET_FULL_RECT)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		icon = UIKit.icon(0, 0)
+		amount = _corner(Control.PRESET_BOTTOM_WIDE, HORIZONTAL_ALIGNMENT_RIGHT, Color.WHITE)
+		better = _corner(Control.PRESET_TOP_WIDE, HORIZONTAL_ALIGNMENT_RIGHT, UIKit.GOOD)
+		for c: Control in [empty, icon, amount, better]:
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(c)
+		mouse_entered.connect(func() -> void:
+			hot = true
+			fill()
+			ui.show_tip(slot))
+		mouse_exited.connect(func() -> void:
+			hot = false
+			fill()
+			ui.hide_tip())
+		fill()
+
+	func _corner(where: int, side: int, col: Color) -> Label:
+		var l := UIKit.label("", 12, col)
+		l.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, 3)
+		l.grow_vertical = Control.GROW_DIRECTION_BEGIN if where == Control.PRESET_BOTTOM_WIDE else Control.GROW_DIRECTION_END
+		l.horizontal_alignment = side
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 4)
+		return l
+
+	func fill() -> void:
+		var it: Dictionary = PlayerState.inventory[slot]
+		empty.visible = it.is_empty()
+		icon.visible = not it.is_empty()
+		amount.text = ""
+		better.text = ""
+		var edge := Color(UIKit.BORDER, 0.55)
+		var back := Color(0.04, 0.03, 0.02)
+		if not it.is_empty():
+			var obj: int = it["obj_index"]
+			icon.texture = UIKit.picture(obj)
+			if icon.texture != null:       # as large as fits, but small things stay smaller
+				var real := icon.texture.get_size()
+				icon.size = real * minf(2.0, (CELL - 14) / maxf(real.x, real.y))
+				icon.position = ((Vector2(CELL, CELL) - icon.size) / 2).floor()
+			if int(it["amount"]) > 1:
+				amount.text = str(it["amount"]) if int(it["amount"]) < 10000 else "%dk" % (int(it["amount"]) / 1000)
+			var made := int(it.get("enchant", 0))
+			var gear := PlayerState.place_of(obj) != ""
+			icon.modulate = Color.WHITE
+			if gear and made > 0:
+				edge = GameData.item_color(made) if made >= 16 else UIKit.GOLD
+				back = Color(edge.darkened(0.8), 1)
+				if made & 15 > 0:
+					amount.text = "+%d" % (made & 15)
+			if gear and slot < PlayerState.MAX_SLOTS:
+				if PlayerState.cannot_wear(obj) != "":
+					icon.modulate = Color(1, 0.55, 0.5, 0.75)
+				elif PlayerState.worth_wearing(slot):
+					better.text = "▲"
+		if hot:
+			edge = UIKit.GOLD
+			back = back.lightened(0.10)
+		add_theme_stylebox_override("panel", UIKit.box(back, edge, 2 if hot else 1, 4))
+
+	func _gui_input(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb == null or not mb.pressed or PlayerState.inventory[slot].is_empty():
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.double_click:
+			ui.hide_tip()
+			ui.default_action(slot)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			ui.hide_tip()
+			ui.open_menu(slot, mb.global_position)
+
+	func _get_drag_data(_at: Vector2) -> Variant:
+		var it: Dictionary = PlayerState.inventory[slot]
+		if it.is_empty():
+			return null
+		ui.hide_tip()
+		var n := int(it["amount"])
+		if Input.is_key_pressed(KEY_SHIFT) and n > 1:
+			n = n / 2
+		var held := Control.new()
+		var pic := icon.duplicate() as TextureRect
+		pic.position = -pic.size / 2
+		held.add_child(pic)
+		if n > 1:
+			var l := UIKit.label(str(n), 12, Color.WHITE)
+			l.position = Vector2(8, 8)
+			held.add_child(l)
+		set_drag_preview(held)
+		ui._held = {"bag_slot": slot, "amount": n if n < int(it["amount"]) else 0, "obj": it["obj_index"]}
+		return ui._held
+
+	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+		if not (data is Dictionary and data.has("bag_slot")):
+			return false
+		return slot < PlayerState.MAX_SLOTS or PlayerState.place_slot(PlayerState.place_of(data["obj"])) == slot
+
+	func _drop_data(_at: Vector2, data: Variant) -> void:
+		PlayerState.move_item(data["bag_slot"], slot, data["amount"])
+
+
+## You, as others see you.
+class Figure extends Control:
+	var ui: InventoryUI = null
+
+	func _init(owner_ui: InventoryUI) -> void:
+		ui = owner_ui
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		draw_style_box(UIKit.box(Color(0.10, 0.08, 0.05), Color(UIKit.BORDER, 0.5), 1, 4), Rect2(Vector2.ZERO, size))
+		if not ui.looks.is_valid():
+			return
+		var l: Dictionary = ui.looks.call()
+		if l.is_empty():
+			return
+		draw_set_transform(Vector2(size.x / 2, size.y - 22), 0, Vector2(3, 3))
+		draw_circle(Vector2(0, -1), 9, Color(0, 0, 0, 0.25))
+		var body := GameData.get_body(l["body"])
+		_piece(GameData.get_body_walk_grh(l["body"], 2), Vector2.ZERO)
+		if not body.get("own_head", false):
+			_piece(GameData.get_head_grh(l["head"], 2), Vector2(body.get("head_offset_x", 0), body.get("head_offset_y", 0)))
+		_piece(GameData.get_shield_walk_grh(l["shield"], 2), Vector2.ZERO)
+		_piece(GameData.get_weapon_walk_grh(l["weapon"], 2), Vector2.ZERO)
+
+	func _piece(grh: int, at: Vector2) -> void:
+		var fd := GameData.get_grh_frame(grh, 0) if grh > 0 else {}
+		if fd.is_empty():
+			return
+		var tex := UIKit._tex.get_texture(int(fd.get("file_num", 0)))
+		if tex != null:
+			var s := Vector2(fd.get("pixel_width", 32), fd.get("pixel_height", 32))
+			draw_texture_rect_region(tex, Rect2(at + Vector2(-floorf(s.x / 2), -s.y), s), Rect2(Vector2(fd.get("sx", 0), fd.get("sy", 0)), s))
+
 
 func _ready() -> void:
 	layer = 20
-	_tex_cache = TextureCache.new()
-	_build_window()
-	_window.visible = false   # Hide the window panel, not the layer
-
-	PlayerState.inventory_changed.connect(_refresh_inventory)
-	PlayerState.equipment_changed.connect(_refresh_equipment)
+	_build()
+	_window.visible = false
+	PlayerState.inventory_changed.connect(_refresh)
+	PlayerState.stats_changed.connect(_refresh_numbers)
 
 
-func _build_window() -> void:
-	var scr := Vector2(1280, 720)
-	var pos  := Vector2(scr.x / 2.0 - WIN_W / 2.0, scr.y / 2.0 - WIN_H / 2.0)
-
-	_window = Panel.new()
-	_window.position = pos
-	_window.size     = Vector2(WIN_W, WIN_H)
-	_window.add_theme_stylebox_override("panel", _make_style(C_BG, C_GOLD, 2, 4))
-	add_child(_window)
-
-	# --- Title bar ---
-	var title_bar := _make_hbox(_window, Vector2(0, 0), Vector2(WIN_W, 32))
-	var title_lbl := Label.new()
-	title_lbl.text              = "   Inventory"
-	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_color_override("font_color", C_GOLD)
-	title_bar.add_child(title_lbl)
-	var sort_btn := Button.new()
-	sort_btn.text = " Sort "
-	sort_btn.flat = true
-	sort_btn.add_theme_color_override("font_color", C_GOLD_DIM)
-	sort_btn.add_theme_stylebox_override("hover",
-			_make_style(Color(0.20, 0.15, 0.06, 1), C_GOLD, 1, 3))
-	sort_btn.pressed.connect(_sort_inventory)
-	title_bar.add_child(sort_btn)
-
-	var close_btn := Button.new()
-	close_btn.text         = "  ✕  "
-	close_btn.flat         = true
-	close_btn.add_theme_color_override("font_color", C_TEXT_DIM)
-	close_btn.pressed.connect(func(): _window.visible = false)
-	title_bar.add_child(close_btn)
-
-	_make_separator(_window, 32)
-
-	# --- Tab buttons ---
-	var tab_row := _make_hbox(_window, Vector2(0, 36), Vector2(WIN_W, 30))
-	for i in ["Inventory", "Equipment"]:
-		var btn := Button.new()
-		btn.text              = i
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.flat              = true
-		var idx := _tab_btns.size()
-		btn.pressed.connect(_switch_tab.bind(idx))
-		_style_tab_btn(btn, idx == 0)
-		tab_row.add_child(btn)
-		_tab_btns.append(btn)
-
-	_make_separator(_window, 68)
-
-	# --- Content area ---
-	_inv_panel   = _build_inventory_panel()
-	_equip_panel = _build_equipment_panel()
-	_equip_panel.visible = false
-
-	# --- Tooltip (rendered last so it appears on top) ---
-	_tooltip = Panel.new()
-	_tooltip.add_theme_stylebox_override("panel", _make_style(
-			Color(0.04, 0.03, 0.01, 0.97), C_GOLD_DIM, 1, 3))
-	_tooltip.visible = false
-	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tooltip_lbl = Label.new()
-	_tooltip_lbl.position = Vector2(8, 6)
-	_tooltip_lbl.add_theme_color_override("font_color", C_TEXT)
-	_tooltip.add_child(_tooltip_lbl)
-	_window.add_child(_tooltip)
-
-	# Inventory slot right-click popup
-	_slot_popup = PopupMenu.new()
-	_slot_popup.add_item("Equip",          0)
-	_slot_popup.add_item("Unequip",        1)
-	_slot_popup.add_separator()
-	_slot_popup.add_item("Use",            2)
-	_slot_popup.add_separator()
-	_slot_popup.add_item("Offer in Trade", 4)
-	_slot_popup.add_item("Enchant",        5)
-	_slot_popup.add_separator()
-	_slot_popup.add_item("Discard",        3)
-	_slot_popup.id_pressed.connect(_on_slot_popup_id)
-	add_child(_slot_popup)
-
-	# Make window draggable
-	_window.gui_input.connect(_on_window_input)
+func _build() -> void:
+	_window = PanelContainer.new()
+	var style := UIKit.box(UIKit.BG, UIKit.BORDER, 2, 5)
+	style.set_content_margin_all(12)
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 8
+	_window.add_theme_stylebox_override("panel", style)
+	_window.position = Vector2(330, 130)
 	_window.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_window)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 10)
+	_window.add_child(all)
 
+	var head := HBoxContainer.new()
+	head.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	head.gui_input.connect(_drag_window)
+	head.add_child(UIKit.wide(UIKit.label("Inventory", 18, UIKit.GOLD)))
+	head.add_child(UIKit.button(" Sort ", func() -> void: Network.send_sort_bag()))
+	head.add_child(UIKit.button(" X ", toggle))
+	all.add_child(head)
 
-func _build_inventory_panel() -> Control:
-	var panel := Control.new()
-	panel.position = Vector2(8, 74)
-	panel.size     = Vector2(WIN_W - 16, WIN_H - 90)
-	_window.add_child(panel)
+	var halves := HBoxContainer.new()
+	halves.add_theme_constant_override("separation", 20)
+	all.add_child(halves)
+	_cells.resize(PlayerState.INV_SLOTS)
 
-	var grid_x := int((WIN_W - 16) / 2.0 - (INV_COLS * (SLOT_SIZE + SLOT_PAD)) / 2.0)
+	# You.
+	var you := VBoxContainer.new()
+	you.add_theme_constant_override("separation", 8)
+	halves.add_child(you)
+	var doll := HBoxContainer.new()
+	doll.add_theme_constant_override("separation", 8)
+	you.add_child(doll)
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for i in PLACES.size():
+		var at := PlayerState.place_slot(PLACES[i][0])
+		_cells[at] = Cell.new(self, at, PLACES[i][1])
+		(left if i < 3 else right).add_child(_cells[at])
+	_figure = Figure.new(self)
+	_figure.custom_minimum_size = Vector2(118, 0)
+	doll.add_child(left)
+	doll.add_child(_figure)
+	doll.add_child(right)
+	_numbers = UIKit.label("", 13)
+	_numbers.add_theme_constant_override("line_spacing", 4)
+	you.add_child(_numbers)
 
-	for row in INV_ROWS:
-		for col in INV_COLS:
-			var slot_idx := row * INV_COLS + col
-			var sp := _make_item_slot(panel, slot_idx,
-					Vector2(grid_x + col * (SLOT_SIZE + SLOT_PAD),
-							8 + row * (SLOT_SIZE + SLOT_PAD)))
-			_slot_panels.append(sp)
-
-	return panel
-
-
-func _make_item_slot(parent: Control, slot_idx: int, pos: Vector2) -> Control:
-	var sp := Panel.new()
-	sp.position = pos
-	sp.size     = Vector2(SLOT_SIZE, SLOT_SIZE)
-	sp.add_theme_stylebox_override("panel", _make_style(C_SLOT, C_GOLD_DIM, 1, 2))
-	sp.mouse_filter = Control.MOUSE_FILTER_STOP
-
-	var icon := TextureRect.new()
-	icon.name               = "Icon"
-	icon.position           = Vector2(4, 4)
-	icon.size               = Vector2(SLOT_SIZE - 8, SLOT_SIZE - 8)
-	icon.expand_mode        = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	icon.stretch_mode       = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	sp.add_child(icon)
-
-	var qty_lbl := Label.new()
-	qty_lbl.name     = "Qty"
-	qty_lbl.position = Vector2(2, SLOT_SIZE - 18)
-	qty_lbl.size     = Vector2(SLOT_SIZE - 4, 16)
-	qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	qty_lbl.add_theme_color_override("font_color", C_TEXT)
-	qty_lbl.add_theme_font_size_override("font_size", 11)
-	sp.add_child(qty_lbl)
-
-	sp.gui_input.connect(_on_slot_input.bind(slot_idx))
-	sp.mouse_entered.connect(_on_slot_hover.bind(slot_idx, sp))
-	sp.mouse_exited.connect(_on_slot_exit.bind(sp))
-	parent.add_child(sp)
-	return sp
-
-
-func _build_equipment_panel() -> Control:
-	var panel := Control.new()
-	panel.position = Vector2(8, 74)
-	panel.size     = Vector2(WIN_W - 16, WIN_H - 90)
-	panel.visible  = false
-	_window.add_child(panel)
-
-	# Equipment slot layout (name, label, position)
-	var layout := [
-		["helmet", "Helmet",  Vector2(WIN_W / 2.0 - 38, 10)],
-		["armor",  "Armor",   Vector2(WIN_W / 2.0 - 38, 100)],
-		["boots",  "Boots",   Vector2(WIN_W / 2.0 - 38, 190)],
-		["weapon", "Weapon",  Vector2(WIN_W / 2.0 - 38 - 90, 100)],
-		["shield", "Shield",  Vector2(WIN_W / 2.0 - 38 + 90, 100)],
-	]
-
-	for entry in layout:
-		var slot_name: String = entry[0]
-		var slot_label: String = entry[1]
-		var slot_pos: Vector2  = entry[2]
-		var eq_slot := _make_equip_slot(panel, slot_name, slot_label, slot_pos)
-		_equip_slots[slot_name] = eq_slot
-
-	# Stats area at bottom
-	var stats_lbl := Label.new()
-	stats_lbl.name     = "StatsLabel"
-	stats_lbl.position = Vector2(16, 300)
-	stats_lbl.size     = Vector2(WIN_W - 32, 150)
-	stats_lbl.add_theme_color_override("font_color", C_TEXT)
-	stats_lbl.add_theme_font_size_override("font_size", 13)
-	panel.add_child(stats_lbl)
-
-	return panel
-
-
-func _make_equip_slot(parent: Control, slot_name: String,
-		label_text: String, pos: Vector2) -> Control:
-	var container := Control.new()
-	container.position = pos
-	container.size     = Vector2(76, 90)
-	parent.add_child(container)
-
-	var lbl := Label.new()
-	lbl.text     = label_text
-	lbl.size     = Vector2(76, 16)
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_color_override("font_color", C_TEXT_DIM)
-	lbl.add_theme_font_size_override("font_size", 11)
-	container.add_child(lbl)
-
-	var sp := Panel.new()
-	sp.position = Vector2(8, 18)
-	sp.size     = Vector2(60, 60)
-	sp.add_theme_stylebox_override("panel", _make_style(C_SLOT, C_GOLD_DIM, 1, 3))
-	sp.mouse_filter = Control.MOUSE_FILTER_STOP
-
-	var icon := TextureRect.new()
-	icon.name        = "Icon"
-	icon.position    = Vector2(4, 4)
-	icon.size        = Vector2(52, 52)
-	icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	sp.add_child(icon)
-
-	var slot_lbl := Label.new()
-	slot_lbl.name     = "SlotName"
-	slot_lbl.text     = slot_name[0].to_upper()
-	slot_lbl.position = Vector2(0, 20)
-	slot_lbl.size     = Vector2(60, 20)
-	slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot_lbl.add_theme_color_override("font_color", C_GOLD_DIM)
-	slot_lbl.add_theme_font_size_override("font_size", 11)
-	sp.add_child(slot_lbl)
-
-	sp.gui_input.connect(_on_equip_slot_input.bind(slot_name))
-	sp.mouse_entered.connect(_on_equip_hover.bind(slot_name, sp))
-	sp.mouse_exited.connect(_on_slot_exit.bind(sp))
-	container.add_child(sp)
-	return sp
-
-
-# ---------------------------------------------------------------------------
-# Refresh display
-# ---------------------------------------------------------------------------
-
-func _refresh_inventory() -> void:
+	# The bag.
+	var bag := VBoxContainer.new()
+	bag.add_theme_constant_override("separation", 8)
+	halves.add_child(bag)
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
 	for i in PlayerState.MAX_SLOTS:
-		var slot_panel := _slot_panels[i] as Panel
-		var item: Dictionary = PlayerState.inventory[i]
-		var icon       := slot_panel.get_node("Icon") as TextureRect
-		var qty        := slot_panel.get_node("Qty") as Label
+		_cells[i] = Cell.new(self, i)
+		grid.add_child(_cells[i])
+	bag.add_child(grid)
+	var foot := HBoxContainer.new()
+	_gold = UIKit.label("", 14, UIKit.GOLD)
+	foot.add_child(UIKit.wide(_gold))
+	_count = UIKit.label("", 13, UIKit.DIM)
+	foot.add_child(_count)
+	bag.add_child(foot)
+	all.add_child(UIKit.label("Double-click to use or wear. Drag out of the window to drop, or onto a number key. Hold Shift for half a pile.", 11, UIKit.DIM))
 
-		# Equipped items are shown only in the Equipment tab — hide them here.
-		var is_equipped: bool = not item.is_empty() and item.get("equipped", false)
-		if item.is_empty() or is_equipped:
-			icon.texture = null
-			qty.text     = ""
-			slot_panel.add_theme_stylebox_override("panel",
-					_make_style(C_SLOT, C_GOLD_DIM, 1, 2))
-		else:
-			var obj := GameData.get_object(item["obj_index"])
-			var grh_idx: int = obj.get("grh_index", 0)
-			if grh_idx > 0:
-				var fd := GameData.get_grh_frame(grh_idx)
-				if not fd.is_empty():
-					var file_num: int = fd.get("file_num", 0)
-					if file_num > 0:
-						icon.texture = _tex_cache.get_texture(file_num)
-			qty.text = "" if item["amount"] <= 1 else str(item["amount"])
-			slot_panel.add_theme_stylebox_override("panel", _make_style(C_SLOT, C_GOLD_DIM, 1, 2))
+	_tip = PanelContainer.new()
+	var ts := UIKit.box(Color(0.03, 0.025, 0.015, 0.98), UIKit.BORDER, 1, 4)
+	ts.set_content_margin_all(9)
+	_tip.add_theme_stylebox_override("panel", ts)
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.visible = false
+	_tip_box = VBoxContainer.new()
+	_tip_box.add_theme_constant_override("separation", 1)
+	_tip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(_tip_box)
+	add_child(_tip)
 
-
-func _refresh_equipment() -> void:
-	for slot_name in _equip_slots:
-		var panel: Panel   = _equip_slots[slot_name] as Panel
-		var icon: TextureRect = panel.get_node("Icon") as TextureRect
-		var lbl: Label        = panel.get_node("SlotName") as Label
-		var obj_idx: int      = PlayerState.equipment.get(slot_name, 0)
-
-		if obj_idx <= 0:
-			icon.texture = null
-			lbl.text     = slot_name[0].to_upper()
-			panel.add_theme_stylebox_override("panel", _make_style(C_SLOT, C_GOLD_DIM, 1, 3))
-		else:
-			var obj := GameData.get_object(obj_idx)
-			lbl.text = obj.get("name", slot_name)
-			lbl.add_theme_font_size_override("font_size", 9)
-			var grh_idx: int = obj.get("grh_index", 0)
-			if grh_idx > 0:
-				var fd := GameData.get_grh_frame(grh_idx)
-				if not fd.is_empty():
-					icon.texture = _tex_cache.get_texture(fd.get("file_num", 0))
-			panel.add_theme_stylebox_override("panel", _make_style(C_SLOT_EQUIP, C_GOLD, 2, 3))
-
-	# Update stats label
-	var stats_lbl := _equip_panel.get_node("StatsLabel") as Label
-	if stats_lbl:
-		var s: Dictionary = PlayerState.stats
-		stats_lbl.text = (
-			"Level %d   HP %d/%d   MP %d/%d\n" % [
-				s["level"], s["hp"], s["max_hp"], s["mp"], s["max_mp"]] +
-			"STR %d   AGI %d   INT %d\n" % [s["str"], s["agi"], s["int_"]] +
-			"Damage: %d – %d     Defense: %d\n" % [
-				s["min_hit"], s["max_hit"], s["def"]] +
-			"EXP %d / %d   Gold: %d" % [s["exp"], s["next_exp"], s["gold"]]
-		)
+	_menu = ContextMenuUI.new()
+	add_child(_menu)
+	_menu.layer = 30
 
 
-# ---------------------------------------------------------------------------
-# Input
-# ---------------------------------------------------------------------------
+func close() -> void:
+	if _window.visible:
+		toggle()
 
-func _on_slot_input(event: InputEvent, slot_idx: int) -> void:
-	if not event is InputEventMouseButton or not event.pressed:
-		return
-	var item: Dictionary = PlayerState.inventory[slot_idx]
-	# Equipped items are hidden in this tab; treat their slots as empty.
-	if item.is_empty() or item.get("equipped", false):
-		return
-	if event.button_index == MOUSE_BUTTON_LEFT:
-		PlayerState.equip_item(slot_idx)
-	elif event.button_index == MOUSE_BUTTON_RIGHT:
-		_popup_slot = slot_idx
-		var obj_data: Dictionary = GameData.get_object(item.get("obj_index", 0))
-		var can_equip: bool = not PlayerState._get_equip_slot(obj_data).is_empty()
-		_slot_popup.set_item_disabled(0, not can_equip)  # Equip
-		_slot_popup.set_item_disabled(1, true)           # Unequip (not visible here)
-		# "Offer in Trade" (id=4) — enabled only when online and trade is active
-		var trade_active: bool = Network.state == Network.State.CONNECTED
-		_slot_popup.set_item_disabled(_slot_popup.get_item_index(4), not trade_active)
-		_slot_popup.popup(Rect2i(int(event.global_position.x), int(event.global_position.y), 0, 0))
-
-
-func _on_equip_slot_input(event: InputEvent, slot_name: String) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			PlayerState.unequip_slot(slot_name)
-
-
-func _on_slot_hover(slot_idx: int, sp: Panel) -> void:
-	var item: Dictionary = PlayerState.inventory[slot_idx]
-	# Equipped items are hidden in this tab — don't highlight or show tooltip.
-	if not item.is_empty() and not item.get("equipped", false):
-		sp.add_theme_stylebox_override("panel", _make_style(C_SLOT_HOVER, C_GOLD, 1, 2))
-	if item.is_empty() or item.get("equipped", false):
-		_tooltip.visible = false
-		return
-	var obj := GameData.get_object(item["obj_index"])
-	var tip := _build_tooltip_text(obj, false, int(PlayerState.inventory[slot_idx].get("enchant", 0)))
-	_show_tooltip_at_cursor(tip)
-
-
-func _on_equip_hover(slot_name: String, sp: Panel) -> void:
-	sp.add_theme_stylebox_override("panel", _make_style(C_SLOT_HOVER, C_GOLD, 2, 3))
-	var obj_idx: int = PlayerState.equipment.get(slot_name, 0)
-	if obj_idx <= 0:
-		_tooltip.visible = false
-		return
-	var obj := GameData.get_object(obj_idx)
-	var tip := _build_tooltip_text(obj, true, PlayerState.worn_enchant(obj_idx))
-	tip += "\n[Left-click to unequip]"
-	_show_tooltip_at_cursor(tip)
-
-
-func _build_tooltip_text(obj: Dictionary, equipped: bool, enchant: int = 0) -> String:
-	var plus := enchant & 15
-	var name_str: String = GameData.QUALITY_NAMES[(enchant >> 4) & 3] + str(obj.get("name", "Unknown")) + (" +%d" % plus if plus > 0 else "")
-	if int(obj.get("pet", 0)) != 0:
-		name_str = obj["name"] + (" (level %d)" % (enchant + 1) if enchant > 0 else "")
-	var cat: String      = obj.get("category", "")
-	var mn: int          = int(obj.get("min_hit", 0))
-	var mx: int          = int(obj.get("max_hit", 0))
-	var df: int          = int(obj.get("def", 0))
-	var val: int         = int(obj.get("value", 0))
-	var tip: String      = name_str
-	if cat != "":         tip += "\n" + cat
-	if mn > 0 or mx > 0: tip += "\nDamage: %d – %d" % [mn, mx]
-	if df > 0:            tip += "\nDefense: +%d" % df
-	if val > 0:           tip += "\nValue: %d gold" % val
-	if int(obj.get("make_item", 0)) > 0: tip += "\nUse it to learn this recipe for good"
-	if obj.has("about"):    tip += "\n" + str(obj["about"])
-	if int(obj.get("meal", 0)) > 0: tip += "\nA proper meal: heal faster and hit harder for a while"
-	if equipped:          tip += "\n[Equipped]"
-	return tip
-
-
-func _show_tooltip_at_cursor(tip: String) -> void:
-	_tooltip_lbl.text = tip
-	_tooltip_lbl.size = _tooltip_lbl.get_minimum_size()
-	_tooltip.size     = _tooltip_lbl.size + Vector2(16, 12)
-
-	# Position near cursor, keeping tooltip within window bounds
-	var mouse_in_win := get_viewport().get_mouse_position() - _window.global_position
-	var tip_w: float  = _tooltip.size.x
-	var tip_h: float  = _tooltip.size.y
-	var offset_x: float = 14.0
-	var offset_y: float = -tip_h - 4.0
-
-	var tx: float = mouse_in_win.x + offset_x
-	var ty: float = mouse_in_win.y + offset_y
-
-	# Clamp so tooltip doesn't spill outside the window
-	tx = clampf(tx, 4.0, WIN_W  - tip_w  - 4.0)
-	ty = clampf(ty, 4.0, WIN_H  - tip_h  - 4.0)
-
-	_tooltip.position = Vector2(tx, ty)
-	_tooltip.visible  = true
-
-
-func _on_slot_exit(sp: Panel) -> void:
-	_tooltip.visible = false
-	_refresh_slot_style(sp)
-
-
-func _on_slot_popup_id(id: int) -> void:
-	if _popup_slot < 0:
-		return
-	var item: Dictionary = PlayerState.inventory[_popup_slot]
-	if item.is_empty():
-		_popup_slot = -1
-		return
-	match id:
-		0:  # Equip
-			if Network.state == Network.State.CONNECTED:
-				Network.send_equip(_popup_slot)
-			else:
-				PlayerState.equip_item(_popup_slot)
-		1:  # Unequip
-			if Network.state == Network.State.CONNECTED:
-				Network.send_unequip(_popup_slot)
-			else:
-				var obj := GameData.get_object(item["obj_index"])
-				PlayerState.unequip_slot(PlayerState._get_equip_slot(obj))
-		2:  # Use
-			if Network.state == Network.State.CONNECTED:
-				Network.send_use_item(_popup_slot)
-			else:
-				pass  # offline use handled locally
-		3:  # Discard
-			var amount: int = item.get("amount", 1)
-			if Network.state == Network.State.CONNECTED:
-				Network.send_drop(_popup_slot, amount)
-			else:
-				PlayerState.remove_item(_popup_slot)
-		4:  # Offer in Trade
-			if Network.state == Network.State.CONNECTED:
-				Network.send_trade_offer(_popup_slot)
-		5:  # Enchant
-			if Network.state == Network.State.CONNECTED:
-				var item_name: String = GameData.item_name(item.get("obj_index", 0), item.get("enchant", 0))
-				var enchant_level: int = int(item.get("enchant", 0)) & 15
-				enchant_requested.emit(_popup_slot, item_name, enchant_level)
-	_popup_slot = -1
-
-
-func _sort_inventory() -> void:
-	# Partition into filled and empty slots
-	var filled: Array = []
-	var empty: Array  = []
-	for item in PlayerState.inventory:
-		if item.is_empty():
-			empty.append(item)
-		else:
-			filled.append(item)
-
-	# Sort filled items: by category order first, then alphabetically by name
-	filled.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var obj_a := GameData.get_object(a.get("obj_index", 0))
-		var obj_b := GameData.get_object(b.get("obj_index", 0))
-		var cat_a: String  = obj_a.get("category", "")
-		var cat_b: String  = obj_b.get("category", "")
-		var name_a: String = obj_a.get("name", "")
-		var name_b: String = obj_b.get("name", "")
-
-		var ord_a: int = _CAT_ORDER.find(cat_a)
-		var ord_b: int = _CAT_ORDER.find(cat_b)
-		# Unknown categories (-1) sort after known ones
-		if ord_a == -1: ord_a = _CAT_ORDER.size()
-		if ord_b == -1: ord_b = _CAT_ORDER.size()
-
-		if ord_a != ord_b:
-			return ord_a < ord_b
-		# Same category bucket — sort by category name (groups unknowns), then item name
-		if cat_a != cat_b:
-			return cat_a < cat_b
-		return name_a < name_b
-	)
-
-	# Write sorted result back in-place (keeps the same Array reference)
-	var idx := 0
-	for item in filled:
-		PlayerState.inventory[idx] = item
-		idx += 1
-	for item in empty:
-		PlayerState.inventory[idx] = item
-		idx += 1
-
-	PlayerState.inventory_changed.emit()
-
-
-func _refresh_slot_style(sp: Panel) -> void:
-	# Equipped items are hidden in the inventory tab — always use the plain slot style.
-	sp.add_theme_stylebox_override("panel", _make_style(C_SLOT, C_GOLD_DIM, 1, 2))
-
-
-# Dragging the window
-var _drag_offset := Vector2.ZERO
-var _dragging    := false
-
-func _on_window_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			_dragging    = event.pressed
-			_drag_offset = event.position
-	elif event is InputEventMouseMotion and _dragging:
-		_window.position += event.relative
-
-
-# ---------------------------------------------------------------------------
-# Tab switching
-# ---------------------------------------------------------------------------
-
-func _switch_tab(idx: int) -> void:
-	_cur_tab         = idx
-	_inv_panel.visible   = (idx == 0)
-	_equip_panel.visible = (idx == 1)
-	for i in _tab_btns.size():
-		_style_tab_btn(_tab_btns[i], i == idx)
-	if idx == 1:
-		_refresh_equipment()
-
-
-func _style_tab_btn(btn: Button, active: bool) -> void:
-	if active:
-		btn.add_theme_color_override("font_color", C_GOLD)
-		btn.add_theme_stylebox_override("normal",
-				_make_style(Color(0.18, 0.14, 0.07, 1), C_GOLD, 1, 0))
-	else:
-		btn.add_theme_color_override("font_color", C_TEXT_DIM)
-		btn.add_theme_stylebox_override("normal",
-				_make_style(Color(0.08, 0.06, 0.03, 1), C_GOLD_DIM, 0, 0))
-	btn.add_theme_stylebox_override("hover",
-			_make_style(Color(0.22, 0.17, 0.07, 1), C_GOLD, 1, 0))
-	btn.add_theme_stylebox_override("pressed",
-			_make_style(Color(0.18, 0.14, 0.07, 1), C_GOLD, 1, 0))
-
-
-# ---------------------------------------------------------------------------
-# Toggle
-# ---------------------------------------------------------------------------
 
 func toggle() -> void:
 	_window.visible = not _window.visible
 	if _window.visible:
-		_refresh_inventory()
-		_refresh_equipment()
+		opened.emit()
+	hide_tip()
+	_close_ask()
+	_menu.visible = false
+	if _window.visible:
+		_refresh()
 
 
-# ---------------------------------------------------------------------------
-# Style helpers
-# ---------------------------------------------------------------------------
-
-func _make_style(bg: Color, border: Color, border_w: int, corner: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color               = bg
-	s.border_color           = border
-	s.border_width_left      = border_w
-	s.border_width_right     = border_w
-	s.border_width_top       = border_w
-	s.border_width_bottom    = border_w
-	s.corner_radius_top_left     = corner
-	s.corner_radius_top_right    = corner
-	s.corner_radius_bottom_left  = corner
-	s.corner_radius_bottom_right = corner
-	return s
+func _refresh() -> void:
+	if not _window.visible:
+		return
+	for c in _cells:
+		c.fill()
+	var used := 0
+	for i in PlayerState.MAX_SLOTS:
+		used += int(not PlayerState.inventory[i].is_empty())
+	_count.text = "%d of %d" % [used, PlayerState.MAX_SLOTS]
+	_count.add_theme_color_override("font_color", UIKit.BAD if used == PlayerState.MAX_SLOTS else UIKit.DIM)
+	_refresh_numbers()
+	if _tip_slot >= 0:
+		show_tip(_tip_slot)
 
 
-func _make_hbox(parent: Control, pos: Vector2, sz: Vector2) -> HBoxContainer:
-	var hb := HBoxContainer.new()
-	hb.position = pos
-	hb.size     = sz
-	parent.add_child(hb)
-	return hb
+func _refresh_numbers() -> void:
+	if not _window.visible:
+		return
+	var s: Dictionary = PlayerState.stats
+	_numbers.text = "Damage  %d to %d\nDefence  %d\nEvade  %d%%" % [s["min_hit"], s["max_hit"], s["def"], s.get("evade", 0)]
+	_gold.text = UIKit.gold(int(s["gold"])) + " gold"
+	_figure.queue_redraw.call_deferred()
 
 
-func _make_separator(parent: Control, y: float) -> void:
-	var sep := Panel.new()
-	sep.position = Vector2(0, y)
-	sep.size     = Vector2(WIN_W, 2)
-	sep.add_theme_stylebox_override("panel", _make_style(C_SEPARATOR, C_SEPARATOR, 0, 0))
-	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(sep)
+func _drag_window(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_moving = e.pressed
+	elif e is InputEventMouseMotion and _moving:
+		var room := get_viewport().get_visible_rect().size
+		_window.position = (_window.position + e.relative).clamp(Vector2(-200, 0), room - Vector2(200, 60))
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse = event.position
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _window.visible and event.is_pressed() and event.physical_keycode == KEY_ESCAPE:
+		if _ask != null:
+			_close_ask()
+		else:
+			toggle()
+		get_viewport().set_input_as_handled()
+
+
+## Let go outside every window: drop it on the ground.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_DRAG_END or _window == null or not _window.visible:
+		return
+	var vp := get_viewport()
+	var data := _held
+	_held = {}
+	if data.is_empty() or vp.gui_is_drag_successful():
+		return
+	var at := _mouse
+	if _window.get_global_rect().has_point(at) or at.y > vp.get_visible_rect().size.y - 84:
+		return
+	_drop(data["bag_slot"], data["amount"])
+
+
+# ---------------------------------------------------------------- what can be done
+
+## What a double click does.
+func default_action(slot: int) -> void:
+	if _trading() and slot < PlayerState.MAX_SLOTS:
+		Network.send_trade_offer(slot)
+		return
+	PlayerState.use_slot(slot)
+
+
+func _trading() -> bool:
+	var t := get_parent().get("_trade_ui") as CanvasLayer
+	return t != null and t.visible
+
+
+func open_menu(slot: int, at: Vector2) -> void:
+	var it: Dictionary = PlayerState.inventory[slot]
+	var obj: int = it["obj_index"]
+	var made := int(it.get("enchant", 0))
+	var n := int(it["amount"])
+	var gear := PlayerState.place_of(obj) != ""
+	var first := []
+	if slot >= PlayerState.MAX_SLOTS:
+		first.append({"text": "Take off", "do": PlayerState.use_slot.bind(slot)})
+	else:
+		if _trading():
+			first.append({"text": "Offer in the trade", "tone": "good", "do": Network.send_trade_offer.bind(slot)})
+		if gear and PlayerState.cannot_wear(obj) == "":
+			first.append({"text": "Wield" if PlayerState.place_of(obj) == "weapon" else "Wear", "do": PlayerState.use_slot.bind(slot)})
+		elif PlayerState.use_word(obj) != "":
+			first.append({"text": PlayerState.use_word(obj), "do": PlayerState.use_slot.bind(slot)})
+	var more := []
+	if gear and (made & 15) < 4 and _carries_dust():
+		more.append({"text": "Enchant ...", "do": func() -> void: enchant_requested.emit(slot, GameData.item_name(obj, made), made & 15)})
+	if gear or PlayerState.use_word(obj) != "":
+		more.append({"text": "Put on a number key ...", "do": _pick_key.bind(obj, at)})
+	var last := []
+	if slot < PlayerState.MAX_SLOTS:
+		if n > 1:
+			if PlayerState.free_slot() >= 0:
+				more.append({"text": "Split ...", "do": _how_many.bind("Split off", n - 1, n / 2, func(k: int) -> void:
+					PlayerState.move_item(slot, PlayerState.free_slot(), k))})
+			last.append({"text": "Drop some ...", "do": _how_many.bind("Drop", n, 1, func(k: int) -> void: _drop(slot, k))})
+		last.append({"text": "Drop" if n == 1 else "Drop all %d" % n, "tone": "bad", "do": _drop.bind(slot, 0)})
+	_menu.show_menu(at, GameData.item_name(obj, made), "", [{"title": "", "items": first}, {"title": "", "items": more}, {"title": "", "items": last}])
+
+
+func _carries_dust() -> bool:
+	return PlayerState.inventory.any(func(s: Dictionary) -> bool:
+		return not s.is_empty() and int(GameData.get_object(s["obj_index"]).get("obj_type", 0)) == ENCHANT_DUST)
+
+
+func _pick_key(obj: int, at: Vector2) -> void:
+	var keys := []
+	for i in 10:
+		var on = PlayerState.get_unified_hotbar_slot(i)
+		keys.append({"text": "%d   %s" % [(i + 1) % 10, PlayerState.hotbar_name(on)], "do": PlayerState.set_unified_hotbar_slot.bind(i, "item", obj)})
+	_menu.show_menu(at, "Which key?", "", [{"title": "", "items": keys}])
+
+
+## Drop things, asking first about anything somebody took trouble over.
+func _drop(slot: int, amount: int) -> void:
+	var it: Dictionary = PlayerState.inventory[slot]
+	if it.is_empty():
+		return
+	if slot >= PlayerState.MAX_SLOTS:
+		Network.on_server_msg.emit("Take it off first.")
+		return
+	var go := Network.send_drop.bind(slot, mini(amount if amount > 0 else int(it["amount"]), 65535))
+	if int(it.get("enchant", 0)) > 0:
+		_menu.show_menu(_mouse, "Drop it here?", "Anybody can pick it up.",
+				[{"title": "", "items": [{"text": "Keep it", "do": func() -> void: pass}, {"text": "Drop " + GameData.item_name(it["obj_index"], it["enchant"]), "tone": "bad", "do": go}]}])
+	else:
+		go.call()
+
+
+func _how_many(what: String, most: int, first: int, then: Callable) -> void:
+	_close_ask()
+	_ask = PanelContainer.new()
+	var st := UIKit.box(UIKit.BG, UIKit.GOLD, 2, 5)
+	st.set_content_margin_all(10)
+	_ask.add_theme_stylebox_override("panel", st)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_ask.add_child(row)
+	row.add_child(UIKit.label(what, 14, UIKit.GOLD))
+	var box := UIKit.number(maxi(1, first), 1, most)
+	row.add_child(box)
+	row.add_child(UIKit.label("of %d" % most, 12, UIKit.DIM))
+	var ok := func(_t := "") -> void:
+		box.apply()
+		var k := int(box.value)
+		_close_ask()
+		then.call(k)
+	row.add_child(UIKit.button("OK", ok, UIKit.GREEN))
+	row.add_child(UIKit.button("Cancel", _close_ask))
+	add_child(_ask)
+	_ask.position = _window.position + (_window.size - _ask.get_combined_minimum_size()) / 2
+	box.get_line_edit().text_submitted.connect(ok, CONNECT_DEFERRED)
+	box.get_line_edit().grab_focus()
+	box.get_line_edit().select_all()
+
+
+func _close_ask() -> void:
+	if _ask != null:
+		_ask.queue_free()
+		_ask = null
+
+
+# ---------------------------------------------------------------- what a thing is
+
+func hide_tip() -> void:
+	_tip_slot = -1
+	_tip.visible = false
+
+
+func show_tip(slot: int) -> void:
+	var it: Dictionary = PlayerState.inventory[slot]
+	if it.is_empty() or get_viewport().gui_is_dragging() or _menu.visible:
+		hide_tip()
+		return
+	_tip_slot = slot
+	UIKit.clear(_tip_box)
+	var obj: int = it["obj_index"]
+	var made := int(it.get("enchant", 0))
+	var o := GameData.get_object(obj)
+	var place := PlayerState.place_of(obj)
+	_line(UIKit.cap(GameData.item_name(obj, made)), 15, GameData.item_color(made) if place != "" and made >= 16 else UIKit.GOLD)
+	var worn: Dictionary = PlayerState.inventory[PlayerState.place_slot(place)] if place != "" else {}
+	var beside := slot < PlayerState.MAX_SLOTS and not worn.is_empty()
+	if place != "":
+		_line({"weapon": "Weapon", "shield": "Shield", "helmet": "Worn on the head", "armor": "Worn on the body", "boots": "Worn on the feet", "necklace": "Worn round the neck"}[place], 11, UIKit.DIM)
+		var a := PlayerState.gear_numbers(obj, made)
+		var b := PlayerState.gear_numbers(worn["obj_index"], int(worn.get("enchant", 0))) if beside else {"min": 0, "max": 0, "def": 0}
+		if int(a["max"]) > 0:
+			_compare("Damage %d to %d" % [a["min"], a["max"]], int(a["min"]) + int(a["max"]) - int(b["min"]) - int(b["max"]), beside, 0.5)
+		if int(a["def"]) > 0 or int(b["def"]) > 0:
+			_compare("Defence %d" % a["def"], int(a["def"]) - int(b["def"]), beside)
+		if int(o.get("range", 0)) > 1:
+			_line("Reaches %d steps" % int(o["range"]), 12)
+		if int(o.get("night_sight", 0)) > 0:
+			_line("See further at night", 12)
+		if int(o.get("level", 0)) > 1:
+			_line("Level %d" % int(o["level"]), 12, UIKit.DIM if int(PlayerState.stats["level"]) >= int(o["level"]) else UIKit.BAD)
+		if not PlayerState.class_may_use(o):
+			_line("Your class cannot use this", 12, UIKit.BAD)
+	else:
+		var what := UIKit.stats(obj)
+		if what != "":
+			_line(what, 12)
+	if int(it["amount"]) > 1:
+		_line("%d of them" % int(it["amount"]), 12, UIKit.DIM)
+	if int(o.get("value", 0)) > 0:
+		_line("Worth %s gold" % UIKit.gold(int(o["value"])), 12, UIKit.DIM)
+	if beside:
+		_line("Wearing: " + GameData.item_name(worn["obj_index"], int(worn.get("enchant", 0))), 11, UIKit.DIM)
+	_tip.visible = true
+	_tip.reset_size()
+	var size := _tip.get_combined_minimum_size()
+	var cell := _cells[slot].get_global_rect()
+	var room := get_viewport().get_visible_rect().size
+	var x := cell.end.x + 8
+	if x + size.x > room.x:
+		x = cell.position.x - size.x - 8
+	_tip.position = Vector2(x, clampf(cell.position.y, 4, room.y - size.y - 4))
+
+
+func _line(text: String, size := 12, col := UIKit.TEXT) -> void:
+	var l := UIKit.label(text, size, col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if text.length() > 40:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(260, 0)
+	_tip_box.add_child(l)
+
+
+func _compare(text: String, diff: int, beside: bool, unit := 1.0) -> void:
+	if beside and diff != 0:
+		var d := diff * unit
+		text += "   (%s%s)" % ["+" if d > 0 else "", str(int(d)) if d == floorf(d) else "%.1f" % d]
+	_line(text, 13, UIKit.TEXT if not beside or diff == 0 else UIKit.GOOD if diff > 0 else UIKit.BAD)

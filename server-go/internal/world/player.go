@@ -51,7 +51,7 @@ type Player struct {
 	ArmorSlot  int
 
 	// Inventory (mirrors db.CharData.Inventory).
-	Inventory [20]*db.InventorySlot
+	Inventory [db.InvSlots]*db.InventorySlot
 	// Skills (index 0 unused; skills start at 1).
 	Skills [db.SkillCount + 1]*db.SkillSlot
 	// Spells — unlocked spell IDs.
@@ -336,9 +336,9 @@ func (p *Player) buildSetCharNamed(name string) []byte {
 	return w.Bytes()
 }
 
-// BuildStats builds the S_STATS packet payload for this player.
-func (p *Player) BuildStats() []byte {
-	w := proto.NewWriter(32)
+// buildStats builds the S_STATS packet payload for this player.
+func (world *World) buildStats(p *Player) []byte {
+	w := proto.NewWriter(48)
 	w.WriteU8(uint8(p.Level))
 	w.WriteI16(int16(p.HP))
 	w.WriteI16(int16(p.MaxHP))
@@ -349,6 +349,11 @@ func (p *Player) BuildStats() []byte {
 	w.WriteI32(int32(p.Exp))
 	w.WriteI32(int32(xpToNextLevel(p.Level)))
 	w.WriteI32(int32(p.Gold))
+	a, d := world.attackOf(p), world.defenceOf(p)
+	str, agi, wit := attributes(p.ClassID, p.Level)
+	for _, n := range []int{a.min, a.max, d.def, str, agi, wit, int(d.evade*100 + 0.5), p.ClassID} {
+		w.WriteI16(int16(n))
+	}
 	return w.Bytes()
 }
 
@@ -362,7 +367,7 @@ func (p *Player) BuildInventory() []byte {
 		}
 	}
 	w.WriteU8(uint8(count))
-	for _, slot := range p.Inventory {
+	for i, slot := range p.Inventory {
 		if slot == nil || slot.ObjIndex == 0 {
 			continue
 		}
@@ -370,7 +375,7 @@ func (p *Player) BuildInventory() []byte {
 		if slot.Equipped {
 			eq = 1
 		}
-		w.WriteU8(uint8(slot.Slot + 1)) // client expects 1-based slot numbers
+		w.WriteU8(uint8(i + 1)) // client expects 1-based slot numbers
 		w.WriteI16(int16(slot.ObjIndex))
 		w.WriteU16(uint16(imin(slot.Amount, 65535)))
 		w.WriteU8(eq)

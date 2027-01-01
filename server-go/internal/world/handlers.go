@@ -175,7 +175,7 @@ func (w *World) handleDrop(p *Player, payload []byte) {
 	}
 	inv := p.Inventory[slot]
 	if inv.Equipped {
-		w.say(p, "Unequip the item first.")
+		w.say(p, "Take it off first.")
 		return
 	}
 	amount := imin(int(amount16), inv.Amount)
@@ -327,7 +327,7 @@ func (w *World) handleEnchant(p *Player, payload []byte) {
 	if err != nil {
 		return
 	}
-	if int(itemSlot) >= 20 || int(matSlot) >= 20 {
+	if int(itemSlot) >= len(p.Inventory) || int(matSlot) >= db.BagSlots {
 		return
 	}
 	item := p.Inventory[itemSlot]
@@ -464,7 +464,7 @@ func (w *World) handleSaveHotbar(p *Player, payload []byte) {
 		if err != nil {
 			break
 		}
-		id, err := r.ReadU8()
+		id, err := r.ReadU16()
 		if err != nil {
 			break
 		}
@@ -481,13 +481,16 @@ func (w *World) handleSaveHotbar(p *Player, payload []byte) {
 		w.log.Warn("failed to save hotbar", "char", p.CharName, "err", err)
 	}
 
-	// Echo hotbar back so client stays in sync.
-	wr := proto.NewWriter(4 + len(slots)*3)
+	w.sendHotbar(p, slots) // so the client stays in step
+}
+
+func (w *World) sendHotbar(p *Player, slots []db.HotbarSlot) {
+	wr := proto.NewWriter(4 + len(slots)*4)
 	wr.WriteU8(uint8(len(slots)))
 	for _, s := range slots {
 		wr.WriteU8(uint8(s.Slot))
 		wr.WriteU8(uint8(s.ItemType))
-		wr.WriteU8(uint8(s.ItemID))
+		wr.WriteU16(uint16(s.ItemID))
 	}
 	w.sendTo(p, proto.MsgSHotbar, wr.Bytes())
 }
@@ -531,7 +534,7 @@ func (w *World) handlePenance(p *Player, payload []byte) {
 		p.Reputation[faction] = 100
 	}
 
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(
 		fmt.Sprintf("Your sins with %s have been forgiven. (+%d reputation)", faction, penanceRepGain)))
 }

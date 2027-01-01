@@ -54,7 +54,7 @@ type CharData struct {
 	Hunger     int
 	Thirst     int
 
-	Inventory [20]*InventorySlot
+	Inventory [InvSlots]*InventorySlot
 	Skills    [SkillCount + 1]*SkillSlot // index 0 unused
 	Spells    []int
 	Abilities []int
@@ -363,11 +363,28 @@ func (db *DB) loadInventory(ctx context.Context, c *CharData) error {
 			return err
 		}
 		s.Equipped = eq != 0
-		if s.Slot >= 0 && s.Slot < 20 {
+		if s.Slot >= 0 && s.Slot < BagSlots {
 			c.Inventory[s.Slot] = &s
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	worn, err := db.sql.QueryContext(ctx, `SELECT place, obj_index, enchant FROM worn WHERE character_id = ?`, c.ID)
+	if err != nil {
+		return err
+	}
+	defer worn.Close()
+	for worn.Next() {
+		s := InventorySlot{Amount: 1, Equipped: true}
+		if err := worn.Scan(&s.Slot, &s.ObjIndex, &s.Enchant); err != nil {
+			return err
+		}
+		if s.Slot += BagSlots; s.Slot >= BagSlots && s.Slot < InvSlots {
+			c.Inventory[s.Slot] = &s
+		}
+	}
+	return worn.Err()
 }
 
 func (db *DB) loadSkills(ctx context.Context, c *CharData) error {
@@ -532,8 +549,18 @@ func saveChar(ctx context.Context, tx *sql.Tx, c *CharData) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inventory WHERE character_id=?`, c.ID); err != nil {
 		return err
 	}
-	for _, slot := range c.Inventory {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM worn WHERE character_id=?`, c.ID); err != nil {
+		return err
+	}
+	for i, slot := range c.Inventory {
 		if slot == nil || slot.ObjIndex == 0 {
+			continue
+		}
+		if i >= BagSlots {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO worn (character_id, place, obj_index, enchant) VALUES (?,?,?,?)`,
+				c.ID, i-BagSlots, slot.ObjIndex, slot.Enchant); err != nil {
+				return err
+			}
 			continue
 		}
 		eq := 0
@@ -542,7 +569,7 @@ func saveChar(ctx context.Context, tx *sql.Tx, c *CharData) error {
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO inventory (character_id, slot, obj_index, amount, equipped, enchant) VALUES (?,?,?,?,?,?)`,
-			c.ID, slot.Slot, slot.ObjIndex, slot.Amount, eq, slot.Enchant,
+			c.ID, i, slot.ObjIndex, slot.Amount, eq, slot.Enchant,
 		); err != nil {
 			return err
 		}
@@ -687,10 +714,17 @@ func (db *DB) GetLeaderboard(ctx context.Context, limit int) ([]LeaderboardEntry
 	return out, rows.Err()
 }
 
+// A character has a bag of BagSlots, followed by one slot for each place where
+// something is worn: weapon, shield, helmet, armour, boots, necklace.
+const (
+	BagSlots = 20
+	InvSlots = BagSlots + 6
+)
+
 // HotbarSlot is one slot in the hotbar.
 type HotbarSlot struct {
 	Slot     int
-	ItemType int // 0=ability, 1=spell
+	ItemType int // 0=ability, 1=spell, 2=item
 	ItemID   int
 }
 

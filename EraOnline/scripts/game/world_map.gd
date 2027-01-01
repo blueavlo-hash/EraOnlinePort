@@ -298,6 +298,9 @@ func _ready() -> void:
 	_inventory_ui = preload("res://scripts/ui/inventory_ui.gd").new()
 	add_child(_inventory_ui)
 	_inventory_ui.enchant_requested.connect(_on_enchant_requested)
+	_inventory_ui.looks = func() -> Dictionary:
+		var me := _chars.get(_player_idx, null) as CharData
+		return {} if me == null else {"body": me.body_idx, "head": me.head_idx, "weapon": me.weapon_idx, "shield": me.shield_idx}
 
 	# Chat box (layer 8, below HUD)
 	_chat_ui = preload("res://scripts/ui/chat_ui.gd").new()
@@ -332,6 +335,10 @@ func _ready() -> void:
 	_character_panel = preload("res://scripts/ui/character_panel_ui.gd").new()
 	add_child(_character_panel)
 	_character_panel.use_requested.connect(_use_from_list)
+	_inventory_ui.opened.connect(_character_panel.hide)      # both show what you wear
+	_character_panel.visibility_changed.connect(func() -> void:
+		if _character_panel.visible:
+			_inventory_ui.close())
 	_character_panel.quests_requested.connect(func() -> void: _quest_ui.open())
 	_character_panel.pets_requested.connect(func() -> void: _pets_ui.open())
 	_character_panel.faction_requested.connect(func() -> void: _realm_ui.open())
@@ -1869,6 +1876,8 @@ func _on_hotbar_slot_activated(slot_idx: int) -> void:
 			_try_skill(sid)
 		"spell":
 			_try_cast_unified_spell(sid)
+		"item":
+			PlayerState.use_kind(sid)
 
 
 ## Cast a spell from the unified hotbar — routes based on target type.
@@ -2294,7 +2303,7 @@ func _draw() -> void:
 			var layers: Array = t.get("layers", [])
 			if layers.size() > 0 and layers[0] > 0:
 				_draw_ground(layers[0], tx, ty)
-				if layers.size() > 1 and _ground_art.has(layers[1]):
+				if layers.size() > 1 and not WALLS.has(int(layers[1])) and _ground_art.has(layers[1]):
 					_draw_ground(layers[1], tx, ty)
 			elif in_world and t.is_empty():
 				_draw_ground(SEA_GRH, tx, ty)
@@ -2327,7 +2336,7 @@ func _draw() -> void:
 			var wy := ty * TILE
 
 			# Layer 2 (walls/objects above floor, transparent, centered)
-			if layers.size() > 1 and layers[1] > 0 and not _ground_art.has(layers[1]):
+			if layers.size() > 1 and layers[1] > 0 and (WALLS.has(int(layers[1])) or not _ground_art.has(layers[1])):
 				_draw_grh(layers[1], wx, wy, true)
 
 			# Object on this tile (dropped items, furniture)
@@ -3015,8 +3024,39 @@ func _draw_target_bracket(wx: int, wy: int) -> void:
 # ---------------------------------------------------------------------------
 
 ## Draw a static GRH at world position (wx, wy).
+## The stone walls round the towns are cut from long pictures by place in the world,
+## so that the joints meet however the map lays the pieces (tools/art/make_walls.py).
+const WALLS := {120: "wall_front", 37: "wall_front", 121: "wall_walk"}
+const WALL_LONG := 384
+const WALL_SHADE := 26
+
+
+func _draw_wall(grh: int, wx: int, wy: int) -> void:
+	var at := Vector2(wx + 16 - 51, wy + TILE - 90)
+	var tile := Vector2i(floori(wx / float(TILE)), floori(wy / float(TILE)))
+	var walk := grh == 121
+	# Only what the piece before this one left bare, or the shadow would fall twice.
+	var bare := 90 if walk else 102
+	for d in [1, 2, 3]:
+		if d * TILE < bare and _tile_layer(tile - (Vector2i(0, d) if walk else Vector2i(d, 0)), 1) == grh:
+			bare = d * TILE
+			break
+	var size := Vector2(102 + WALL_SHADE, bare) if walk else Vector2(bare, 90 + WALL_SHADE)
+	at += Vector2(0, 90 - bare) if walk else Vector2(102 - bare, 0)
+	var from := Vector2(0, posmod(int(at.y), WALL_LONG)) if walk else Vector2(posmod(int(at.x), WALL_LONG), 0)
+	draw_texture_rect_region(_ground_art.sheet(WALLS[grh]), Rect2(at, size), Rect2(from, size))
+
+
+func _tile_layer(tile: Vector2i, layer: int) -> int:
+	var l: Array = _tiles.get("%d,%d" % [tile.y, tile.x], {}).get("layers", [])
+	return int(l[layer]) if l.size() > layer else 0
+
+
 func _draw_grh(grh_index: int, wx: int, wy: int, centered: bool) -> void:
 	if grh_index <= 0:
+		return
+	if WALLS.has(grh_index):
+		_draw_wall(grh_index, wx, wy)
 		return
 	var entry := GameData.get_grh(grh_index)
 	if entry.is_empty():
@@ -3081,7 +3121,7 @@ func _draw_neighbor_layer1(ntiles: Dictionary, offset_x: int, offset_y: int) -> 
 			if layers.size() > 0 and layers[0] > 0:
 				@warning_ignore("integer_division")
 				_draw_ground(layers[0], tx + offset_x / TILE, ty + offset_y / TILE)
-				if layers.size() > 1 and _ground_art.has(layers[1]):
+				if layers.size() > 1 and not WALLS.has(int(layers[1])) and _ground_art.has(layers[1]):
 					@warning_ignore("integer_division")
 					_draw_ground(layers[1], tx + offset_x / TILE, ty + offset_y / TILE)
 
@@ -3095,7 +3135,7 @@ func _draw_neighbor_layer2(ntiles: Dictionary, offset_x: int, offset_y: int) -> 
 			var layers: Array = t.get("layers", [])
 			var wx := tx * TILE + offset_x
 			var wy := ty * TILE + offset_y
-			if layers.size() > 1 and layers[1] > 0 and not _ground_art.has(layers[1]):
+			if layers.size() > 1 and layers[1] > 0 and (WALLS.has(int(layers[1])) or not _ground_art.has(layers[1])):
 				_draw_grh(layers[1], wx, wy, true)
 			var obj: Dictionary = t.get("obj", {})
 			if not obj.is_empty():

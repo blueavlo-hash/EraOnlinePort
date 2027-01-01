@@ -78,6 +78,22 @@ static func icon(obj_index: int, size := 32) -> TextureRect:
 	return t
 
 
+static var _cut := {}
+
+## The picture of a thing without the empty space round it.
+static func picture(obj_index: int) -> Texture2D:
+	if not _cut.has(obj_index):
+		var whole := icon(obj_index).texture
+		_cut[obj_index] = whole
+		var used := whole.get_image().get_used_rect() if whole != null else Rect2i()
+		if used.has_area():
+			var a := AtlasTexture.new()
+			a.atlas = whole
+			a.region = used
+			_cut[obj_index] = a
+	return _cut[obj_index]
+
+
 ## A framed window in the middle of the screen. Returns its content box.
 static func window(layer: CanvasLayer, title: String, size: Vector2, closed: Callable) -> VBoxContainer:
 	var shade := ColorRect.new()

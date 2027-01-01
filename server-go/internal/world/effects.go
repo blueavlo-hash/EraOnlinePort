@@ -99,6 +99,7 @@ func (w *World) applyEffect(p *Player, id int, seconds float64, dmg int, source 
 	wr.WriteU8(uint8(id))
 	wr.WriteU16(uint16(imin(int(seconds*1000), 65535)))
 	w.toSeers(p.InstanceID, proto.MsgSStatusApplied, wr.Bytes())
+	w.statsAfter(p, id)
 }
 
 func (w *World) effectEnded(p *Player, id int) {
@@ -116,6 +117,14 @@ func (w *World) effectEnded(p *Player, id int) {
 	if id == FXFed {
 		p.fed = 0
 		w.say(p, "You no longer feel well fed.")
+	}
+	w.statsAfter(p, id)
+}
+
+// statsAfter sends the numbers again when an effect has changed them.
+func (w *World) statsAfter(p *Player, id int) {
+	if id == FXFed || id == FXElixir || id == FXDrunk {
+		w.sendStats(p)
 	}
 }
 

@@ -161,6 +161,15 @@ CREATE TABLE IF NOT EXISTS inventory (
     PRIMARY KEY (character_id, slot)
 );
 
+-- What a character wears: one thing in each place.
+CREATE TABLE IF NOT EXISTS worn (
+    character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    place        INTEGER NOT NULL,  -- 0=weapon 1=shield 2=helmet 3=armour 4=boots 5=necklace
+    obj_index    INTEGER NOT NULL,
+    enchant      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (character_id, place)
+);
+
 -- Bank storage: up to 40 slots per character.
 CREATE TABLE IF NOT EXISTS bank (
     character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -203,7 +212,7 @@ CREATE TABLE IF NOT EXISTS abilities (
 CREATE TABLE IF NOT EXISTS hotbar (
     character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
     slot         INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 9),
-    item_type    INTEGER NOT NULL,  -- 0=ability, 1=spell
+    item_type    INTEGER NOT NULL,  -- 0=ability, 1=spell, 2=item
     item_id      INTEGER NOT NULL,
     PRIMARY KEY (character_id, slot)
 );

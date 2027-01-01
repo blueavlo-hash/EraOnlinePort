@@ -195,7 +195,7 @@ func (w *World) checkAchievements(p *Player, event string, value int) {
 		wr.WriteI32(int32(ach.XPReward))
 		w.sendTo(p, proto.MsgSAchievementUnlock, wr.Bytes())
 		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Achievement Unlocked: "+ach.Name+"!"))
-		w.sendTo(p, proto.MsgSStats, p.BuildStats())
+		w.sendStats(p)
 	}
 
 	// Also check titles whenever achievements are checked.
@@ -236,6 +236,6 @@ func (w *World) checkLevelUp(p *Player) {
 		wr.WriteU8(uint8(p.Level))
 		w.sendTo(p, proto.MsgSLevelUp, wr.Bytes())
 	}
-	w.sendTo(p, proto.MsgSStats, p.BuildStats())
+	w.sendStats(p)
 	w.checkAchievements(p, "level", 0)
 }

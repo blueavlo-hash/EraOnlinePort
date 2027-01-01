@@ -287,8 +287,8 @@ func (w *World) handlePickpocket(p *Player, payload []byte) {
 		}
 		target.Gold -= stolen
 		p.Gold += stolen
-		w.sendTo(p, proto.MsgSStats, p.BuildStats())
-		w.sendTo(target, proto.MsgSStats, target.BuildStats())
+		w.sendStats(p)
+		w.sendStats(target)
 
 		wr.WriteU8(1)
 		wr.WriteI32(int32(stolen))
@@ -351,7 +351,7 @@ func (w *World) handleBountyPost(p *Player, payload []byte) {
 		if strings.EqualFold(target.CharName, targetName) {
 			target.Bounty += int(gold)
 			p.Gold -= int(gold)
-			w.sendTo(p, proto.MsgSStats, p.BuildStats())
+			w.sendStats(p)
 			w.sendTo(target, proto.MsgSServerMsg,
 				buildServerMsg(fmt.Sprintf("A bounty of %d gold has been placed on your head!", gold)))
 			// Broadcast bounty update.
