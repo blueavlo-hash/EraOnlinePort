@@ -634,9 +634,12 @@ func (w *World) finishCraft(p *Player, c *craft, cw *craftWork) {
 	if quality == qualityMasterwork {
 		w.sayNear(p.MapID, p.X, p.Y, p.CharName+" has made a masterwork: "+made.Name+"!")
 	}
-	if !plan.Known {
+	switch {
+	case c.skill == SkillAlchemy:
+		w.onCraftItem(p, "brew")
+	case !plan.Known:
 		w.onCraftItem(p, "forge")
-	} else if c.skill == SkillCooking && made.Meal > 0 {
+	case c.skill == SkillCooking && made.Meal > 0:
 		w.onCookItem(p)
 	}
 	xp := craftXP(plan.ReqSkill)

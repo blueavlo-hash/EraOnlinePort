@@ -12,7 +12,7 @@ const maxBankSlots = 20
 func (w *World) atBank(p *Player) bool {
 	for _, npc := range w.npcs {
 		if !npc.Dead && near(p, npc.MapID, npc.X, npc.Y, talkRange) &&
-			(npc.Def.NPCType == npcTypeBanker || containsInsensitive(npc.Def.Name, "bank")) {
+			isBanker(npc) {
 			return true
 		}
 	}
@@ -167,4 +167,8 @@ func (w *World) handleBankWithdrawGold(p *Player, payload []byte) {
 	p.Gold += actual
 	w.sendTo(p, proto.MsgSStats, p.BuildStats())
 	w.sendBankContents(p)
+}
+
+func isBanker(npc *NPC) bool {
+	return npc.Def.NPCType == npcTypeBanker || containsInsensitive(npc.Def.Name, "bank")
 }

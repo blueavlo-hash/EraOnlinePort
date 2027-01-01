@@ -32,6 +32,7 @@ const C_BLOCK  := Color(0.10, 0.09, 0.08, 1.0)
 const C_WATER  := Color(0.12, 0.18, 0.28, 1.0)
 const C_PLAYER := Color(1.00, 0.95, 0.25, 1.0)
 const C_ALLY   := Color(0.35, 0.65, 1.00, 1.0)
+const C_FOLK   := Color(0.85, 0.80, 0.65, 1.0)
 const C_ENEMY  := Color(1.00, 0.25, 0.25, 1.0)
 const C_NPC    := Color(0.40, 0.90, 0.40, 1.0)
 
@@ -148,6 +149,11 @@ func _draw_big_map() -> void:
 	_big_map.draw_rect(frame.grow(2), C_BORDER)
 	_big_map.draw_rect(frame, C_PANEL)
 	_big_map.draw_texture_rect(_world_tex, rect, false)
+	for m in _world.quest_marks():
+		var q := rect.position + Vector2(m[1]) * scale
+		_diamond(_big_map, q, 7.0)
+		_big_map.draw_string_outline(ThemeDB.fallback_font, q + Vector2(11, 5), m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color.BLACK)
+		_big_map.draw_string(ThemeDB.fallback_font, q + Vector2(11, 5), m[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.85, 0.35))
 	var at := rect.position + Vector2(_world.cam_tile) * scale
 	var pulse := 5.0 + 2.0 * sin(Time.get_ticks_msec() / 200.0)
 	_big_map.draw_circle(at, pulse + 2.0, Color.BLACK)
@@ -323,6 +329,9 @@ func _draw_dots() -> void:
 		if cid == player_idx:
 			col      = C_PLAYER
 			dot_size = 3.5
+		elif cid >= 10001 and c.peaceful:
+			col      = C_FOLK
+			dot_size = 2.0
 		elif cid >= 10001:
 			# Server NPC instance IDs start at 10001
 			col      = C_ENEMY
@@ -336,6 +345,18 @@ func _draw_dots() -> void:
 			Rect2(px - dot_size * 0.5, py - dot_size * 0.5, dot_size, dot_size),
 			col
 		)
+
+
+	# Where the quests lead, on the edge if it is further than the map shows.
+	if _in_world:
+		for m in _world.quest_marks():
+			_diamond(_dots_layer, ((Vector2(m[1]) - corner) * scale).clamp(Vector2(6, 6), Vector2(MAP_PX - 6, MAP_PX - 6)), 5.0)
+
+
+func _diamond(on: Control, at: Vector2, r: float) -> void:
+	for p: Array in [[r + 1.5, Color.BLACK], [r, Color(1.0, 0.78, 0.15)]]:
+		var s: float = p[0]
+		on.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -s), at + Vector2(s, 0), at + Vector2(0, s), at + Vector2(-s, 0)]), p[1])
 
 
 # ---------------------------------------------------------------------------

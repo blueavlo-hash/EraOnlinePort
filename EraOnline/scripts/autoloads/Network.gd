@@ -53,7 +53,7 @@ signal on_skill_xp(slot: int, current_xp: int, xp_needed: int)
 signal on_skill_progress(skill_id: int, duration_ms: int)
 signal on_ground_item_add(id: int, obj_index: int, amount: int, x: int, y: int)
 signal on_ground_item_remove(id: int)
-signal on_corpse(x: int, y: int, grh_index: int)
+signal on_corpse(x: int, y: int, grh_index: int, body: int, head: int)
 signal on_vitals(hunger: int, thirst: int)
 signal on_spellbook(spell_ids: Array)
 signal on_spell_unlock(spell_id: int)
@@ -126,6 +126,8 @@ signal on_disguise_state(disguised: bool)
 signal on_sign_add(x: int, y: int)
 signal on_sign_remove(x: int, y: int)
 signal on_sign_content(text: String, placed_by: String)
+var npc_flags: Dictionary = {}      # character id -> the flags byte of S_SET_CHAR
+
 signal on_marry_request(from_id: int, from_name: String)
 signal on_marry_result(result: int, spouse_name: String)   # 1=married,2=divorced
 signal on_spectate_state(spectating: bool)
@@ -135,6 +137,10 @@ signal on_spectate_state(spectating: bool)
 # Constants
 # ---------------------------------------------------------------------------
 
+const NPC_VENDOR  := 4
+const NPC_BANKER  := 8
+const NPC_TRAINER := 16
+const NPC_QUESTS  := 32
 const DEFAULT_PORT      : int   = 6969
 const PING_INTERVAL     : float = 5.0
 const TIMEOUT_SECS      : float = 30.0
@@ -469,7 +475,10 @@ func send_hotbar(slots: Array) -> void:
 	_send_auth(NetProtocol.MsgType.C_SAVE_HOTBAR, w.get_bytes())
 
 
-func select_char(char_name: String) -> void:
+var char_name := ""        # who we are playing
+
+func select_char(who: String) -> void:
+	char_name = who
 	var w := NetProtocol.PacketWriter.new()
 	w.write_str(char_name)
 	_send_auth(NetProtocol.MsgType.C_SELECT_CHAR, w.get_bytes())
@@ -672,6 +681,14 @@ func send_quest_accept(quest_id: int) -> void:
 	var w := NetProtocol.PacketWriter.new()
 	w.write_u16(quest_id)
 	_send_auth(NetProtocol.MsgType.C_QUEST_ACCEPT, w.get_bytes())
+
+
+func send_quest_abandon(quest_id: int) -> void:
+	if state != State.CONNECTED:
+		return
+	var w := NetProtocol.PacketWriter.new()
+	w.write_u16(quest_id)
+	_send_auth(NetProtocol.MsgType.C_QUEST_ABANDON, w.get_bytes())
 
 
 func send_quest_turnin(quest_id: int) -> void:
@@ -982,7 +999,8 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var hp      := r.read_i16()
 			var max_hp  := r.read_i16()
 			var cname    := r.read_str()
-			var flags    := r.read_u8()  # 1 = criminal, 2 = not something to fight
+			var flags    := r.read_u8()  # 1 = criminal, 2 = not something to fight, see NPC_*
+			npc_flags[cid] = flags
 			on_set_char.emit(cid, body, head, weapon, shield, cx, cy, heading, hp, max_hp, cname,
 					flags & 1 != 0, flags & 2 != 0)
 
@@ -1135,7 +1153,8 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var cx := r.read_i16()
 			var cy := r.read_i16()
 			var cg := r.read_i16()
-			on_corpse.emit(cx, cy, cg)
+			var cbody := r.read_i16()      # a person, if there is no picture
+			on_corpse.emit(cx, cy, cg, cbody, r.read_i16())
 
 		NetProtocol.MsgType.S_VITALS:
 			on_vitals.emit(r.read_u8(), r.read_u8())
@@ -1264,7 +1283,18 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 			var obj_str    := r.read_str()
 			var qu_name    := r.read_str()
 			var qu_where   := r.read_str()
-			on_quest_update.emit(uqid, {"objectives_str": obj_str, "name": qu_name, "where": qu_where})
+			var more := {"ready": r.read_u8() != 0}
+			var mark_x := r.read_i16()
+			more["mark"] = Vector2i(mark_x, r.read_i16())
+			more["desc"] = r.read_str()
+			var qu_gold := r.read_i32()
+			var qu_rewards := {"gold": qu_gold, "xp": r.read_i32(), "items": []}
+			for _ri in r.read_u8():
+				var ro := r.read_i16()
+				qu_rewards["items"].append({"obj_index": ro, "amount": r.read_u16()})
+			more["rewards"] = qu_rewards
+			more.merge({"objectives_str": obj_str, "name": qu_name, "where": qu_where})
+			on_quest_update.emit(uqid, more)
 
 		NetProtocol.MsgType.S_QUEST_COMPLETE:
 			var cqid  := r.read_u16()

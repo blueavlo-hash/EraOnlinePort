@@ -71,6 +71,9 @@ func NewNPC(instanceID int32, def *gamedata.NPCData, mapID, x, y int) *NPC {
 	}
 }
 
+// peaceful: townsfolk, not something to fight.
+func (n *NPC) peaceful() bool { return !(n.Def.Attackable || n.Def.Hostile) }
+
 // BuildSetChar builds the S_SET_CHAR payload for this NPC.
 func (n *NPC) BuildSetChar() []byte {
 	w := proto.NewWriter(64)
@@ -85,8 +88,16 @@ func (n *NPC) BuildSetChar() []byte {
 	w.WriteI16(int16(n.HP))
 	w.WriteI16(int16(n.MaxHP))
 	w.WriteStr(n.Def.Name)
-	// Flags: 1 = criminal, 2 = not something to fight.
-	w.WriteU8(b2u(n.OwnerID != 0 || !(n.Def.Attackable || n.Def.Hostile)) * 2)
+	// Flags: 1 = criminal, 2 = not something to fight, 4 = sells things,
+	// 8 = banker, 16 = trainer, 32 = has quests.
+	flags := b2u(n.OwnerID != 0 || n.peaceful()) * 2
+	if n.OwnerID == 0 && n.peaceful() {
+		flags |= b2u(n.Def.Vendor)*4 | b2u(isBanker(n))*8 | b2u(isTrainer(n))*16
+	}
+	if n.OwnerID == 0 && !n.Def.Hostile && len(questsForNPCByName(n.Def.Name)) > 0 { // guards too
+		flags |= 32
+	}
+	w.WriteU8(flags)
 	return w.Bytes()
 }
 

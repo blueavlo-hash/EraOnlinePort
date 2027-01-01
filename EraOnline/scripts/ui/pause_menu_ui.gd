@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_child(_panel)
 
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.06, 0.06, 0.10, 0.95)
+	bg.bg_color = UIKit.BG
 	bg.border_color = Color(0.55, 0.45, 0.20, 1.0)
 	bg.set_border_width_all(2)
 	bg.corner_radius_top_left    = 6

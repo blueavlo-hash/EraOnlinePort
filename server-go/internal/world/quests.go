@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/blueavlo-hash/eraonline-server/internal/proto"
@@ -124,12 +125,12 @@ var questDefs = []QuestDef{
 	},
 	{
 		ID: 6, Name: "The Ancient Threat",
-		Desc:            "Ancient serpents have returned to the land. Slay five of them to protect the village.",
+		Desc:            "Ancient serpents have returned to the land. Slay five serpent men to protect the village.",
 		GiverNameMatch:  "mayor",
 		TurninNameMatch: "mayor",
 		Prereqs:         []int{5},
 		LevelReq:        5,
-		Objectives:      []QuestObjective{{Label: "Kill Serpents", Required: 5, Type: QuestObjKillSpecific, ParamStr: "serpent"}},
+		Objectives:      []QuestObjective{{Label: "Kill serpent men", Required: 5, Type: QuestObjKillSpecific, ParamStr: "serpent"}},
 		Where:           "Serpent men live far to the south, around 930, 1250. Be at least level 10.",
 		RewardGold:      300, RewardXP: 600,
 		FactionName: "haven", FactionRep: 150,
@@ -227,6 +228,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{11},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Gather fresh fish", Required: 5, Type: QuestObjGather, ObjTypes: []int{39}}},
+		Where:           "Stand by any water with a fishing rod. Fishermen and merchants sell rods.",
 		RewardGold:      100, RewardXP: 200,
 		FactionName: "thornwall", FactionRep: 125,
 		CompletionMsg: "What a wonderful catch! The feast will be remembered for years.",
@@ -280,6 +282,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{14},
 		LevelReq:        3,
 		Objectives:      []QuestObjective{{Label: "Explore the Ancient Ruins", Required: 1, Type: QuestObjExplore, Param: 14}},
+		Where:           "The ruins are marked on your map. Go well armed.",
 		RewardGold:      100, RewardXP: 200,
 		FactionName: "thornwall", FactionRep: 100,
 		CompletionMsg: "Those ruins are indeed dangerous. Good to have a full report.",
@@ -295,6 +298,7 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "tim",
 		LevelReq:        1,
 		Objectives:      []QuestObjective{{Label: "Gather logs", Required: 5, Type: QuestObjGather, ObjTypes: []int{20}}},
+		Where:           "Chop trees with an axe, anywhere outside the walls.",
 		RewardGold:      60, RewardXP: 120,
 		FactionName: "haven", FactionRep: 75,
 		CompletionMsg: "Perfect! That's exactly what I needed. Come back if you want more work.",
@@ -307,6 +311,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{17},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Cut logs into planks", Required: 3, Type: QuestObjCraft, ParamStr: "planks"}},
+		Where:           "Carry a saw and logs, and choose Saw planks from the right-click menu.",
 		RewardGold:      100, RewardXP: 200,
 		FactionName: "haven", FactionRep: 100,
 		CompletionMsg: "Good clean cuts! Those planks will build something fine.",
@@ -319,6 +324,7 @@ var questDefs = []QuestDef{
 		Prereqs:         []int{17},
 		LevelReq:        2,
 		Objectives:      []QuestObjective{{Label: "Gather ore", Required: 10, Type: QuestObjGather, ObjTypes: []int{32}}},
+		Where:           "Mine the rocks outside the walls with a pickaxe.",
 		RewardGold:      150, RewardXP: 250,
 		FactionName: "haven", FactionRep: 125,
 		CompletionMsg: "Excellent stock! The trade caravans will be pleased.",
@@ -334,9 +340,158 @@ var questDefs = []QuestDef{
 		TurninNameMatch: "sylvara",
 		LevelReq:        4,
 		Objectives:      []QuestObjective{{Label: "Kill Elementals", Required: 3, Type: QuestObjKillSpecific, ParamStr: "elemental"}},
+		Where:           "Air elementals are marked on your map. Go in company: they hit hard.",
 		RewardGold:      200, RewardXP: 400,
 		FactionName: "sealport", FactionRep: 150,
 		CompletionMsg: "Impressive! You have proven yourself worthy of learning the higher arts.",
+	},
+	// -----------------------------------------------------------------------
+	// The guilds
+	// -----------------------------------------------------------------------
+	{
+		ID: 22, Name: "Proving Grounds",
+		Desc:            "Talk is cheap. Orc warriors raid the roads north of the city. Bring down eight, and the Warriors Guild will know your name.",
+		GiverNameMatch:  "warrior guildmaster",
+		TurninNameMatch: "warrior guildmaster",
+		LevelReq:        8,
+		Objectives:      []QuestObjective{{Label: "Kill orc warriors", Required: 8, Type: QuestObjKillSpecific, ParamStr: "orc warrior"}},
+		Where:           "They are marked on your map.",
+		RewardGold:      250, RewardXP: 700, RewardItems: []QuestRewardItem{{408, 2}},
+		CompletionMsg: "You fight like one of us. Take these, you will need them.",
+	},
+	{
+		ID: 23, Name: "Hold the Line",
+		Desc:            "Orc shamans give the raiders their courage. End three of them, and the raids end too.",
+		GiverNameMatch:  "paladin guildmaster",
+		TurninNameMatch: "paladin guildmaster",
+		LevelReq:        18,
+		Objectives:      []QuestObjective{{Label: "Kill orc shamans", Required: 3, Type: QuestObjKillSpecific, ParamStr: "orc shaman"}},
+		Where:           "Shamans strike hard. Bring healing potions, or a friend.",
+		RewardGold:      500, RewardXP: 1500, RewardItems: []QuestRewardItem{{409, 2}},
+		CompletionMsg: "The line holds. The city owes you its sleep.",
+	},
+	{
+		ID: 24, Name: "The Hunter's Eye",
+		Desc:            "A hunter takes what the woods can spare. Bring down four deer, and keep the hides: a tailor pays well.",
+		GiverNameMatch:  "hunter guildmaster",
+		TurninNameMatch: "hunter guildmaster",
+		LevelReq:        4,
+		Objectives:      []QuestObjective{{Label: "Kill deer", Required: 4, Type: QuestObjKillSpecific, ParamStr: "deer"}},
+		Where:           "Deer graze in the woods outside the city.",
+		RewardGold:      120, RewardXP: 350, RewardItems: []QuestRewardItem{{286, 10}},
+		CompletionMsg: "Clean work. The woods will not mind you.",
+	},
+	{
+		ID: 25, Name: "Wolf Moon",
+		Desc:            "Something walks the woods on two legs when the moon is up. Hunt down two werewolves.",
+		GiverNameMatch:  "hunter guildmaster",
+		TurninNameMatch: "hunter guildmaster",
+		Prereqs:         []int{24},
+		LevelReq:        16,
+		Objectives:      []QuestObjective{{Label: "Kill werewolves", Required: 2, Type: QuestObjKillSpecific, ParamStr: "warewolf"}},
+		Where:           "Werewolves are marked on your map. They are far away and fast.",
+		RewardGold:      450, RewardXP: 1200,
+		CompletionMsg: "So the tales were true. You have a steady hand.",
+	},
+	{
+		ID: 26, Name: "Herbs for the Tower",
+		Desc:            "Our shelves are bare. Pick eight herbs of any kind, and I will give you what you need to brew your own.",
+		GiverNameMatch:  "mage guildmaster",
+		TurninNameMatch: "mage guildmaster",
+		LevelReq:        1,
+		Objectives:      []QuestObjective{{Label: "Gather herbs", Required: 8, Type: QuestObjGather, ObjTypes: []int{57}}},
+		Where:           "Herbs grow in the grass and woods outside the walls. Click one to pick it.",
+		RewardGold:      60, RewardXP: 200, RewardItems: []QuestRewardItem{{405, 1}, {404, 10}},
+		CompletionMsg: "Fresh and well cut. Here: a mortar, a pestle and some vials.",
+	},
+	{
+		ID: 27, Name: "First Brew",
+		Desc:            "Now make something of it. Brew two batches of anything that does not explode.",
+		GiverNameMatch:  "mage guildmaster",
+		TurninNameMatch: "mage guildmaster",
+		Prereqs:         []int{26},
+		LevelReq:        1,
+		Objectives:      []QuestObjective{{Label: "Brew potions", Required: 2, Type: QuestObjCraft, ParamStr: "brew"}},
+		Where:           "Stand by a fire with your mortar and pestle, and press B. Meadow sage makes healing potions.",
+		RewardGold:      120, RewardXP: 300, RewardItems: []QuestRewardItem{{426, 1}},
+		CompletionMsg: "Drinkable! Take this formula. Mana will serve you well.",
+	},
+	{
+		ID: 28, Name: "Grave Matters",
+		Desc:            "The dead are restless, and it is not my doing this time. Put six skeletons back to sleep.",
+		GiverNameMatch:  "necromancer guildmaster",
+		TurninNameMatch: "necromancer guildmaster",
+		LevelReq:        6,
+		Objectives:      []QuestObjective{{Label: "Kill skeletons", Required: 6, Type: QuestObjKillSpecific, ParamStr: "skeleton"}},
+		Where:           "Skeletons are marked on your map.",
+		RewardGold:      180, RewardXP: 500, RewardItems: []QuestRewardItem{{410, 2}},
+		CompletionMsg: "Quiet again. How dull. How restful.",
+	},
+	{
+		ID: 29, Name: "Mercy for the Dead",
+		Desc:            "Zombies were people once. Give five of them peace.",
+		GiverNameMatch:  "cleric guildmaster",
+		TurninNameMatch: "cleric guildmaster",
+		LevelReq:        18,
+		Objectives:      []QuestObjective{{Label: "Kill zombies", Required: 5, Type: QuestObjKillSpecific, ParamStr: "zombie"}},
+		Where:           "Zombies are slow, but hard to put down.",
+		RewardGold:      450, RewardXP: 1300, RewardItems: []QuestRewardItem{{409, 2}},
+		CompletionMsg: "May they rest. And may you.",
+	},
+	{
+		ID: 30, Name: "Letters of Credit",
+		Desc:            "A merchant who carries all their gold is a robbery waiting to happen. Take this letter to the banker, and ask about the market while you are there.",
+		GiverNameMatch:  "merchant guildmaster",
+		TurninNameMatch: "banker",
+		LevelReq:        1,
+		Objectives:      []QuestObjective{{Label: "Take the letter to a banker", Required: 1, Type: QuestObjDeliver}},
+		Where:           "The bank is at 934, 937, north-west of the fountain square.",
+		RewardGold:      80, RewardXP: 150,
+		CompletionMsg: "Ah, from the guild. You can store your things with me, and buy and sell on the market.",
+	},
+	{
+		ID: 31, Name: "Cloth on the Loom",
+		Desc:            "Good cloth starts with a good hide. Prepare three batches for the guild.",
+		GiverNameMatch:  "tailor guildmaster",
+		TurninNameMatch: "tailor guildmaster",
+		LevelReq:        2,
+		Objectives:      []QuestObjective{{Label: "Prepare cloth", Required: 3, Type: QuestObjCraft, ParamStr: "cloth"}},
+		Where:           "Carry a sewing kit and hides, and choose Prepare cloth from the right-click menu.",
+		RewardGold:      120, RewardXP: 250, RewardItems: []QuestRewardItem{{149, 1}},
+		CompletionMsg: "Even weave, no holes. You have the fingers for it.",
+	},
+	{
+		ID: 32, Name: "News for the Tavern",
+		Desc:            "I have a new song, and the innkeeper must hear of it before the crowd does. Would you run ahead?",
+		GiverNameMatch:  "bard guildmaster",
+		TurninNameMatch: "innkeeper",
+		LevelReq:        1,
+		Objectives:      []QuestObjective{{Label: "Tell the innkeeper", Required: 1, Type: QuestObjDeliver}},
+		Where:           "The tavern is at 931, 853, in the north of the city.",
+		RewardGold:      60, RewardXP: 120, RewardItems: []QuestRewardItem{{22, 2}},
+		CompletionMsg: "A new song? About time. Here, something for the road.",
+	},
+	{
+		ID: 33, Name: "Fresh Off the Boat",
+		Desc:            "Salt meat, salt meat, salt meat. Bring this old sailor eight fish, and make it quick.",
+		GiverNameMatch:  "sailor guildmaster",
+		TurninNameMatch: "sailor guildmaster",
+		LevelReq:        2,
+		Objectives:      []QuestObjective{{Label: "Bring fish", Required: 8, Type: QuestObjGather, ObjTypes: []int{39}}},
+		Where:           "Fish from any shore. Press SPACE when one bites.",
+		RewardGold:      140, RewardXP: 300,
+		CompletionMsg: "Now that is a smell I have missed.",
+	},
+	{
+		ID: 34, Name: "Honour Among Thieves",
+		Desc:            "Bandits give honest thieves a bad name. See to six of them. I was never here.",
+		GiverNameMatch:  "thief guildmaster",
+		TurninNameMatch: "thief guildmaster",
+		LevelReq:        7,
+		Objectives:      []QuestObjective{{Label: "Kill bandits", Required: 6, Type: QuestObjKillSpecific, ParamStr: "bandit"}},
+		Where:           "Bandits are marked on your map.",
+		RewardGold:      260, RewardXP: 550, RewardItems: []QuestRewardItem{{414, 2}},
+		CompletionMsg: "Bandits? What bandits? Here is nothing, for nothing.",
 	},
 }
 
@@ -390,53 +545,52 @@ func (w *World) handleQuestTalk(p *Player, payload []byte) {
 		return m != "" && strings.Contains(nameLower, m)
 	}
 
-	// Priority 1: active quests that can be turned in at this NPC.
-	for questID := range p.ActiveQuests {
-		qd := questDefByID(questID)
-		if qd == nil || !npcIsTurnin(qd) {
-			continue
-		}
-		if w.questCanTurnIn(p, qd) {
+	// First what can be handed in here, then what is new, then how the rest stands.
+	for _, id := range p.activeQuestIDs() {
+		if qd := questDefByID(id); qd != nil && npcIsTurnin(qd) && w.questCanTurnIn(p, qd) {
 			w.sendQuestOffer(p, npc, qd, true)
 			return
 		}
 	}
-
-	// Priority 2: active quests — show progress reminder if this NPC is the giver
-	// (only when giver != turnin, otherwise they would have been caught above).
-	for questID := range p.ActiveQuests {
-		qd := questDefByID(questID)
-		if qd == nil || !npcIsGiver(qd) {
-			continue
-		}
-		if !npcIsTurnin(qd) {
-			progress := w.questProgressStr(p, qd)
-			w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] "+progress))
-			return
-		}
-		// Same giver+turnin but not yet complete — show progress.
-		progress := w.questProgressStr(p, qd)
-		w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] "+progress))
-		return
-	}
-
-	// Priority 3: offer the first available quest this NPC can give.
+	tooYoung := 0
 	for i := range questDefs {
 		qd := &questDefs[i]
-		if !npcIsGiver(qd) {
+		if !npcIsGiver(qd) || p.hasActiveQuest(qd.ID) || p.hasCompletedQuest(qd.ID) || !p.hasAllPrereqsComplete(qd.Prereqs) {
 			continue
 		}
-		if p.hasActiveQuest(qd.ID) || p.hasCompletedQuest(qd.ID) {
-			continue
-		}
-		if !p.hasAllPrereqsComplete(qd.Prereqs) {
+		if p.Level < qd.LevelReq {
+			if tooYoung == 0 || qd.LevelReq < tooYoung {
+				tooYoung = qd.LevelReq
+			}
 			continue
 		}
 		w.sendQuestOffer(p, npc, qd, false)
 		return
 	}
+	told := false
+	for _, id := range p.activeQuestIDs() {
+		if qd := questDefByID(id); qd != nil && (npcIsGiver(qd) || npcIsTurnin(qd)) {
+			w.say(p, "["+qd.Name+"] "+w.questProgressStr(p, qd))
+			told = true
+		}
+	}
+	switch {
+	case told:
+	case tooYoung > 0:
+		w.say(p, fmt.Sprintf("%s will have work for you at level %d.", npc.Def.Name, tooYoung))
+	default:
+		w.say(p, npc.Def.Name+" has nothing for you.")
+	}
+}
 
-	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg(npc.Def.Name+" has nothing for you."))
+// activeQuestIDs in a fixed order, so the same one always comes first.
+func (p *Player) activeQuestIDs() []int {
+	ids := make([]int, 0, len(p.ActiveQuests))
+	for id := range p.ActiveQuests {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	return ids
 }
 
 func (w *World) sendQuestOffer(p *Player, npc *NPC, qd *QuestDef, isTurnin bool) {
@@ -493,9 +647,27 @@ func (w *World) handleQuestAccept(p *Player, payload []byte) {
 		return
 	}
 
+	if p.Level < qd.LevelReq {
+		w.say(p, fmt.Sprintf("You must be level %d for that.", qd.LevelReq))
+		return
+	}
 	p.ActiveQuests[int(questID)] = make(map[int]int) // objective index → progress
 	w.sendQuestUpdate(p, int(questID))
 	w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("Quest accepted: "+qd.Name))
+	w.sendQuestIndicators(p)
+}
+
+// handleQuestAbandon gives a quest up; it can be taken again later.
+func (w *World) handleQuestAbandon(p *Player, payload []byte) {
+	id, err := proto.NewReader(payload).ReadU16()
+	if err != nil || !p.hasActiveQuest(int(id)) {
+		return
+	}
+	delete(p.ActiveQuests, int(id))
+	delete(p.questMarks, int(id))
+	if qd := questDefByID(int(id)); qd != nil {
+		w.say(p, "You give up \""+qd.Name+"\".")
+	}
 	w.sendQuestIndicators(p)
 }
 
@@ -528,6 +700,7 @@ func (w *World) handleQuestTurnin(p *Player, payload []byte) {
 	}
 
 	delete(p.ActiveQuests, qd.ID)
+	delete(p.questMarks, qd.ID)
 	if p.CompletedQuests == nil {
 		p.CompletedQuests = make(map[int]bool)
 	}
@@ -583,10 +756,15 @@ func (w *World) questProgressStr(p *Player, qd *QuestDef) string {
 		case QuestObjGather:
 			current = w.countInInventoryByTypes(p, obj.ObjTypes)
 		case QuestObjDeliver:
-			current = obj.Required
+			if out != "" {
+				out += ", "
+			}
+			out += obj.Label
+			continue
 		default:
 			current = progress[i]
 		}
+		current = imin(current, obj.Required)
 		if out != "" {
 			out += ", "
 		}
@@ -595,22 +773,93 @@ func (w *World) questProgressStr(p *Player, qd *QuestDef) string {
 	return out
 }
 
+// sendQuestUpdate: u16 id, str progress, str name, str where, u8 ready to hand in,
+// i16 x, i16 y of where to go next (0 = nowhere special), str description,
+// i32 gold, i32 xp, u8 n × (i16 obj, u16 amount).
 func (w *World) sendQuestUpdate(p *Player, questID int) {
 	qd := questDefByID(questID)
 	if qd == nil {
 		return
 	}
-	progress := w.questProgressStr(p, qd)
-	wr := proto.NewWriter(64)
-	wr.WriteU16(uint16(questID))
-	wr.WriteStr(progress)
-	wr.WriteStr(qd.Name)
+	ready := w.questCanTurnIn(p, qd)
 	where := qd.Where
-	if w.questCanTurnIn(p, qd) && qd.Objectives[0].Type != QuestObjDeliver {
+	if ready && qd.Objectives[0].Type != QuestObjDeliver {
 		where = "Done! Return to the " + qd.TurninNameMatch + "."
 	}
+	mark := w.questMark(p, qd, ready)
+	if p.questMarks == nil {
+		p.questMarks = make(map[int][2]int)
+	}
+	p.questMarks[questID] = mark
+
+	wr := proto.NewWriter(256)
+	wr.WriteU16(uint16(questID))
+	wr.WriteStr(w.questProgressStr(p, qd))
+	wr.WriteStr(qd.Name)
 	wr.WriteStr(where)
+	wr.WriteU8(b2u(ready))
+	wr.WriteI16(int16(mark[0]))
+	wr.WriteI16(int16(mark[1]))
+	wr.WriteStr(qd.Desc)
+	wr.WriteI32(int32(qd.RewardGold))
+	wr.WriteI32(int32(qd.RewardXP))
+	wr.WriteU8(uint8(len(qd.RewardItems)))
+	for _, item := range qd.RewardItems {
+		wr.WriteI16(int16(item.ObjIndex))
+		wr.WriteU16(uint16(item.Amount))
+	}
 	w.sendTo(p, proto.MsgSQuestUpdate, wr.Bytes())
+}
+
+// questMark is where to go next: whoever takes the quest in once it is done, or
+// the nearest home of what has to be killed. {0, 0} if there is no one place.
+func (w *World) questMark(p *Player, qd *QuestDef, ready bool) [2]int {
+	nearest := func(ok func(*NPC) bool) [2]int {
+		best, at := 1<<30, [2]int{}
+		for _, npc := range w.npcs {
+			if npc.SpawnMapID != p.MapID || npc.OwnerID != 0 || npc.IsEventNPC || !ok(npc) {
+				continue
+			}
+			if d := dist(npc.SpawnX, npc.SpawnY, p.X, p.Y); d < best {
+				best, at = d, [2]int{npc.SpawnX, npc.SpawnY}
+			}
+		}
+		return at
+	}
+	if ready {
+		return nearest(func(n *NPC) bool { return !n.Def.Hostile && containsInsensitive(n.Def.Name, qd.TurninNameMatch) })
+	}
+	for i, obj := range qd.Objectives {
+		if p.ActiveQuests[qd.ID][i] >= obj.Required {
+			continue
+		}
+		switch obj.Type {
+		case QuestObjKill: // anything the player can manage
+			return nearest(func(n *NPC) bool { return !n.peaceful() && !n.isGuard() && n.MaxHP <= 25+12*p.Level })
+		case QuestObjKillSpecific:
+			return nearest(func(n *NPC) bool { return !n.peaceful() && containsInsensitive(n.Def.Name, obj.ParamStr) })
+		case QuestObjExplore:
+			if m, x, y := w.gameData.Place(obj.Param, 50, 50); m == p.MapID {
+				return [2]int{x, y}
+			}
+		}
+	}
+	return [2]int{}
+}
+
+const questMarkTicks = 20 // 5 s
+
+// tickQuestMarks moves the marks on a player's map along with them.
+func (w *World) tickQuestMarks(p *Player) {
+	if p.questMarkWait--; p.questMarkWait > 0 || len(p.ActiveQuests) == 0 {
+		return
+	}
+	p.questMarkWait = questMarkTicks
+	for _, id := range p.activeQuestIDs() {
+		if qd := questDefByID(id); qd != nil && w.questMark(p, qd, w.questCanTurnIn(p, qd)) != p.questMarks[id] {
+			w.sendQuestUpdate(p, id)
+		}
+	}
 }
 
 // sendQuestLog tells a player who has just joined about the quests they are on.
@@ -628,7 +877,7 @@ func (w *World) sendQuestIndicators(p *Player) {
 	var indicators []indicator
 
 	for _, npc := range w.npcs {
-		if npc.MapID != p.MapID {
+		if npc.MapID != p.MapID || npc.Def.Hostile {
 			continue
 		}
 		nameLower := strings.ToLower(npc.Def.Name)
@@ -644,7 +893,7 @@ func (w *World) sendQuestIndicators(p *Player) {
 				sym = "?"
 				break
 			}
-			if isGiver && sym != "?" && !p.hasActiveQuest(qd.ID) && !p.hasCompletedQuest(qd.ID) && p.hasAllPrereqsComplete(qd.Prereqs) {
+			if isGiver && sym != "?" && !p.hasActiveQuest(qd.ID) && !p.hasCompletedQuest(qd.ID) && p.Level >= qd.LevelReq && p.hasAllPrereqsComplete(qd.Prereqs) {
 				sym = "!"
 			}
 		}
@@ -662,86 +911,47 @@ func (w *World) sendQuestIndicators(p *Player) {
 	w.sendTo(p, proto.MsgSQuestIndicators, wr.Bytes())
 }
 
-// onKillNPC updates quest progress for kill and kill_specific objectives.
-func (w *World) onKillNPC(p *Player, npcName string) {
-	nameLower := strings.ToLower(npcName)
-	for questID, progress := range p.ActiveQuests {
-		qd := questDefByID(questID)
+// countQuestStep adds one to every unfinished step that matches.
+func (w *World) countQuestStep(p *Player, match func(QuestObjective) bool) {
+	for _, id := range p.activeQuestIDs() {
+		qd, progress := questDefByID(id), p.ActiveQuests[id]
 		if qd == nil {
 			continue
 		}
 		changed := false
 		for i, obj := range qd.Objectives {
-			switch obj.Type {
-			case QuestObjKill:
-				progress[i] = imax(0, progress[i]) + 1
+			if match(obj) && progress[i] < obj.Required {
+				progress[i]++
 				changed = true
-			case QuestObjKillSpecific:
-				if obj.ParamStr != "" && strings.Contains(nameLower, strings.ToLower(obj.ParamStr)) {
-					progress[i] = imax(0, progress[i]) + 1
-					changed = true
-				}
 			}
 		}
-		if changed {
-			w.sendQuestUpdate(p, questID)
-			if w.questCanTurnIn(p, qd) {
-				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
-				w.sendQuestIndicators(p)
-			}
+		if !changed {
+			continue
+		}
+		w.sendQuestUpdate(p, id)
+		if w.questCanTurnIn(p, qd) {
+			w.say(p, "["+qd.Name+"] Done! Return to the "+qd.TurninNameMatch+".")
+			w.sendQuestIndicators(p)
 		}
 	}
+}
+
+func (w *World) onKillNPC(p *Player, npcName string) {
+	w.countQuestStep(p, func(o QuestObjective) bool {
+		return o.Type == QuestObjKill || (o.Type == QuestObjKillSpecific && o.ParamStr != "" && containsInsensitive(npcName, o.ParamStr))
+	})
 	w.checkAchievements(p, "kills_monsters", 1)
 }
 
-// onCraftItem updates quest progress for craft objectives matching the given action string.
 func (w *World) onCraftItem(p *Player, action string) {
-	actionLower := strings.ToLower(action)
-	for questID, progress := range p.ActiveQuests {
-		qd := questDefByID(questID)
-		if qd == nil {
-			continue
-		}
-		changed := false
-		for i, obj := range qd.Objectives {
-			if obj.Type == QuestObjCraft && strings.ToLower(obj.ParamStr) == actionLower {
-				progress[i] = imax(0, progress[i]) + 1
-				changed = true
-			}
-		}
-		if changed {
-			w.sendQuestUpdate(p, questID)
-			if w.questCanTurnIn(p, qd) {
-				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
-				w.sendQuestIndicators(p)
-			}
-		}
-	}
+	w.countQuestStep(p, func(o QuestObjective) bool {
+		return o.Type == QuestObjCraft && strings.EqualFold(o.ParamStr, action)
+	})
 	w.checkAchievements(p, "items_crafted", 1)
 }
 
-// onCookItem updates quest progress for cook objectives.
 func (w *World) onCookItem(p *Player) {
-	for questID, progress := range p.ActiveQuests {
-		qd := questDefByID(questID)
-		if qd == nil {
-			continue
-		}
-		changed := false
-		for i, obj := range qd.Objectives {
-			if obj.Type == QuestObjCook {
-				progress[i] = imax(0, progress[i]) + 1
-				changed = true
-			}
-		}
-		if changed {
-			w.sendQuestUpdate(p, questID)
-			if w.questCanTurnIn(p, qd) {
-				w.sendTo(p, proto.MsgSServerMsg, buildServerMsg("["+qd.Name+"] Quest complete! Return to turn in."))
-				w.sendQuestIndicators(p)
-			}
-		}
-	}
+	w.countQuestStep(p, func(o QuestObjective) bool { return o.Type == QuestObjCook })
 	w.checkAchievements(p, "items_crafted", 1)
 }
 

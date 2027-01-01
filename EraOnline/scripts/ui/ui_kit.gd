@@ -120,6 +120,25 @@ static func scroller(into: Control, min_size: Vector2) -> VBoxContainer:
 	return v
 
 
+## What a thing does, in a few words.
+static func stats(obj_index: int) -> String:
+	var o := GameData.get_object(obj_index)
+	if int(o.get("make_item", 0)) > 0:
+		return "Teaches you to make this. Needs skill %d" % int(o.get("skill", 0)) if int(o.get("skill", 0)) > 0 else "Teaches you to make this"
+	var out: Array = []
+	if int(o.get("max_hit", 0)) > 0:
+		out.append("Damage %d-%d" % [int(o.get("min_hit", 0)), int(o["max_hit"])])
+	if int(o.get("def", 0)) > 0:
+		out.append("Defence +%d" % int(o["def"]))
+	if int(o.get("level", 0)) > 1:
+		out.append("Level %d to use" % int(o["level"]))
+	if int(o.get("meal", 0)) > 0:
+		out.append("A proper meal")
+	if o.has("about"):
+		out.append(str(o["about"]))
+	return ", ".join(out)
+
+
 static func clear(c: Node) -> void:
 	for n in c.get_children():
 		c.remove_child(n)

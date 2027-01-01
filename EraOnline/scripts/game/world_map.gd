@@ -82,7 +82,6 @@ var _hud_ui: Node = null
 var _inventory_ui: Node = null
 var _chat_ui:   Node = null
 var _minimap:   Node = null
-var _skills_ui: Node = null
 var _spellbook_ui: Node = null
 var _spell_hotbar_ui: Node = null
 var _character_panel: Node = null
@@ -155,6 +154,7 @@ var _world_floaters: Array = []
 ## Each entry: {grh_index, x, y, timer}
 const CORPSE_DURATION: float = 30.0
 var _corpses: Array = []
+var _tint := Color.WHITE             # what _blit colours pictures with
 
 ## Spell visual effects. Each entry is a Dictionary:
 ##   projectile: {type="proj",  from, to, timer, max_timer, color}
@@ -309,11 +309,6 @@ func _ready() -> void:
 		var ws := Network.last_world_state
 		_load_map_at(ws["map_id"], Vector2i(ws["x"], ws["y"]))
 
-	# Skills panel (layer 9, legacy — still toggled with K for power users)
-	_skills_ui = preload("res://scripts/ui/skills_ui.gd").new()
-	add_child(_skills_ui)
-	_skills_ui.use_requested.connect(func(id: int): _use_from_list(id))
-
 	# Spellbook (layer 9, legacy — still toggled with B for power users)
 	_spellbook_ui = preload("res://scripts/ui/spellbook_ui.gd").new()
 	add_child(_spellbook_ui)
@@ -326,6 +321,8 @@ func _ready() -> void:
 	# Unified character panel (layer 15, C key)
 	_character_panel = preload("res://scripts/ui/character_panel_ui.gd").new()
 	add_child(_character_panel)
+	_character_panel.use_requested.connect(_use_from_list)
+	_character_panel.quests_requested.connect(func() -> void: _quest_ui.open())
 
 	# Wire unified HUD hotbar → slot routing
 	if _hud_ui != null:
@@ -334,16 +331,6 @@ func _ready() -> void:
 	# Right-click context menu
 	_context_menu = ContextMenuUI.new()
 	add_child(_context_menu)
-	_context_menu.skill_requested.connect(_go_and_work)
-	_context_menu.walk_requested.connect(_on_context_walk)
-	_context_menu.examine_requested.connect(_on_context_examine)
-	_context_menu.pickup_requested.connect(_on_context_pickup)
-	_context_menu.spell_cast_requested.connect(_on_context_spell_cast)
-	_context_menu.trade_requested.connect(_on_context_trade)
-	_context_menu.duel_requested.connect(_on_context_duel)
-	_context_menu.carry_requested.connect(_on_context_carry)
-	_context_menu.pickpocket_requested.connect(_on_context_pickpocket)
-	_context_menu.marry_requested.connect(_on_context_marry)
 
 	# Skill progress bar (layer 11 — above HUD)
 	_work_ui = WorkUI.new()
@@ -387,6 +374,7 @@ func _ready() -> void:
 
 	# Quest journal (layer 6, collapsible, Q key)
 	_quest_ui = preload("res://scripts/ui/quest_ui.gd").new()
+	_quest_ui.world = self
 	add_child(_quest_ui)
 
 	# Quest offer/turn-in dialog (layer 12, modal)
@@ -438,9 +426,6 @@ func _ready() -> void:
 	_player_light.shadow_enabled = false
 	_player_light.visible = false
 	add_child(_player_light)
-
-	# Quest context-menu signal
-	_context_menu.talk_requested.connect(_on_context_talk)
 
 	# Quest network signals
 	Network.on_quest_offer.connect(_on_net_quest_offer)
@@ -1153,11 +1138,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		if _pending_cast_spell == 0:
-			for gi in _ground_items.values():
-				if gi["x"] == tile.x and gi["y"] == tile.y and _is_plant(gi):
-					_go_and_work(29, tile)
-					get_viewport().set_input_as_handled()
-					return
+			var who := _char_at(tile)
+			var c := _chars.get(who, null) as CharData
+			if who >= 10001 and (c.peaceful or _quest_indicators.has(who)):      # a shopkeeper: deal with them
+				_kb_target_id = who
+				(_person_entries(who)[0]["do"] as Callable).call()
+				get_viewport().set_input_as_handled()
+				return
+			if who == 0 and _click_item(tile):
+				get_viewport().set_input_as_handled()
+				return
 
 		# SINGLE_ENEMY pending cast: left-click on nearest NPC within range
 		if _pending_cast_spell > 0:
@@ -1302,47 +1292,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
-	# Gather context: NPCs within 2 tiles of the clicked tile.
-	var npc_ids: Array = []
-	var npc_names: Dictionary = {}
-	for char_id in _chars:
-		if char_id == _player_idx:
-			continue
-		var c: CharData = _chars[char_id]
-		if not c.active:
-			continue
-		var dist := maxi(abs(c.tile_pos.x - tile.x), abs(c.tile_pos.y - tile.y))
-		if dist <= 2:
-			npc_ids.append(char_id)
-			npc_names[char_id] = c.char_name if c.char_name != "" else "NPC"
-	for npc_id in _map_npcs:
-		var c: CharData = _map_npcs[npc_id]
-		if not c.active:
-			continue
-		var dist := maxi(abs(c.tile_pos.x - tile.x), abs(c.tile_pos.y - tile.y))
-		if dist <= 2:
-			npc_ids.append(npc_id)
-			npc_names[npc_id] = "NPC"
-
-	# Check for dropped ground items at this tile.
-	var ground_item: Dictionary = {}
-	for gi_id in _ground_items:
-		var gi: Dictionary = _ground_items[gi_id]
-		if gi["x"] == tile.x and gi["y"] == tile.y and not _is_plant(gi):
-			var obj_data: Dictionary = GameData.get_object(gi["obj_index"])
-			ground_item = {"id": gi_id, "name": obj_data.get("name", "Item"), "index": gi["obj_index"]}
-			break
-
-	var context: Dictionary = {
-		"tile":             tile,
-		"npc_ids":          npc_ids,
-		"npc_names":        npc_names,
-		"local_char_id":    _player_idx,
-		"ground_item":      ground_item,
-		"skills":           _skills_at(tile, npc_ids, npc_names),
-	}
-	if _context_menu != null:
-		_context_menu.show_menu(mb.global_position, context)
+	_open_menu(tile, mb.global_position)
 	get_viewport().set_input_as_handled()
 
 
@@ -1354,12 +1304,241 @@ const WORK_RANGE    := 2
 const STATION_RANGE := 4
 const FORGE_RANGE   := 6   # the forge may stand a little further off than the anvil
 const COAL          := 336
+const REACH         := 2   # how far away things can be picked up
 const APPROACH      := 12  # how far we walk by ourselves to what we clicked
+
+
+## The right-click menu: whoever was clicked first, then things on the ground,
+## work that can be done here, and walking.
+func _open_menu(tile: Vector2i, at: Vector2, who := 0) -> void:
+	if who == 0:
+		who = _char_at(tile)
+	if who == 0:
+		who = _nearest_char(tile, 1)
+	var title := "On the ground"
+	var under := ""
+	var groups := []
+	if who != 0:
+		title = _who(who)
+		under = _about(who)
+		var all := _person_entries(who)
+		groups.append({"title": "", "items": all.filter(func(e: Dictionary) -> bool: return not e.get("more", false))})
+		groups.append({"title": "Other", "items": all.filter(func(e: Dictionary) -> bool: return e.get("more", false))})
+
+	var items := []
+	for id in _items_near(tile, 1).slice(0, 5):
+		items.append({"text": "Pick up " + _item_text(_ground_items[id]), "do": _take.bind(id)})
+	if items.size() > 1:
+		items.append({"text": "Pick up everything", "do": func() -> void: _go_and(tile, _pick_up_near, 1)})
+	groups.append({"title": "On the ground" if who != 0 else "", "items": items})
+
+	var work := []
+	for s in _skills_at(tile):
+		work.append({"text": s["label"], "do": _go_and_work.bind(s["skill_id"], s["arg"])})
+	groups.append({"title": "Work", "items": work})
+
+	var others := []
+	for id in _chars:
+		if id != who and id != _player_idx and others.size() < 4 and (_chars[id] as CharData).active and _tiles_apart((_chars[id] as CharData).tile_pos, tile) <= 1:
+			others.append({"text": _who(id) + " ...", "do": _open_menu.bind(tile, at, id)})
+	groups.append({"title": "Also here", "items": others})
+
+	if who == 0 and items.is_empty():
+		title = "You" if tile == cam_tile else "Here"
+		if work.is_empty():
+			under = "%d, %d" % [tile.x, tile.y]
+	if tile != cam_tile and _walkable(tile):
+		groups.append({"title": "", "items": [{"text": "Walk here", "do": _on_context_walk.bind(tile)}]})
+	_context_menu.show_menu(at, title, under, groups)
+
+
+## What can be done with someone, the most likely thing first.
+func _person_entries(id: int) -> Array:
+	var c := _get_char(id)
+	var out := []
+	var add := func(text: String, do: Callable, tone := "", more := false) -> void:
+		out.append({"text": text, "do": do, "tone": tone, "more": more})
+	var near := func(then: Callable, reach: int) -> Callable:       # walk up to them first
+		return func() -> void: _go_and(c.tile_pos, then, reach)
+	var flags: int = Network.npc_flags.get(id, 0)
+	if id < 10001:
+		if c.is_criminal:
+			add.call("Attack", near.call(_attack.bind(id), 1), "bad")
+		add.call("Trade", near.call(_on_context_trade.bind(id), 2))
+		if _carries(45):
+			add.call("Bandage", near.call(_on_context_skill.bind(23, c.tile_pos), 1), "good")
+		add.call("Challenge to a duel", near.call(_on_context_duel.bind(id), 2))
+		add.call("Examine", _on_context_examine.bind(id))
+		add.call("Carry", near.call(_on_context_carry.bind(id), 1), "", true)
+		add.call("Propose marriage", near.call(_on_context_marry.bind(id), 1), "", true)
+		if not c.is_criminal:
+			add.call("Attack", near.call(_attack.bind(id), 1), "bad", true)
+		add.call("Pickpocket", near.call(_on_context_pickpocket.bind(id), 1), "bad", true)
+		return out
+	var talk: Callable = near.call(_on_context_talk.bind(id), 3)
+	var mark: String = _quest_indicators.get(id, "")
+	if not c.peaceful and flags & Network.NPC_QUESTS:      # the guard
+		add.call("Ask about work" if mark != "?" else "Hand in the quest", talk, "good" if mark != "" else "")
+		add.call("Examine", _on_context_examine.bind(id))
+		add.call("Attack", near.call(_attack.bind(id), 1), "bad", true)
+		return out
+	if not c.peaceful:
+		add.call("Attack", near.call(_attack.bind(id), 1), "bad")
+		if _tameable(c.char_name):
+			add.call("Tame", near.call(_on_context_skill.bind(18, c.tile_pos), 1))
+		add.call("Examine", _on_context_examine.bind(id))
+		return out
+	if mark != "":
+		add.call("Ask about work" if mark == "!" else "Hand in the quest", talk, "good")
+	if flags & Network.NPC_BANKER:
+		add.call("Bank and market", near.call(func() -> void: _bank_ui.open(id), 3))
+	elif flags & Network.NPC_TRAINER:
+		add.call("See what they teach", near.call(_open_shop.bind(id), 3))
+	elif flags & Network.NPC_VENDOR:
+		add.call("Buy and sell", near.call(_open_shop.bind(id), 3))
+	if mark == "" and flags & Network.NPC_QUESTS:
+		add.call("Talk", talk)
+	add.call("Examine", _on_context_examine.bind(id))
+	if flags & ~3:       # pets have no pockets
+		add.call("Pickpocket", near.call(_on_context_skill.bind(13, c.tile_pos), 1), "bad", true)
+	return out
+
+
+func _open_shop(id: int) -> void:
+	_last_shop_npc_id = id
+	Network.send_shop_open(id)
+
+
+func _attack(id: int) -> void:
+	_kb_target_id = id
+	_attack_kb_target()
+
+
+func _carries(type: int) -> bool:
+	return PlayerState.inventory.any(func(s: Dictionary) -> bool:
+		return not s.is_empty() and int(GameData.get_object(int(s.get("obj_index", 0))).get("obj_type", 0)) == type)
+
+
+func _get_char(id: int) -> CharData:
+	return _chars.get(id, _map_npcs.get(id, null)) as CharData
+
+
+func _who(id: int) -> String:
+	var n := _get_char(id).char_name
+	return n.left(1).to_upper() + n.substr(1) if n != "" else "Someone"
+
+
+func _about(id: int) -> String:
+	var c := _get_char(id)
+	var flags: int = Network.npc_flags.get(id, 0)
+	if id < 10001:
+		return "An outlaw: anyone may attack." if c.is_criminal else "A fellow adventurer."
+	if not c.peaceful and flags & Network.NPC_QUESTS:
+		return "Keeps the peace, and has work now and then."
+	if not c.peaceful:
+		var left := float(c.hp) / maxf(1.0, c.max_hp)
+		return "%d health, %s." % [c.max_hp, "unhurt" if left > 0.99 else "scratched" if left > 0.6 else "wounded" if left > 0.25 else "nearly dead"]
+	if flags & Network.NPC_BANKER:
+		return "Keeps your things and runs the market."
+	if flags & Network.NPC_TRAINER:
+		return "Teaches skills and fighting moves."
+	if flags & Network.NPC_VENDOR:
+		return "Buys and sells."
+	return "Has work now and then." if flags & Network.NPC_QUESTS else "Lives here."
+
+
+func _tiles_apart(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## Who was clicked: on their tile, or on the head, which is drawn a tile higher.
+func _char_at(tile: Vector2i) -> int:
+	var head := 0
+	for id in _chars:
+		var c: CharData = _chars[id]
+		if id == _player_idx or not c.active:
+			continue
+		if c.tile_pos == tile:
+			return id
+		if c.tile_pos == tile + Vector2i(0, 1):
+			head = id
+	return head
+
+
+func _nearest_char(tile: Vector2i, reach: int) -> int:
+	var best := 0
+	for id in _chars:
+		var c: CharData = _chars[id]
+		if id != _player_idx and c.active and _tiles_apart(c.tile_pos, tile) <= reach and (best == 0
+				or c.tile_pos.distance_squared_to(tile) < (_chars[best] as CharData).tile_pos.distance_squared_to(tile)):
+			best = id
+	return best
+
+
+## Things lying within reach of a tile (not plants), nearest first.
+func _items_near(tile: Vector2i, reach: int) -> Array:
+	var ids := _ground_items.keys().filter(func(id: int) -> bool:
+		var gi: Dictionary = _ground_items[id]
+		return not _is_plant(gi) and _tiles_apart(Vector2i(gi["x"], gi["y"]), tile) <= reach)
+	ids.sort_custom(func(a: int, b: int) -> bool:
+		return Vector2i(_ground_items[a]["x"], _ground_items[a]["y"]).distance_squared_to(tile) \
+				< Vector2i(_ground_items[b]["x"], _ground_items[b]["y"]).distance_squared_to(tile))
+	return ids
+
+
+func _item_text(gi: Dictionary) -> String:
+	var n: String = GameData.get_object(gi["obj_index"]).get("name", "something")
+	return n if int(gi["amount"]) <= 1 else "%d %s" % [gi["amount"], n]
+
+
+## Walk to something on the ground and pick it up.
+func _take(id: int) -> void:
+	if _ground_items.has(id):
+		_go_and(Vector2i(_ground_items[id]["x"], _ground_items[id]["y"]), func() -> void: Network.send_pickup(id), 1)
+
+
+## A left click on or right next to a thing or a plant. False if there is none.
+func _click_item(tile: Vector2i) -> bool:
+	var ids := _items_near(tile, 1)
+	var plant := _nearest_plant(tile, 0)
+	if not plant.is_empty() and (ids.is_empty() or Vector2i(_ground_items[ids[0]]["x"], _ground_items[ids[0]]["y"]) != tile):
+		_go_and_work(29, tile)
+		return true
+	if ids.is_empty():
+		return false
+	_take(ids[0])
+	return true
+
+
+## F: everything within reach, else the nearest plant, else walk to the nearest thing.
+func _pick_up_near() -> void:
+	var ids := _items_near(cam_tile, REACH)
+	for id in ids.slice(0, 8):        # the server takes ten at a time
+		Network.send_pickup(id)
+	if not ids.is_empty():
+		return
+	var plant := _nearest_plant(cam_tile, 3)
+	if not plant.is_empty():
+		_go_and_work(29, Vector2i(plant["x"], plant["y"]))
+		return
+	ids = _items_near(cam_tile, 8)
+	if not ids.is_empty():
+		_take(ids[0])
+
+
+func quest_marks() -> Array:
+	return _quest_ui.marks() if _quest_ui != null else []
+
+
+func _mouse_tile() -> Vector2i:
+	var zoom: float = _camera.zoom.x if _camera != null else 2.0
+	var view := get_viewport()
+	return Vector2i(((_cam_pixel + (view.get_mouse_position() - view.get_visible_rect().size * 0.5) / zoom) / TILE).floor())
 
 
 ## Skill entries for the right-click menu: what the player has the tools, material
 ## and surroundings for. The server checks it all again.
-func _skills_at(tile: Vector2i, npc_ids: Array, npc_names: Dictionary) -> Array:
+func _skills_at(tile: Vector2i) -> Array:
 	var out: Array = []
 	var by_type: Dictionary = {}     # obj_type -> [obj_index, ...] carried
 	var amount: Dictionary = {}      # obj_index -> amount carried
@@ -1399,19 +1578,6 @@ func _skills_at(tile: Vector2i, npc_ids: Array, npc_names: Dictionary) -> Array:
 
 	var add := func(label: String, skill: int, arg: Vector2i = Vector2i.ZERO) -> void:
 		out.append({"label": label, "skill_id": skill, "arg": arg})
-
-	for id in npc_ids:
-		if id >= 10001:
-			var c := _chars.get(id, null) as CharData
-			if c == null:
-				continue
-			var who: String = npc_names.get(id, "NPC")
-			if c.peaceful:
-				add.call("Pickpocket " + who, 13, c.tile_pos)
-			elif _tameable(who):
-				add.call("Tame " + who, 18, c.tile_pos)
-		elif by_type.has(45) and _chars.has(id):
-			add.call("Bandage " + str(npc_names.get(id, "Player")), 23, (_chars[id] as CharData).tile_pos)
 
 	if by_type.has(48) and near_rock:
 		add.call("Mine", 21)
@@ -1478,42 +1644,27 @@ func _input(event: InputEvent) -> void:
 			return
 
 
-## Interact with the nearest vendor NPC within 2 tiles (press E).
+## E: deal with the nearest person who has something to offer.
 func _try_open_shop() -> void:
-	var best_id:   int    = -1
-	var best_dist: int    = 3   # exclusive upper bound (must be <= 2)
-
-	# Scan offline map NPCs (both tile-based and hardcoded vendors)
-	for npc_id in _map_npcs:
-		var c: CharData = _map_npcs[npc_id]
-		if not c.active:
-			continue
-		var dist := maxi(abs(cam_tile.x - c.tile_pos.x),
-				abs(cam_tile.y - c.tile_pos.y))
-		if dist < best_dist:
-			best_dist = dist
-			best_id   = npc_id
-
-	# Also scan server-sent chars with char_id >= 10001 (NPC range)
-	for char_id in _chars:
-		if char_id < 10001:
-			continue
-		var c: CharData = _chars[char_id]
-		if not c.active:
-			continue
-		var dist := maxi(abs(cam_tile.x - c.tile_pos.x),
-				abs(cam_tile.y - c.tile_pos.y))
-		if dist < best_dist:
-			best_dist = dist
-			best_id   = char_id
-
+	var online := Network.state == Network.State.CONNECTED
+	var best_id := -1
+	var best := 5
+	for id in (_chars if online else _map_npcs):
+		var c: CharData = (_chars if online else _map_npcs)[id]
+		var d := maxi(absi(cam_tile.x - c.tile_pos.x), absi(cam_tile.y - c.tile_pos.y))
+		if d < best and c.active and (not online or (id >= 10001 and (c.peaceful or _quest_indicators.has(id)) and (_quest_indicators.has(id)
+				or int(Network.npc_flags.get(id, 0)) & ~3 != 0))):
+			best = d
+			best_id = id
 	if best_id < 0:
-		return   # No NPC in range
-
+		return
 	_last_shop_npc_id = best_id
+	if online:
+		(_person_entries(best_id)[0]["do"] as Callable).call()
+		return
 
-	# Offline mode: open shop directly using cached vendor metadata
-	if Network.state != Network.State.CONNECTED:
+	# Offline: open the shop from the cached data
+	if not online:
 		var meta: Dictionary = _map_npc_meta.get(best_id, {})
 		var npc_type: int = meta.get("npc_type", 0)
 		var npc_name_lower: String = meta.get("name", "").to_lower()
@@ -1541,18 +1692,6 @@ func _try_open_shop() -> void:
 			_on_ability_shop_received(offline_ab_list)
 		elif npc_type == 2 and meta.get("items", []).size() > 0:
 			_on_shop_list(meta.get("name", "Shop"), meta["items"])
-		return
-
-	# Online mode: check if this NPC is a banker
-	var npc_char: CharData = null
-	if _chars.has(best_id):
-		npc_char = _chars[best_id]
-	var npc_name_check: String = npc_char.char_name.to_lower() if npc_char != null else ""
-	if npc_name_check.contains("bank") or npc_name_check.contains("banker"):
-		_bank_ui.open(best_id)
-		return
-
-	Network.send_shop_open(best_id)
 
 
 ## Routes a unified hotbar slot activation to the appropriate action.
@@ -1676,20 +1815,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_interact"):
 		_try_open_shop()
 	elif event.is_action_pressed("ui_pickup"):
-		# Pick up the first ground item on the player's current tile
 		if Network.state == Network.State.CONNECTED:
-			for gi_id in _ground_items:
-				var gi: Dictionary = _ground_items[gi_id]
-				if gi["x"] == cam_tile.x and gi["y"] == cam_tile.y and not _is_plant(gi):
-					Network.send_pickup(gi_id)
-					return
-			var plant := _nearest_plant(cam_tile, 3)
-			if not plant.is_empty():
-				_go_and_work(29, Vector2i(plant["x"], plant["y"]))
+			_pick_up_near()
 	elif event.is_action_pressed("ui_leaderboard"):
 		if _leaderboard_ui != null:
 			_leaderboard_ui.toggle()
 			AudioManager.play_sound(SND_UI_CLICK)
+	elif key.physical_keycode == KEY_K:
+		_character_panel.toggle_tab(1)
 	elif key.physical_keycode == KEY_M:
 		if _minimap != null:
 			_minimap.toggle_world_map()
@@ -1951,9 +2084,16 @@ func _walkable(tile: Vector2i) -> bool:
 
 func _draw() -> void:
 	var plants := {}          # tile -> picture
+	var things := {}          # tile -> [what lies there]
+	var bodies := {}          # tile -> [the dead]
 	for gi in _ground_items.values():
+		var on := Vector2i(gi["x"], gi["y"])
 		if _is_plant(gi):
-			plants[Vector2i(gi["x"], gi["y"])] = int(GameData.get_object(gi["obj_index"]).get("grh_index", 0))
+			plants[on] = int(GameData.get_object(gi["obj_index"]).get("grh_index", 0))
+		else:
+			things.get_or_add(on, []).append(gi)
+	for corpse in _corpses:
+		bodies.get_or_add(Vector2i(corpse["x"], corpse["y"]), []).append(corpse)
 	draw_rect(Rect2(_cam_pixel - Vector2(30, 30) * TILE, Vector2(60, 60) * TILE), Color.BLACK)
 
 	# Derive visible tile range from smooth camera pixel position
@@ -2028,51 +2168,27 @@ func _draw() -> void:
 
 			if plants.has(Vector2i(tx, ty)):
 				_draw_grh(plants[Vector2i(tx, ty)], wx, wy, true)
+			for corpse in bodies.get(Vector2i(tx, ty), []):
+				_draw_corpse(corpse)
+			if things.has(Vector2i(tx, ty)):
+				_draw_things(things[Vector2i(tx, ty)], wx, wy)
 
 			# Characters at this tile (head, body, shield, weapon)
 			_draw_chars_at(Vector2i(tx, ty), wx, wy)
 
-	# --- Ground items (world-space gold dot + name label) ---
-	for gi_id in _ground_items:
-		var gi: Dictionary = _ground_items[gi_id]
+	for gi in _ground_items.values():
 		if _is_plant(gi):
 			_draw_plant_name(gi)
-			continue
-		var wx: int = gi["x"] * TILE
-		var wy: int = gi["y"] * TILE
-		# Only draw if on screen (using same visible range check as tile loop)
-		if gi["x"] < min_x - 1 or gi["x"] > max_x + 1 or gi["y"] < min_y - 1 or gi["y"] > max_y + 1:
-			continue
-		# Gold dot at tile center
-		draw_circle(Vector2(wx + 16, wy + 20), 4, Color(0.85, 0.68, 0.12, 0.90))
-		# Item name below
-		var obj_name: String = GameData.get_object(gi["obj_index"]).get("name", "?")
-		var amt: int = gi.get("amount", 1)
-		var label: String = obj_name if amt <= 1 else "%s x%d" % [obj_name, amt]
-		draw_string(ThemeDB.fallback_font, Vector2(wx, wy + 30), label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.95, 0.82, 0.40, 0.95))
-
-	# --- Corpse visuals (lying body sprites, fade out near expiry) ---
-	for corpse in _corpses:
-		var corp_x: int = corpse["x"]
-		var corp_y: int = corpse["y"]
-		if corp_x < min_x - 1 or corp_x > max_x + 1 or corp_y < min_y - 1 or corp_y > max_y + 1:
-			continue
-		var alpha: float = clampf(corpse["timer"] / 3.0, 0.0, 1.0)
-		var fd := GameData.get_grh_frame(corpse["grh_index"], 0)
-		if fd.is_empty():
-			continue
-		var ctex := tex_cache.get_texture(fd.get("file_num", 0))
-		if ctex == null:
-			continue
-		var cpw: int = fd.get("pixel_width", TILE)
-		var cph: int = fd.get("pixel_height", TILE)
-		var cdx := corp_x * TILE - cpw / 2 + 16
-		var cdy := corp_y * TILE - cph + TILE
-		draw_texture_rect_region(ctex,
-			Rect2(float(cdx), float(cdy), float(cpw), float(cph)),
-			Rect2(float(fd.get("sx", 0)), float(fd.get("sy", 0)), float(cpw), float(cph)),
-			Color(1.0, 1.0, 1.0, alpha))
+	# What stands or lies behind something tall still shows, faintly.
+	_tint = Color(1, 1, 1, 0.55)
+	var me := _chars.get(_player_idx, null) as CharData
+	if me != null and me.active and me.swing < 0.0 and me.work == 0:
+		_draw_char(me, int(_cam_pixel.x), int(_cam_pixel.y))
+	for on: Vector2i in things:
+		if _tiles_apart(on, cam_tile) <= 9:
+			_draw_things(things[on], on.x * TILE, on.y * TILE)
+	_tint = Color.WHITE
+	_draw_item_names(things)
 
 	# --- Damage floaters (world-space, drawn on top of all tile content) ---
 	for f in _world_floaters:
@@ -2330,7 +2446,7 @@ func _draw() -> void:
 		if p3_idx == _player_idx:
 			p3_col = Color(1.0, 0.95, 0.4, 1.0)
 		elif p3_is_npc:
-			p3_col = Color(0.80, 0.70, 0.52, 0.95)
+			p3_col = Color(0.96, 0.88, 0.70) if p3c.peaceful else Color(1.0, 0.62, 0.50)
 		elif p3c.is_criminal:
 			p3_col = Color(1.0, 0.2, 0.2, 1.0)   # red for criminals
 		else:
@@ -2350,7 +2466,7 @@ func _draw() -> void:
 			draw_rect(Rect2(float(p3_bx), float(p3_by), float(p3_bar_w) * p3_frac, float(p3_bar_h)), p3_fc)
 		var p3_nw: float = p3_font.get_string_size(p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz).x
 		var p3_nx: int = p3x + 16 - int(p3_nw * 0.5)
-		draw_string(p3_font, Vector2(float(p3_nx) - 1.0, float(p3_ly) + 1.0), p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, Color(0.0, 0.0, 0.0, 0.75))
+		draw_string_outline(p3_font, Vector2(float(p3_nx), float(p3_ly)), p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, 3, Color(0.0, 0.0, 0.0, 0.8))
 		draw_string(p3_font, Vector2(float(p3_nx), float(p3_ly)), p3c.char_name, HORIZONTAL_ALIGNMENT_LEFT, -1, p3_font_sz, p3_col)
 		# Draw "WANTED" indicator above other players with bounties
 		if not p3_is_npc and p3_idx != _player_idx and _bounty_ui != null and _bounty_ui.is_wanted(p3_idx):
@@ -2588,6 +2704,63 @@ func _nearest_plant(at: Vector2i, reach: int) -> Dictionary:
 			best = gi
 			best_d = d.length_squared()
 	return best
+
+
+## The dead: a picture for creatures; people lie there as they looked.
+func _draw_corpse(corpse: Dictionary) -> void:
+	_tint = Color(1, 1, 1, clampf(corpse["timer"] / 3.0, 0.0, 1.0))
+	var x: int = corpse["x"] * TILE
+	var y: int = corpse["y"] * TILE
+	if corpse["grh_index"] > 0:
+		_draw_grh(corpse["grh_index"], x, y, true)
+	else:
+		var b := GameData.get_body(corpse["body"])
+		var south := _hidx(3)
+		var walk: Array = b.get("walk", [0, 0, 0, 0])
+		_tint = Color(0.78, 0.74, 0.74, _tint.a)
+		var side := -1.0 if (corpse["x"] + corpse["y"]) % 2 == 0 else 1.0
+		draw_set_transform(Vector2(x + 16, y + 20), 0.0, Vector2(1.0, 0.5))
+		draw_circle(Vector2.ZERO, 20.0, Color(0.25, 0.02, 0.02, 0.45 * _tint.a))
+		draw_set_transform(Vector2(x + 16, y + 18), side * 1.45, Vector2(0.95, 0.95))
+		_draw_grh(int(walk[south]), -16, -12, true)
+		_draw_grh(GameData.get_head_grh(corpse["head"], south), -16 + int(b.get("head_offset_x", 0)), -12 + int(b.get("head_offset_y", 0)), true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	_tint = Color.WHITE
+
+
+## Things lying on one tile: their own pictures, a little smaller, in a small heap.
+func _draw_things(here: Array, wx: int, wy: int) -> void:
+	var at := Vector2(wx + 16, wy + 19)
+	var lit := _tiles_apart(Vector2i(here[0]["x"], here[0]["y"]), _mouse_tile()) == 0
+	var glow := 0.16 + 0.06 * sin(Time.get_ticks_msec() * 0.004)
+	draw_set_transform(at + Vector2(0, 7), 0.0, Vector2(1.0, 0.5))
+	draw_circle(Vector2.ZERO, 15.0, Color(1.0, 0.85, 0.35, (glow + (0.25 if lit else 0.0)) * _tint.a))
+	draw_circle(Vector2.ZERO, 9.0, Color(0, 0, 0, 0.3 * _tint.a))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var n := mini(here.size(), 3)
+	for i in range(n - 1, -1, -1):
+		var fd := GameData.get_grh_frame(int(GameData.get_object(here[i]["obj_index"]).get("grh_index", 0)), 0)
+		var tex: Texture2D = tex_cache.get_texture(int(fd.get("file_num", 0))) if not fd.is_empty() else null
+		if tex == null:
+			continue
+		var size := Vector2(fd.get("pixel_width", TILE), fd.get("pixel_height", TILE))
+		var big := size * minf(1.0, 24.0 / maxf(size.x, size.y))
+		var off: Vector2 = Vector2.ZERO if n == 1 else [Vector2(0, 3), Vector2(-7, -3), Vector2(7, -4)][i]
+		draw_texture_rect_region(tex, Rect2(at + off - big * 0.5, big), Rect2(Vector2(fd.get("sx", 0), fd.get("sy", 0)), size), _tint)
+
+
+## Names of things close by, or under the mouse. One line for a heap.
+func _draw_item_names(things: Dictionary) -> void:
+	var mouse := _mouse_tile()
+	for tile: Vector2i in things:
+		var lit := tile == mouse
+		if not lit and _tiles_apart(tile, cam_tile) > 5:
+			continue
+		var here: Array = things[tile]
+		var text := _item_text(here[0]) + ("" if here.size() == 1 else " and %d more" % (here.size() - 1))
+		var at := Vector2(tile.x * TILE - 48, tile.y * TILE + 42)
+		draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 128, 10, 3, Color(0, 0, 0, 0.85))
+		draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 128, 10, Color.WHITE if lit else Color(1.0, 0.86, 0.48))
 
 
 ## Its name, once we are close, with the skill it takes if we lack it.
@@ -2936,7 +3109,7 @@ func _blit(fd: Dictionary, wx: int, wy: int, centered: bool) -> void:
 
 	draw_texture_rect_region(tex,
 		Rect2(float(dx), float(dy), float(pw), float(ph)),
-		Rect2(float(sx), float(sy), float(pw), float(ph)))
+		Rect2(float(sx), float(sy), float(pw), float(ph)), _tint)
 
 
 # ---------------------------------------------------------------------------
@@ -3458,11 +3631,16 @@ func _work_place(skill: int, refining: bool) -> Vector2i:
 
 ## Walk up to a tile a few steps away, then do something. If there is no way to
 ## stand right next to it, do it from here.
-func _go_and(place: Vector2i, then: Callable) -> void:
+func _go_and(place: Vector2i, then: Callable, reach := 0) -> void:
+	# reach 0: stand next to it; more: within that many tiles; -1: on the spot itself.
 	_approach.clear()
 	_on_arrival = Callable()
 	var beside := func(t: Vector2i) -> bool: return absi(t.x - place.x) + absi(t.y - place.y) == 1
-	if _is_type(place, 51):       # an anvil is worked from its side if there is room
+	if reach < 0:
+		beside = func(t: Vector2i) -> bool: return t == place
+	elif reach > 0:
+		beside = func(t: Vector2i) -> bool: return maxi(absi(t.x - place.x), absi(t.y - place.y)) <= reach
+	elif _is_type(place, 51):       # an anvil is worked from its side if there is room
 		for side in [Vector2i(-1, 0), Vector2i(1, 0)]:
 			if cam_tile == place + side or _walkable(place + side):
 				beside = func(t: Vector2i) -> bool: return t.y == place.y and absi(t.x - place.x) == 1
@@ -3506,46 +3684,13 @@ func _on_skill_progress(skill_id: int, duration_ms: int) -> void:
 
 
 func _on_context_walk(tile: Vector2i) -> void:
-	## Right-click walk: move the camera target toward the selected tile.
-	## Simple one-step movement toward the target tile (not pathfinding).
-	var dx: int = sign(tile.x - cam_tile.x)
-	var dy: int = sign(tile.y - cam_tile.y)
-	var dir := Vector2i.ZERO
-	var heading := 0
-	if dx != 0:
-		dir = Vector2i(dx, 0)
-		heading = 2 if dx > 0 else 4
-	elif dy != 0:
-		dir = Vector2i(0, dy)
-		heading = 3 if dy > 0 else 1
-	if dir == Vector2i.ZERO:
-		return
-	if _awaited_move >= 0 or not _walkable(cam_tile + dir):
-		return
-	_try_step(dir, heading)
-	var pc := _chars.get(_player_idx, null) as CharData
-	if pc != null:
-		pc.tile_pos = cam_tile
-		pc.heading  = heading
-		pc.moving   = true
+	_go_and(tile, func() -> void: pass, -1)
 
 
 func _on_context_examine(char_id: int) -> void:
-	## Right-click examine: display character name in chat.
-	var char_name := ""
-	var c := _chars.get(char_id, null) as CharData
-	if c != null:
-		char_name = c.char_name
-	if char_name.is_empty():
-		var npc := _map_npcs.get(char_id, null) as CharData
-		if npc != null:
-			char_name = npc.char_name
-	if char_name.is_empty():
-		char_name = "NPC"
-	if _chat_ui != null and _chat_ui.has_method("add_message"):
-		_chat_ui.add_message("[Examine] " + char_name)
-	else:
-		print("[WorldMap] Examine: " + char_name)
+	var c := _get_char(char_id)
+	if c != null and _chat_ui != null:
+		_chat_ui.add_message("%s. %s" % [_who(char_id), _about(char_id)])
 
 
 func _on_context_trade(char_id: int) -> void:
@@ -3591,7 +3736,7 @@ func _on_net_quest_update(quest_id: int, progress: Dictionary) -> void:
 	var obj_str: String = progress.get("objectives_str", "")
 	if _quest_ui != null:
 		_quest_ui.update_quest(quest_id, progress.get("name", "Quest"), obj_str, false,
-				progress.get("where", ""))
+				progress.get("where", ""), progress)
 
 
 func _on_net_quest_complete(quest_id: int, reward_gold: int, reward_xp: int) -> void:
@@ -3626,14 +3771,9 @@ func _on_ground_item_remove(id: int) -> void:
 	queue_redraw()
 
 
-func _on_net_corpse(x: int, y: int, grh_index: int) -> void:
-	_corpses.append({"grh_index": grh_index, "x": x, "y": y, "timer": CORPSE_DURATION})
+func _on_net_corpse(x: int, y: int, grh_index: int, body: int, head: int) -> void:
+	_corpses.append({"grh_index": grh_index, "body": body, "head": head, "x": x, "y": y, "timer": CORPSE_DURATION})
 	queue_redraw()
-
-
-func _on_context_pickup(item_id: int) -> void:
-	if Network.state == Network.State.CONNECTED:
-		Network.send_pickup(item_id)
 
 
 # ---------------------------------------------------------------------------

@@ -165,6 +165,7 @@ enum MsgType {
 	C_QUEST_ACCEPT  = 0x0072,  # u16 quest_id
 	C_QUEST_TURNIN  = 0x0073,  # u16 quest_id
 	S_QUEST_UPDATE  = 0x0074,  # u16 quest_id, str objectives_str, str name, str where
+	C_QUEST_ABANDON = 0x0077,  # u16 quest_id
 	S_QUEST_COMPLETE = 0x0075, # u16 quest_id, i32 reward_gold, i32 reward_xp
 	S_QUEST_INDICATORS = 0x0076, # u16 count, then count×(i32 npc_instance_id, str indicator)
 
@@ -272,7 +273,7 @@ enum MsgType {
 # Protocol constants
 # ---------------------------------------------------------------------------
 
-const PROTOCOL_VERSION  : int = 6
+const PROTOCOL_VERSION  : int = 7
 const NONCE_SIZE        : int = 16
 const HMAC_SIZE         : int = 16    # Truncated HMAC-SHA256 (128-bit tag)
 const PREAUTH_HDR_SIZE  : int = 4     # u16 type + u16 len

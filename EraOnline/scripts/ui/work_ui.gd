@@ -12,7 +12,7 @@ const SKILL_NAMES: Array = [
 	"Cooking",       # 1
 	"Musicianship",  # 2
 	"Tailoring",     # 3
-	"Carpenting",    # 4
+	"Carpentry",     # 4
 	"Lumberjacking", # 5
 	"Tactics",       # 6
 	"Disguise",      # 7
@@ -64,7 +64,7 @@ var _flash := 0.0
 func _ready() -> void:
 	layer = 11
 	_panel = Panel.new()
-	_panel.size = Vector2(400, 92)
+	_panel.size = Vector2(400, 104)
 	_panel.position = Vector2(440, 470)
 	_panel.add_theme_stylebox_override("panel", UIKit.box(UIKit.BG, UIKit.BORDER, 2, 5))
 	_panel.draw.connect(_draw_panel)

@@ -135,7 +135,8 @@ const (
 	MsgSQuestOffer    uint16 = 0x0071 // see proto comment
 	MsgCQuestAccept   uint16 = 0x0072 // u16 quest_id
 	MsgCQuestTurnin   uint16 = 0x0073 // u16 quest_id
-	MsgSQuestUpdate   uint16 = 0x0074 // u16 quest_id, str objectives_str
+	MsgCQuestAbandon  uint16 = 0x0077 // u16 quest_id
+	MsgSQuestUpdate   uint16 = 0x0074 // see sendQuestUpdate
 	MsgSQuestComplete uint16 = 0x0075 // u16 quest_id, i32 reward_gold, i32 reward_xp
 	MsgSQuestIndicators uint16 = 0x0076 // u16 count, count×(i32 npc_instance_id, str indicator)
 
@@ -238,7 +239,7 @@ const (
 
 // Protocol framing constants.
 const (
-	ProtocolVersion  = 6
+	ProtocolVersion  = 7
 	NonceSize        = 16
 	ChallengeSize    = 16 // Client attestation challenge size
 	HMACSize         = 16   // Truncated HMAC-SHA256 (128-bit tag)

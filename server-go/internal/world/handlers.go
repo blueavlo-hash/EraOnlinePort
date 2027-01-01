@@ -132,7 +132,8 @@ func (w *World) handlePickup(p *Player, payload []byte) {
 	}
 	dx := gi.X - p.X
 	dy := gi.Y - p.Y
-	if dx*dx+dy*dy > 4 {
+	if dx*dx+dy*dy > 8 {
+		w.say(p, "That is too far away.")
 		return
 	}
 
@@ -143,6 +144,13 @@ func (w *World) handlePickup(p *Player, payload []byte) {
 	} else if !w.giveEnchantedItem(p, gi.ObjIndex, gi.Amount, gi.Enchant) {
 		w.say(p, "Inventory full.")
 		return
+	}
+	if obj := w.gameData.GetObject(gi.ObjIndex); obj != nil && obj.ObjType != objTypeCoins {
+		if gi.Amount > 1 {
+			w.say(p, fmt.Sprintf("You pick up %d %s.", gi.Amount, obj.Name))
+		} else {
+			w.say(p, "You pick up "+obj.Name+".")
+		}
 	}
 	w.removeGroundItem(itemID)
 	w.sendInventory(p)

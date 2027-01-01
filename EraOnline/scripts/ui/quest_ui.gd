@@ -1,298 +1,233 @@
 class_name QuestUI
 extends CanvasLayer
-## Era Online - Quest Journal UI
-##
-## Collapsible right-side panel showing active and completed quests.
-## Toggle with Q key (when chat input is not open).
-## Positioned below the minimap at the right edge of the screen.
+## The quest journal (Q) and the short list of quests kept on screen under the
+## minimap, with how far away the next place is.
 
-const PANEL_WIDTH  : int = 210
-const PANEL_HEIGHT : int = 300
-const MARGIN_RIGHT : int = 10
-const MARGIN_TOP   : int = 240   # Below minimap (~200px tall + gap)
+const WIDTH       := 220
+const MARGIN      := 10
+const TOP         := 240   # below the minimap
+const TRACKED     := 3
+const EVERY       := 0.4   # seconds between updates of the distances
 
-var _visible_flag: bool = false
-
-var _panel:        PanelContainer = null
-var _vbox:         VBoxContainer  = null
-var _title_label:  Label          = null
-var _scroll:       ScrollContainer = null
-var _quest_list:   VBoxContainer  = null
-
-## Local cache of quest state sent from server via on_quest_update / on_quest_complete.
-## quest_id(int) → { name, desc, objectives_str, completed, reward_gold, reward_xp }
+## quest id -> {name, objectives_str, where, completed, ready, mark, desc, rewards}
 var _quests: Dictionary = {}
-
-## Short list of the current quests, always on screen while the journal is shut.
+var _untracked: Dictionary = {}      # quest id -> true
 var _tracker: VBoxContainer = null
-const TRACKED := 3
+var _shade: PanelContainer = null    # behind the tracker, so it reads on any ground
+var _journal: Control = null
+var _dist: Dictionary = {}           # quest id -> its Label
+var _wait := 0.0
+var world: WorldMap = null
 
 
 func _ready() -> void:
 	layer = 6
-	# Start hidden
-	_visible_flag = false
-
-	_panel = PanelContainer.new()
-	add_child(_panel)
-	_panel.visible = false
-	_panel.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-
-	var style := StyleBoxFlat.new()
-	style.bg_color         = Color(0.05, 0.05, 0.08, 0.92)
-	style.border_width_top    = 1
-	style.border_width_bottom = 1
-	style.border_width_left   = 1
-	style.border_width_right  = 1
-	style.border_color     = Color(0.55, 0.45, 0.15, 1.0)
-	style.corner_radius_top_left     = 4
-	style.corner_radius_top_right    = 4
-	style.corner_radius_bottom_left  = 4
-	style.corner_radius_bottom_right = 4
-	_panel.add_theme_stylebox_override("panel", style)
-
-	var root_vbox := VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 4)
-	_panel.add_child(root_vbox)
-
-	# Title bar
-	var title_bar := HBoxContainer.new()
-	root_vbox.add_child(title_bar)
-
-	_title_label = Label.new()
-	_title_label.text = "Quest Journal"
-	_title_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_bar.add_child(_title_label)
-
-	var close_btn := Button.new()
-	close_btn.text = "X"
-	close_btn.flat = true
-	close_btn.pressed.connect(_toggle_visible)
-	title_bar.add_child(close_btn)
-
-	# Separator
-	var sep := HSeparator.new()
-	root_vbox.add_child(sep)
-
-	# Scrollable quest list
-	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(PANEL_WIDTH - 12, PANEL_HEIGHT - 60)
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_child(_scroll)
-
-	_quest_list = VBoxContainer.new()
-	_quest_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quest_list.add_theme_constant_override("separation", 6)
-	_scroll.add_child(_quest_list)
-
 	_tracker = VBoxContainer.new()
-	_tracker.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	_tracker.custom_minimum_size = Vector2(WIDTH, 0)
 	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tracker.add_theme_constant_override("separation", 1)
-	add_child(_tracker)
-
+	_shade = PanelContainer.new()
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shade.visible = false
+	var style := UIKit.box(Color(0.05, 0.04, 0.02, 0.62))
+	style.content_margin_top = 4
+	style.content_margin_bottom = 6
+	_shade.add_theme_stylebox_override("panel", style)
+	add_child(_shade)
+	_shade.add_child(_tracker)
 	_reposition()
 	get_viewport().size_changed.connect(_reposition)
 
-	# Wire network signals if available
-	if Engine.has_singleton("Network") or has_node("/root/Network"):
-		var net = get_node_or_null("/root/Network")
-		if net:
-			if net.has_signal("on_quest_complete"):
-				net.on_quest_complete.connect(_on_net_quest_complete)
-
 
 func _reposition() -> void:
-	if _panel == null:
+	_shade.position = Vector2(get_viewport().get_visible_rect().size.x - WIDTH - 16 - MARGIN, TOP)
+
+
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0 or world == null:
 		return
-	var vp_size := get_viewport().get_visible_rect().size
-	_panel.position = Vector2(
-		vp_size.x - PANEL_WIDTH - MARGIN_RIGHT,
-		MARGIN_TOP
-	)
-	_tracker.position = _panel.position
+	_wait = EVERY
+	for id in _dist:
+		(_dist[id] as Label).text = _way(_quests[id]["mark"])
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_Q:
-			# Only toggle if chat is not capturing input
-			var chat_ui = get_node_or_null("/root/WorldMap/_ChatUI") if false else \
-					_find_chat_ui()
-			if chat_ui != null and chat_ui.has_method("is_input_open") \
-					and chat_ui.is_input_open():
-				return
-			_toggle_visible()
-			get_viewport().set_input_as_handled()
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_ESCAPE and is_open():
+		close()
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_Q and world != null and not world._chat_ui.is_input_open() \
+			and not get_viewport().gui_get_focus_owner() is LineEdit:
+		if is_open():
+			close()
+		else:
+			open()
+		get_viewport().set_input_as_handled()
 
 
-func _find_chat_ui() -> Node:
-	# Walk scene tree to find ChatUI (avoids tight coupling)
-	var root := get_tree().get_root()
-	return _find_by_class_name(root, "ChatUI")
+func is_open() -> bool:
+	return _journal != null
 
 
-func _find_by_class_name(node: Node, cname: String) -> Node:
-	if node.get_script() != null:
-		var scr = node.get_script()
-		if scr.has_method("get_global_name"):
-			pass
-		if node.get_class() == cname:
-			return node
-		# Check script class_name via resource path heuristic
-		var path: String = scr.resource_path if scr != null else ""
-		if path.get_file().get_basename().to_lower() == cname.to_lower():
-			return node
-	for child in node.get_children():
-		var found := _find_by_class_name(child, cname)
-		if found != null:
-			return found
-	return null
+func open() -> void:
+	close()
+	layer = 13
+	_journal = Control.new()
+	_journal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_journal)
+	_fill()
 
 
-func _toggle_visible() -> void:
-	_visible_flag = !_visible_flag
-	_panel.visible = _visible_flag
-	_tracker.visible = not _visible_flag
+func close() -> void:
+	if _journal != null:
+		_journal.queue_free()
+		_journal = null
+	layer = 6
 
 
-## Called externally to show/hide the journal.
-func set_journal_visible(v: bool) -> void:
-	_visible_flag = v
-	_panel.visible = v
-	_tracker.visible = not v
-
-
-## Add or update a quest entry. Called when the player accepts or makes progress.
+## Add or change a quest.
 func update_quest(quest_id: int, quest_name: String, objectives_str: String,
-		completed: bool, where: String = "") -> void:
+		completed: bool, where: String = "", more: Dictionary = {}) -> void:
 	_quests[quest_id] = {
-		"where":          where,
-		"name":           quest_name,
-		"objectives_str": objectives_str,
-		"completed":      completed,
+		"where": where, "name": quest_name, "objectives_str": objectives_str, "completed": completed,
+		"ready": more.get("ready", false), "mark": more.get("mark", Vector2i.ZERO),
+		"desc": more.get("desc", ""), "rewards": more.get("rewards", {}),
 	}
-	_rebuild_list()
+	_refresh()
 
 
-## Remove all quest data and rebuild the list.
 func clear_quests() -> void:
 	_quests.clear()
-	_rebuild_list()
+	_refresh()
+
+
+func _refresh() -> void:
+	_rebuild_tracker()
+	if is_open():
+		_fill()
+
+
+func _active() -> Array:
+	return _quests.keys().filter(func(id: int) -> bool: return not _quests[id]["completed"])
+
+
+## The quests kept on screen and on the map: [[name, place], ...]
+func marks() -> Array:
+	var out := []
+	for id in _active():
+		if not _untracked.has(id) and _quests[id]["mark"] != Vector2i.ZERO:
+			out.append([_quests[id]["name"], _quests[id]["mark"]])
+	return out
+
+
+func _way(mark: Vector2i) -> String:
+	if mark == Vector2i.ZERO or world == null:
+		return ""
+	var d := mark - world.cam_tile
+	var far := maxi(absi(d.x), absi(d.y))
+	if far <= 4:
+		return "You are there"
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	return "%d steps %s" % [far, names[posmod(roundi(Vector2(d).angle() / (PI / 4.0)), 8)]]
 
 
 func _rebuild_tracker() -> void:
-	for child in _tracker.get_children():
-		child.queue_free()
-	var shown := 0
-	for qid in _quests:
-		var e: Dictionary = _quests[qid]
-		if e.get("completed", false) or shown >= TRACKED:
-			continue
-		shown += 1
-		_track_line(e.get("name", ""), 12, Color(1.0, 0.85, 0.3))
-		_track_line(e.get("objectives_str", ""), 11, Color(0.95, 0.95, 0.95))
-		_track_line(e.get("where", ""), 10, Color(0.80, 0.80, 0.72))
+	UIKit.clear(_tracker)
+	_dist.clear()
+	var ids := _active().filter(func(id: int) -> bool: return not _untracked.has(id))
+	for id in ids.slice(0, TRACKED):
+		var q: Dictionary = _quests[id]
+		_track_line(q["name"], 13, UIKit.GOLD)
+		_track_line(q["objectives_str"], 12, UIKit.GOOD if q["ready"] else Color(0.95, 0.95, 0.95))
+		_track_line(q["where"], 11, Color(0.80, 0.80, 0.72))
+		if q["mark"] != Vector2i.ZERO:
+			_dist[id] = _track_line(_way(q["mark"]), 11, Color(0.55, 0.80, 1.0))
+	if ids.size() > TRACKED:
+		_track_line("and %d more (Q)" % (ids.size() - TRACKED), 11, UIKit.DIM)
+	_shade.visible = not ids.is_empty()
+	_shade.reset_size.call_deferred()
 
 
-func _track_line(text: String, size: int, col: Color) -> void:
-	if text == "":
-		return
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+func _track_line(text: String, size: int, col: Color) -> Label:
+	var l := UIKit.label(text, size, col)
+	l.visible = text != ""
+	l.custom_minimum_size = Vector2(WIDTH, 0)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
 	_tracker.add_child(l)
+	return l
 
 
-func _rebuild_list() -> void:
-	_rebuild_tracker()
-	# Remove existing children
-	for child in _quest_list.get_children():
-		child.queue_free()
+# ---------------------------------------------------------------------------
+# The journal
+# ---------------------------------------------------------------------------
 
-	# Separate active vs completed
-	var active_ids:    Array = []
-	var completed_ids: Array = []
-	for qid in _quests:
-		var e: Dictionary = _quests[qid] as Dictionary
-		if e.get("completed", false):
-			completed_ids.append(qid)
+func _fill() -> void:
+	UIKit.clear(_journal)
+	var size := Vector2(600, 460)
+	var layer_of := CanvasLayer.new()
+	layer_of.layer = layer
+	_journal.add_child(layer_of)
+	var all := UIKit.window(layer_of, "Quest journal", size, close)
+	var list := UIKit.scroller(all, Vector2(size.x - 30, size.y - 70))
+	list.add_theme_constant_override("separation", 6)
+	var ids := _active()
+	if ids.is_empty():
+		list.add_child(QuestDialogUI._text("You have no quests. Look for people with a yellow ! over their head: the Mayor by the fountain, the cook, the smith, and the guildmasters in their halls.", 14, UIKit.DIM))
+	for id in ids:
+		list.add_child(_card(id))
+	var done := _quests.keys().filter(func(id: int) -> bool: return _quests[id]["completed"])
+	if not done.is_empty():
+		list.add_child(UIKit.label("Finished today", 12, UIKit.DIM))
+		for id in done:
+			list.add_child(UIKit.label("✓  " + str(_quests[id]["name"]), 13, UIKit.GOOD))
+
+
+func _card(id: int) -> PanelContainer:
+	var q: Dictionary = _quests[id]
+	var p := PanelContainer.new()
+	var style := UIKit.box(UIKit.ROW, UIKit.GOOD if q["ready"] else UIKit.BORDER, 1, 4)
+	style.set_content_margin_all(10)
+	p.add_theme_stylebox_override("panel", style)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	p.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.add_child(UIKit.wide(UIKit.label(q["name"], 16, UIKit.GOLD)))
+	head.add_child(UIKit.button("Hide" if not _untracked.has(id) else "Show on screen", func() -> void:
+		if _untracked.has(id):
+			_untracked.erase(id)
 		else:
-			active_ids.append(qid)
-
-	if active_ids.is_empty() and completed_ids.is_empty():
-		var lbl := Label.new()
-		lbl.text = "No active quests."
-		lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.6))
-		_quest_list.add_child(lbl)
-		return
-
-	# Active quests
-	if not active_ids.is_empty():
-		var sec := Label.new()
-		sec.text = "Active"
-		sec.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-		_quest_list.add_child(sec)
-		for qid in active_ids:
-			_quest_list.add_child(_make_quest_entry(_quests[qid] as Dictionary, false))
-
-	# Completed quests
-	if not completed_ids.is_empty():
-		var sep2 := HSeparator.new()
-		_quest_list.add_child(sep2)
-		var sec2 := Label.new()
-		sec2.text = "Completed"
-		sec2.add_theme_color_override("font_color", Color(0.5, 0.85, 0.5))
-		_quest_list.add_child(sec2)
-		for qid in completed_ids:
-			_quest_list.add_child(_make_quest_entry(_quests[qid] as Dictionary, true))
+			_untracked[id] = true
+		_refresh.call_deferred()))
+	var drop := UIKit.button("Give up", Callable(self, "_ignore"))
+	drop.pressed.connect(func() -> void:
+		if drop.text == "Give up":
+			drop.text = "Really?"
+			return
+		Network.send_quest_abandon(id)
+		_quests.erase(id)
+		_refresh.call_deferred())
+	head.add_child(drop)
+	v.add_child(head)
+	if q["desc"] != "":
+		v.add_child(_para(q["desc"], 13, UIKit.TEXT))
+	v.add_child(_para(q["objectives_str"], 14, UIKit.GOOD if q["ready"] else Color.WHITE))
+	var way := _way(q["mark"])
+	v.add_child(_para(q["where"] + ("" if way == "" else "  (%s)" % way), 13, Color(0.62, 0.78, 0.92)))
+	if not (q["rewards"] as Dictionary).is_empty():
+		v.add_child(QuestDialogUI.reward_row(q["rewards"], 24))
+	return p
 
 
-func _make_quest_entry(entry: Dictionary, completed: bool) -> Control:
-	var container := VBoxContainer.new()
-	container.add_theme_constant_override("separation", 2)
-
-	var name_label := Label.new()
-	name_label.text = entry.get("name", "Unknown Quest")
-	name_label.add_theme_font_size_override("font_size", 11)
-	if completed:
-		name_label.add_theme_color_override("font_color", Color(0.5, 0.85, 0.5))
-	else:
-		name_label.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95))
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	container.add_child(name_label)
-
-	var obj_str: String = entry.get("objectives_str", "")
-	if obj_str != "" and not completed:
-		var obj_label := Label.new()
-		obj_label.text = obj_str
-		obj_label.add_theme_font_size_override("font_size", 10)
-		obj_label.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
-		obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		container.add_child(obj_label)
-	elif completed:
-		var done_label := Label.new()
-		done_label.text = "Complete!"
-		done_label.add_theme_font_size_override("font_size", 10)
-		done_label.add_theme_color_override("font_color", Color(0.5, 0.85, 0.5))
-		container.add_child(done_label)
-
-	return container
+func _ignore() -> void:
+	pass
 
 
-# ---------------------------------------------------------------------------
-# Network signal handlers
-# ---------------------------------------------------------------------------
-
-func _on_net_quest_complete(quest_id: int, _reward_gold: int, _reward_xp: int) -> void:
-	if not _quests.has(quest_id):
-		return
-	var entry: Dictionary = _quests[quest_id] as Dictionary
-	update_quest(quest_id, entry.get("name", ""), "", true)
+func _para(s: String, size: int, col: Color) -> Label:
+	var l := UIKit.label(s, size, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l

@@ -14,6 +14,7 @@ const (
 	npcLeashRange  = 25 // tiles from its spawn before an NPC gives up
 	npcGiveUpRange = 14 // a target this far away has got away
 	npcRoamRange   = 8
+	folkRoamRange  = 3   // townsfolk stay near their own door
 	npcRespawn     = 120 // 30 s
 
 	npcTypeGuard   = 57
@@ -251,10 +252,14 @@ func (w *World) tickNPC(npc *NPC, dt float64) {
 
 	// Nothing to fight: walk home, then roam near it.
 	home := dist(npc.X, npc.Y, npc.SpawnX, npc.SpawnY)
-	if npc.WanderTimer--; npc.WanderTimer > 0 && home <= npcRoamRange {
+	reach := npcRoamRange
+	if npc.peaceful() {
+		reach = folkRoamRange
+	}
+	if npc.WanderTimer--; npc.WanderTimer > 0 && home <= reach {
 		return
 	}
-	if home > npcRoamRange || (home > 0 && !roams(npc.Def)) {
+	if home > reach || (home > 0 && !roams(npc.Def)) {
 		w.approach(npc, npc.SpawnX, npc.SpawnY)
 		if npc.HP < npc.MaxHP {
 			npc.HP = imin(npc.MaxHP, npc.HP+imax(1, npc.MaxHP/50))
@@ -262,14 +267,20 @@ func (w *World) tickNPC(npc *NPC, dt float64) {
 		return
 	}
 	npc.WanderTimer = 12 + rand.Intn(40)
+	if npc.peaceful() {
+		npc.WanderTimer *= 3
+	}
 	if roams(npc.Def) {
 		w.stepNPC(npc, wanderDirections[rand.Intn(4)])
+	} else if npc.peaceful() {
+		w.face(npc, npc.X, npc.Y+1) // behind the counter, looking at the door
 	}
 }
 
-// roams: movement 1, 2, 3 and 7 are the wandering kinds in the original data.
+// roams: movement 2, 3 and 7 are the wandering kinds in the original data. Kind 1
+// stands still: shopkeepers, guildmasters, priests.
 func roams(def *gamedata.NPCData) bool {
-	return def.Movement == 1 || def.Movement == 2 || def.Movement == 3 || def.Movement == 7
+	return def.Movement == 2 || def.Movement == 3 || def.Movement == 7
 }
 
 // pickTarget finds the closest player an NPC wants to fight.
@@ -380,6 +391,16 @@ const (
 	objTypeCorpse = 40
 )
 
+// showCorpse leaves a body on the ground: picture grh, or if that is 0 a person
+// with this body and head.
+func (w *World) showCorpse(mapID, x, y, grh, body, head int) {
+	wr := proto.NewWriter(10)
+	for _, v := range []int{x, y, grh, body, head} {
+		wr.WriteI16(int16(v))
+	}
+	w.broadcastNear(mapID, x, y, proto.MsgSCorpse, wr.Bytes())
+}
+
 func (w *World) npcDied(killer *Player, npc *NPC) {
 	w.vacate(npc)
 	npc.Dead = true
@@ -412,11 +433,11 @@ func (w *World) npcDied(killer *Player, npc *NPC) {
 
 	// A corpse is only a picture; anything else listed there is a real drop.
 	if obj := w.gameData.GetObject(npc.Def.DeathObj); obj != nil && obj.ObjType == objTypeCorpse {
-		wr := proto.NewWriter(6)
-		wr.WriteI16(int16(npc.X))
-		wr.WriteI16(int16(npc.Y))
-		wr.WriteI16(int16(obj.GrhIndex))
-		w.broadcastNear(npc.MapID, npc.X, npc.Y, proto.MsgSCorpse, wr.Bytes())
+		grh := obj.GrhIndex
+		if npc.Def.Head > 0 {
+			grh = 0 // a person: drawn lying down as they looked
+		}
+		w.showCorpse(npc.MapID, npc.X, npc.Y, grh, npc.Def.Body, npc.Def.Head)
 	} else if obj != nil {
 		w.dropItem(npc.MapID, npc.X, npc.Y, obj.Index, 1, 0)
 	}

@@ -125,6 +125,8 @@ type Player struct {
 	// Quests.
 	ActiveQuests    map[int]map[int]int // quest_id → {obj_idx → progress}
 	CompletedQuests map[int]bool
+	questMarks      map[int][2]int // quest -> the place last shown for it
+	questMarkWait   int
 
 	// Achievement tracking.
 	AchievementIDs      []int

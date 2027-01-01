@@ -208,12 +208,12 @@ func _build_hud() -> void:
 	_xp_fill.size = Vector2(0, XP_H); _xp_fill.position = Vector2(0, 0)
 	hud.add_child(_xp_fill)
 	_xp_label = Label.new(); _xp_label.text = "XP: 0 / 300"
-	_xp_label.add_theme_font_size_override("font_size", 10)
+	_xp_label.add_theme_font_size_override("font_size", 12)
 	_xp_label.add_theme_color_override("font_color", Color(0.90, 0.80, 1.0, 1.0))
 	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_xp_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_xp_label.add_theme_constant_override("outline_size", 3)
-	_xp_label.size = Vector2(240, 14); _xp_label.position = Vector2(VW - 248, -16)
+	_xp_label.size = Vector2(240, 16); _xp_label.position = Vector2(VW - 248, -20)
 	hud.add_child(_xp_label)
 	var sep := ColorRect.new(); sep.color = Color(C_PANEL_EDGE.r, C_PANEL_EDGE.g, C_PANEL_EDGE.b, 0.40)
 	sep.size = Vector2(VW, 1); sep.position = Vector2(0, XP_H)

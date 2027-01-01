@@ -77,7 +77,7 @@ func _build_window() -> void:
 	# --- Title bar ---
 	var title_bar := _make_hbox(_window, Vector2(0, 0), Vector2(WIN_W, 32))
 	var title_lbl := Label.new()
-	title_lbl.text              = "   CHARACTER"
+	title_lbl.text              = "   Inventory"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_color_override("font_color", C_GOLD)
 	title_bar.add_child(title_lbl)

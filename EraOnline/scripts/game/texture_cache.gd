@@ -39,6 +39,8 @@ func preload_range(from_num: int, to_num: int) -> void:
 		get_texture(i)
 
 
+## Only the pictures built into the game. Old installs still have a folder of
+## early ones beside the program, which used to win over the new.
 func _load(file_num: int) -> Texture2D:
 	# Build all name variants to handle mixed-case filenames in the asset folder:
 	#   grh1.png  Grh1.png  GRH1.PNG  etc.
@@ -46,12 +48,6 @@ func _load(file_num: int) -> Texture2D:
 	for ext in EXTENSIONS:
 		for prefix in prefixes:
 			var file_name := "%s%d.%s" % [prefix, file_num, ext]
-			var external_path := _get_external_graphics_path(file_name)
-			if not external_path.is_empty():
-				var img := Image.load_from_file(external_path)
-				if img != null and not img.is_empty():
-					_apply_color_key(img)
-					return ImageTexture.create_from_image(img)
 			# res:// path — case must match what the Godot project imported
 			var res_path := GRAPHICS_PATH + file_name
 			var tex := load(res_path) as Texture2D
@@ -63,20 +59,6 @@ func _load(file_num: int) -> Texture2D:
 				return tex
 	push_warning("[TextureCache] Not found: grh%d (tried all prefix/ext variants)" % file_num)
 	return null
-
-
-func _get_external_graphics_path(file_name: String) -> String:
-	var exe_dir := OS.get_executable_path().get_base_dir()
-	if exe_dir.is_empty():
-		return ""
-	var candidates := [
-		exe_dir.path_join("assets").path_join("graphics").path_join(file_name),
-		exe_dir.path_join("graphics").path_join(file_name),
-	]
-	for candidate in candidates:
-		if FileAccess.file_exists(candidate):
-			return candidate
-	return ""
 
 
 ## Convert pure-black pixels to fully transparent.

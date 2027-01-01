@@ -359,6 +359,8 @@ func (w *World) handleMsg(msg ClientMsg) {
 		w.handleQuestTalk(p, msg.Payload)
 	case proto.MsgCQuestAccept:
 		w.handleQuestAccept(p, msg.Payload)
+	case proto.MsgCQuestAbandon:
+		w.handleQuestAbandon(p, msg.Payload)
 	case proto.MsgCQuestTurnin:
 		w.handleQuestTurnin(p, msg.Payload)
 	case proto.MsgCWorkHit:
@@ -516,8 +518,8 @@ func (w *World) handleJoin(connID uint64, info *JoinInfo) {
 	if p.Level == 1 {
 		welcomeMsgs := []string{
 			"Welcome to Era Online! You are " + p.CharName + ".",
-			"Move with the arrow keys or WASD. Click a creature to attack it. C shows your character, I your inventory, M the map.",
-			"Start here: right-click the Mayor, the one nearby with a yellow !, and choose Talk.",
+			"Move with the arrow keys or WASD. Click a creature to attack it, F picks things up. C shows your character, I your inventory, M the map.",
+			"Start here: click the Mayor, the one nearby with a yellow !. Right-click anyone to see what you can do.",
 			"Survival: Keep your hunger and thirst above 0 or you will starve. Eat food and drink water you find.",
 			"Tip: Press F1 if you ever get stuck on a tile.",
 			"Your quests are listed under the small map. Good luck!",
@@ -613,6 +615,7 @@ func (w *World) tick(timeIncPerTick float64) {
 			}
 		}
 		w.tickTimers(p)
+		w.tickQuestMarks(p)
 		w.tickPlayerEffects(p, deltaSec)
 		w.tickVitals(p)
 		if runRegen {
@@ -708,6 +711,11 @@ func (w *World) playerDied(p *Player, killerName string) {
 		}
 	}
 
+	body := p.BodyIndex
+	if p.wornBody > 0 {
+		body = p.wornBody
+	}
+	w.showCorpse(p.MapID, p.X, p.Y, 0, body, p.HeadIndex)
 	w.dropItem(p.MapID, p.X, p.Y, goldObjIndex, p.Gold, 0)
 	p.Gold = 0
 	var loose []int

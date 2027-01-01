@@ -152,6 +152,33 @@ def stones(n, g, gap, contrast):
     return recolour(h, g, contrast, 0, noise(30) * .03)
 
 
+def setts(rows, wide=(9, 17), tint=(132, 128, 121), spread=.10, joint=(70, 62, 50), bend=3.2):
+    """A laid street: worn stones of uneven width in rows that wander a little."""
+    wy, wx = noise(24) * bend + noise(5) * .5, noise(18) * bend * .8 + noise(4) * .5
+    y, x = (YY + wy) % N, (XX + wx) % N
+    t = N / rows; row = (y / t).astype(int) % rows; dy = y - row * t
+    dx, w, col = np.zeros((N, N)), np.zeros((N, N)), np.zeros((N, N), int); n = 0
+    for r in range(rows):
+        cut = [0.0]
+        while cut[-1] < N: cut.append(cut[-1] + R.uniform(*wide))
+        cut = np.array(cut) * N / cut[-1]; off = R.uniform(0, N)
+        m = row == r; q = (x[m] + off) % N; k = np.clip(np.searchsorted(cut, q, 'right') - 1, 0, len(cut) - 2)
+        dx[m], w[m], col[m] = q - cut[k], cut[k + 1] - cut[k], k + n; n += len(cut)
+    c = 3.4                                                                        # how round the corners are
+    ax, ay = np.abs(dx - w / 2) - (w / 2 - c), np.abs(dy - t / 2) - (t / 2 - c)
+    edge = c - np.hypot(np.maximum(ax, 0), np.maximum(ay, 0)) - np.minimum(np.maximum(ax, ay), 0) + noise(1.3) * .22
+    dome = gaussian_filter(np.clip((edge - .6) / 3.2, 0, 1) ** .6, .6, mode='wrap')
+    lit = light(dome, 1.0); lit = lit / lit.std()
+    tone = 1 + np.clip(R.normal(0, spread, n), -.2, .2)[col] + noise(30) * .03
+    warm = np.clip(R.normal(0, 1, n), -1.5, 1.5)[col][..., None] * np.array([.022, .004, -.024])     # some stones browner, some bluer
+    a = np.array(tint, float) * (tone[..., None] + warm) * (.84 + .17 * dome + lit * .075 + noise(.8) * .03 + noise(2.5) * .025)[..., None]
+    j = np.array(joint, float) * (1 + noise(.8) * .10)[..., None]
+    damp = noise(11) + noise(1.2) * .3 > 1.55
+    j[damp] = (np.array([66, 80, 42.]) * (1 + noise(.7) * .14)[..., None])[damp]                    # a little moss where it is damp
+    a[edge < .8] = j[edge < .8]
+    return np.clip(a, 9, 255)
+
+
 def rock():
     a, b, i = cells(1100, pts=even(1100, steps=3))
     edge = (b - a) / 2 + noise(2.2) * .5
@@ -320,7 +347,7 @@ def shape(g, lower, upper, wet):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     save('grass', grass()); save('snow', snow(), 48); save('sand', sand()); save('dirt', dirt(55, .85, 900))
-    save('clay', dirt(8, 1.2, 420)); save('cobble', stones(2000, 56, .6, .85)); save('rock', rock())
+    save('clay', dirt(8, 1.2, 420)); save('cobble', setts(46), 96); save('rock', rock())
     save('water', water(), 96)
     save('lava', water(deep=(84, 6, 2), mid=(146, 22, 4), top=(236, 110, 22), spark=(255, 226, 120)), 96)
     for g, (name, paint) in INDOOR.items():

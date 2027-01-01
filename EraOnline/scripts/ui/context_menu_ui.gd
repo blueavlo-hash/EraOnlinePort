@@ -1,140 +1,90 @@
 class_name ContextMenuUI
-extends Node
-## Era Online - Right-Click Context Menu
-## Shows context-sensitive actions when the player right-clicks a world tile.
+extends CanvasLayer
+## The menu on a right click. The world says what is in it: a title, a line under
+## it, and groups of entries {text, do, tone}. The first entry is what a left
+## click would do.
 
-signal skill_requested(skill_id: int, tile: Vector2i)
-signal examine_requested(char_id: int)
-signal walk_requested(tile: Vector2i)
-signal pickup_requested(item_id: int)
-signal spell_cast_requested(spell_id: int, target_id: int)
-signal trade_requested(char_id: int)
-signal talk_requested(char_id: int)
-signal duel_requested(char_id: int)
-signal carry_requested(char_id: int)
-signal pickpocket_requested(char_id: int)
-signal marry_requested(char_id: int)
+const WIDTH := 210.0
 
-var _popup: PopupMenu = null
-## Maps popup item index → action dictionary
-var _item_actions: Dictionary = {}
+var _panel: PanelContainer = null
+var _list: VBoxContainer = null
 
 
 func _ready() -> void:
-	_popup = PopupMenu.new()
-	add_child(_popup)
-	_popup.id_pressed.connect(_on_id_pressed)
+	layer = 12
+	visible = false
+	var catcher := Control.new()
+	catcher.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(catcher)
+	catcher.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			visible = false)
+	_panel = PanelContainer.new()
+	var style := UIKit.box(UIKit.BG, UIKit.BORDER, 2, 5)
+	style.set_content_margin_all(6)
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 6
+	_panel.add_theme_stylebox_override("panel", style)
+	add_child(_panel)
+	_list = VBoxContainer.new()
+	_list.custom_minimum_size = Vector2(WIDTH, 0)
+	_list.add_theme_constant_override("separation", 0)
+	_panel.add_child(_list)
 
 
-func show_menu(screen_pos: Vector2, context: Dictionary) -> void:
-	_popup.clear()
-	_item_actions.clear()
-
-	var tile: Vector2i = context.get("tile", Vector2i.ZERO)
-	var npc_ids: Array = context.get("npc_ids", [])
-	var ground_item: Dictionary = context.get("ground_item", {})
-
-	var idx := 0
-
-	# Spell casting on nearby NPCs (SINGLE_ENEMY / SINGLE_ALLY spells)
-	var target_spells: Array = context.get("target_spells", [])
-	for char_id in npc_ids:
-		var char_name: String = context.get("npc_names", {}).get(char_id, "NPC")
-		for sp_entry in target_spells:
-			_popup.add_item("Cast %s on %s" % [sp_entry["name"], char_name], idx)
-			_item_actions[idx] = {"action": "cast_spell", "spell_id": sp_entry["id"], "target_id": char_id}
-			idx += 1
-
-	# Examine nearby characters
-	for char_id in npc_ids:
-		var char_name: String = context.get("npc_names", {}).get(char_id, "NPC")
-		_popup.add_item("Examine " + char_name, idx)
-		_item_actions[idx] = {"action": "examine", "char_id": char_id}
-		idx += 1
-
-	# Talk to server NPCs (quest / dialogue)
-	for char_id in npc_ids:
-		if char_id < 10001:
-			continue  # Only server NPCs can be talked to
-		var npc_talk_name: String = context.get("npc_names", {}).get(char_id, "NPC")
-		_popup.add_item("Talk to " + npc_talk_name, idx)
-		_item_actions[idx] = {"action": "talk", "char_id": char_id}
-		idx += 1
-
-	# Trade with nearby players (player IDs < 10001, not self)
-	var local_id: int = context.get("local_char_id", -1)
-	for char_id in npc_ids:
-		if char_id >= 10001 or char_id == local_id:
+func show_menu(at: Vector2, title: String, under: String, groups: Array) -> void:
+	UIKit.clear(_list)
+	_list.add_child(_pad(UIKit.label(title, 15, UIKit.GOLD)))
+	if under != "":
+		_list.add_child(_pad(UIKit.label(under, 11, UIKit.DIM)))
+	var first := true
+	for g: Dictionary in groups:
+		if (g["items"] as Array).is_empty():
 			continue
-		var char_name: String = context.get("npc_names", {}).get(char_id, "Player")
-		_popup.add_item("Trade with " + char_name, idx)
-		_item_actions[idx] = {"action": "trade", "char_id": char_id}
-		idx += 1
-
-	# Social actions for nearby players (not self, not NPCs)
-	for char_id in npc_ids:
-		if char_id >= 10001 or char_id == local_id:
-			continue
-		var char_name: String = context.get("npc_names", {}).get(char_id, "Player")
-		_popup.add_item("Duel " + char_name, idx)
-		_item_actions[idx] = {"action": "duel", "char_id": char_id}
-		idx += 1
-		_popup.add_item("Carry " + char_name, idx)
-		_item_actions[idx] = {"action": "carry", "char_id": char_id}
-		idx += 1
-		_popup.add_item("Pickpocket " + char_name, idx)
-		_item_actions[idx] = {"action": "pickpocket", "char_id": char_id}
-		idx += 1
-		_popup.add_item("Propose to " + char_name, idx)
-		_item_actions[idx] = {"action": "marry", "char_id": char_id}
-		idx += 1
-
-	# Pick up ground item
-	if not ground_item.is_empty():
-		var item_name: String = ground_item.get("name", "Item")
-		_popup.add_item("Pick Up " + item_name, idx)
-		_item_actions[idx] = {"action": "pickup", "tile": tile, "item_id": ground_item.get("id", -1)}
-		idx += 1
-
-	# Skills that make sense here: [{label, skill_id, arg}]
-	for entry in context.get("skills", []):
-		_popup.add_item(entry["label"], idx)
-		_item_actions[idx] = {"action": "skill", "skill_id": entry["skill_id"], "tile": entry["arg"]}
-		idx += 1
-
-	# Walk Here (always last)
-	_popup.add_separator()
-	_popup.add_item("Walk Here", idx)
-	_item_actions[idx] = {"action": "walk", "tile": tile}
-
-	_popup.popup(Rect2i(int(screen_pos.x), int(screen_pos.y), 0, 0))
+		var line := HSeparator.new()
+		line.add_theme_constant_override("separation", 7)
+		_list.add_child(line)
+		if g["title"] != "":
+			_list.add_child(_pad(UIKit.label(g["title"], 10, UIKit.DIM)))
+		for it: Dictionary in g["items"]:
+			_list.add_child(_entry(it, first))
+			first = false
+	visible = true
+	_panel.reset_size()
+	var size := _panel.get_combined_minimum_size()
+	var room := get_viewport().get_visible_rect().size
+	_panel.position = at.clamp(Vector2(4, 4), (room - size - Vector2(4, 4)).max(Vector2(4, 4)))
 
 
-func _on_id_pressed(id: int) -> void:
-	if not _item_actions.has(id):
-		return
-	var action: Dictionary = _item_actions[id]
-	match action.get("action", ""):
-		"examine":
-			examine_requested.emit(action["char_id"])
-		"skill":
-			var tile: Vector2i = action["tile"]
-			skill_requested.emit(action["skill_id"], tile)
-		"walk":
-			walk_requested.emit(action["tile"])
-		"pickup":
-			pickup_requested.emit(action["item_id"])
-		"cast_spell":
-			spell_cast_requested.emit(action["spell_id"], action["target_id"])
-		"trade":
-			trade_requested.emit(action["char_id"])
-		"talk":
-			talk_requested.emit(action["char_id"])
-		"duel":
-			duel_requested.emit(action["char_id"])
-		"carry":
-			carry_requested.emit(action["char_id"])
-		"pickpocket":
-			pickpocket_requested.emit(action["char_id"])
-		"marry":
-			marry_requested.emit(action["char_id"])
+func _pad(l: Label) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 8)
+	m.add_child(l)
+	return m
+
+
+func _entry(it: Dictionary, main: bool) -> Button:
+	var b := Button.new()
+	b.text = it["text"]
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 25)
+	b.clip_text = true
+	b.add_theme_font_size_override("font_size", 13)
+	var col: Color = {"bad": UIKit.BAD, "good": UIKit.GOOD}.get(it.get("tone", ""), UIKit.GOLD if main else UIKit.TEXT)
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_hover_color", col.lightened(0.3))
+	b.add_theme_stylebox_override("normal", UIKit.box(Color(0, 0, 0, 0)))
+	b.add_theme_stylebox_override("hover", UIKit.box(Color(0.30, 0.22, 0.08, 0.9)))
+	b.add_theme_stylebox_override("pressed", UIKit.box(Color(0.20, 0.15, 0.05, 0.9)))
+	b.pressed.connect(func() -> void:
+		visible = false
+		(it["do"] as Callable).call())
+	return b
+
+
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventKey and event.pressed:
+		visible = false
+		if event.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
