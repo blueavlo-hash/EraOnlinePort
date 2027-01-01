@@ -1,6 +1,11 @@
 [
     {
         "date": "DEC 2026",
+        "title": "v0.5.39-alpha — Houses, Furniture and People",
+        "body": "House floors, walls and furniture have been redrawn, along with huts, barns, palisades and market stalls. Characters, creatures and items have new shading and softer colours. Each class now starts in its own outfit."
+    },
+    {
+        "date": "DEC 2026",
         "title": "v0.5.38-alpha — A Better Looking World",
         "body": "Grass, dirt roads, sand, snow, stone and water have all been redrawn, and the water moves. New players now start next to the Mayor with a first set of quests and a beginner field outside the west gate. Classes are better balanced and the first levels go faster."
     },
