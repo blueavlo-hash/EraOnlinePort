@@ -62,7 +62,8 @@ func (db *DB) migrate() error {
 const SkillCount = 30
 
 // allowNewSkills rebuilds the skills table of older databases, which refused any
-// skill above 28.
+// skill above 28. Foreign keys are off meanwhile: old databases hold rows of
+// characters deleted long ago, which would stop the copy. They are kept as is.
 func (db *DB) allowNewSkills() error {
 	var def string
 	if err := db.sql.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='skills'`).Scan(&def); err != nil {
@@ -71,7 +72,17 @@ func (db *DB) allowNewSkills() error {
 	if !strings.Contains(def, "AND 28") {
 		return nil
 	}
-	tx, err := db.sql.Begin()
+	ctx := context.Background()
+	conn, err := db.sql.Conn(ctx) // the setting belongs to one connection
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+		return err
+	}
+	defer conn.ExecContext(ctx, `PRAGMA foreign_keys = ON`)
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}

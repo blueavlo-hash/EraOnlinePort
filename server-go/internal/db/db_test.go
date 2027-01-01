@@ -81,6 +81,9 @@ func TestOldSkillsTable(t *testing.T) {
 			skill_id INTEGER NOT NULL CHECK (skill_id BETWEEN 1 AND 28), level INTEGER NOT NULL DEFAULT 0,
 			xp INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (character_id, skill_id))`,
 		`INSERT INTO skills SELECT id, 21, 77, 5 FROM characters`,
+		`PRAGMA foreign_keys = OFF`,
+		`INSERT INTO skills VALUES(999, 3, 9, 1)`, // a character deleted long ago
+		`PRAGMA foreign_keys = ON`,
 	} {
 		if _, err = d.sql.Exec(q); err != nil {
 			t.Fatal(err)
@@ -101,6 +104,12 @@ func TestOldSkillsTable(t *testing.T) {
 		}
 		if c, _ = d.LoadChar(ctx, acc.ID, "Old"); c.Skills[29] == nil || c.Skills[29].Level != 12 {
 			t.Fatal("new skill not saved")
+		}
+		var left, on int
+		d.sql.QueryRow(`SELECT count(*) FROM skills WHERE character_id = 999`).Scan(&left)
+		d.sql.QueryRow(`PRAGMA foreign_keys`).Scan(&on)
+		if left != 1 || on != 1 {
+			t.Fatalf("leftover rows %d, foreign keys %d", left, on)
 		}
 		d.Close()
 	}
