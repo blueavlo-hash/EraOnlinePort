@@ -4,14 +4,15 @@ import "github.com/blueavlo-hash/eraonline-server/internal/proto"
 
 // Effect IDs, as numbered in the client's HUD (hud_ui.gd FX_NAMES).
 const (
-	FXBleed  = 1 // damage every 2 seconds
-	FXStun   = 2 // no moving, attacking or casting
-	FXRoot   = 3 // no moving
-	FXMDrain = 4 // shown briefly when mana is stolen
-	FXDrunk  = 5 // stumbling and garbled chat
-	FXPoison = 6 // 1 damage every 3 seconds
-	FXMortal = 7 // healing halved
-	FXFed    = 9 // a proper meal: heals faster and hits a little harder (8 is the hidden icon)
+	FXBleed  = 1  // damage every 2 seconds
+	FXStun   = 2  // no moving, attacking or casting
+	FXRoot   = 3  // no moving
+	FXMDrain = 4  // shown briefly when mana is stolen
+	FXDrunk  = 5  // stumbling and garbled chat
+	FXPoison = 6  // 1 damage every 3 seconds
+	FXMortal = 7  // healing halved
+	FXFed    = 9  // a proper meal: heals faster and hits a little harder (8 is the hidden icon)
+	FXElixir = 10 // Player.elixirKind says which
 )
 
 // StatusEffect is an active effect on a player or NPC.
@@ -107,6 +108,10 @@ func (w *World) effectEnded(p *Player, id int) {
 	w.toSeers(p.InstanceID, proto.MsgSStatusRemoved, wr.Bytes())
 	if id == FXPoison {
 		w.say(p, "You no longer feel poisoned.")
+	}
+	if id == FXElixir {
+		p.elixirKind, p.elixirPower = "", 0
+		w.say(p, "The elixir wears off.")
 	}
 	if id == FXFed {
 		p.fed = 0

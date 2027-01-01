@@ -55,7 +55,7 @@ type CharData struct {
 	Thirst     int
 
 	Inventory [20]*InventorySlot
-	Skills    [29]*SkillSlot // index 0 unused; skills are 1-28
+	Skills    [SkillCount + 1]*SkillSlot // index 0 unused
 	Spells    []int
 	Abilities []int
 
@@ -377,7 +377,7 @@ func (db *DB) loadSkills(ctx context.Context, c *CharData) error {
 		if err := rows.Scan(&s.SkillID, &s.Level, &s.XP); err != nil {
 			return err
 		}
-		if s.SkillID >= 1 && s.SkillID <= 28 {
+		if s.SkillID >= 1 && s.SkillID <= SkillCount {
 			c.Skills[s.SkillID] = &s
 		}
 	}

@@ -35,6 +35,10 @@ const (
 	objTypeAnvil      = 51
 	objTypeStove      = 52
 	objTypeMeals      = 53 // recipe, never an item
+	objTypeHerb       = 57
+	objTypeMortar     = 59
+	objTypePotion     = 60
+	objTypeFormula    = 61 // an alchemist's drawing
 	objTypeGem        = 55
 )
 

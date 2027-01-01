@@ -15,7 +15,7 @@ signal hotbar_changed()
 signal unified_hotbar_changed()
 
 const MAX_SLOTS := 20
-const SKILL_COUNT := 28
+const SKILL_COUNT := 30
 
 var hunger: int = 80
 var thirst: int = 80
@@ -24,7 +24,7 @@ var thirst: int = 80
 ##   {obj_index:int, amount:int, equipped:bool}
 var inventory: Array = []
 
-## Skills: 28 values (0-indexed), but exposed 1-indexed via get_skill/set_skill.
+## Skills: 30 values (0-indexed), but exposed 1-indexed via get_skill/set_skill.
 var skills:          Array[int] = []
 var skill_xp:        Array[int] = []   # XP within current level, 0-indexed
 var skill_xp_needed: Array[int] = []   # XP needed for next level, 0-indexed
@@ -151,7 +151,7 @@ func _on_net_hotbar(slots: Array) -> void:
 # Skills
 # ---------------------------------------------------------------------------
 
-## Return skill value for a 1-based slot (1-28). Returns 0 for invalid slots.
+## Return skill value for a 1-based slot (1-30). Returns 0 for invalid slots.
 func get_skill(slot_1based: int) -> int:
 	if slot_1based < 1 or slot_1based > SKILL_COUNT:
 		return 0

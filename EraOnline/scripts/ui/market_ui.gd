@@ -5,7 +5,7 @@ extends CanvasLayer
 
 enum { BUY, WANTED, SELL, MINE, BOX }
 const TABS := ["For sale", "Wanted", "Sell", "My listings", "Collect"]
-const GROUPS := ["Everything", "Weapons", "Armour", "Materials", "Food", "Tools and the rest"]
+const GROUPS := ["Everything", "Weapons", "Armour", "Materials", "Food and potions", "Tools and the rest"]
 const SORTS := ["Cheapest first", "Ending soonest", "Newest first"]
 const HOURS := [[12, "12 hours"], [24, "1 day"], [48, "2 days"], [72, "3 days"]]
 
@@ -396,8 +396,9 @@ func _show_ask() -> void:
 		_find("")
 		return
 	_item_head(_want, 0)
-	var amount := UIKit.number(10, 1, 60000)
-	var price := UIKit.number(maxi(1, int(GameData.get_object(_want).get("value", 1))), 1, 1000000000, 130)
+	var worth := maxi(1, int(GameData.get_object(_want).get("value", 1)))
+	var amount := UIKit.number(clampi(int(PlayerState.stats.get("gold", 0)) / worth, 1, 10), 1, 60000)
+	var price := UIKit.number(worth, 1, 1000000000, 130)
 	_line("How many", amount)
 	_line("", price, UIKit.label("gold for each", 13))
 	var total := UIKit.label("", 13)
@@ -427,7 +428,7 @@ func _find(text: String) -> void:
 		var o: Dictionary = GameData.objects[k]
 		var name_ := str(o.get("name", ""))
 		if int(o.get("pickable", 0)) == 0 or int(o.get("obj_type", 0)) == 41 or name_.begins_with("(") \
-				or (text != "" and not name_.to_lower().contains(text.to_lower())) or (text == "" and int(o.get("obj_type", 0)) not in [32, 20, 29, 30, 31, 35, 54, 55, 56]):
+				or (text != "" and not name_.to_lower().contains(text.to_lower())) or (text == "" and int(o.get("obj_type", 0)) not in [32, 20, 29, 30, 31, 35, 54, 55, 56, 57, 60]):
 			continue
 		var f := _framed()
 		f[1].add_child(UIKit.icon(int(k), 26))
@@ -437,7 +438,7 @@ func _find(text: String) -> void:
 			_show_ask()))
 		_list.add_child(f[0])
 		n += 1
-		if n >= 40:
+		if n >= 120:
 			break
 
 

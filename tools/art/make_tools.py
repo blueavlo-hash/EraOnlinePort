@@ -53,7 +53,18 @@ def needle(m, t):
         t(a, c, .4, .4, r)
 
 
-TOOL = {13: pick, 14: hammer, 15: skewer, 16: rod, 17: saw, 18: needle}
+def sickle(m, t):
+    t((-4, 0, 0), (4, 0, 0), 1.1, 1.0, m.mat(WOODC)); b = m.mat((196, 202, 212), kind='metal')
+    q = [(4 + 6.2 * (1 - cos(v)), 0, 7 * sin(v)) for v in np.linspace(0, 2.5, 12)]
+    for k, (a, c) in enumerate(zip(q, q[1:])):
+        t(a, c, 1.25 - k * .08, 1.17 - k * .08, b)
+
+
+def pestle(m, t):
+    k = m.mat((186, 182, 174)); t((-4, 0, 0), (6, 0, 0), .9, 1.1, k); t((6, 0, 0), (9, 0, 0), 1.9, 2.1, k)
+
+
+TOOL = {13: pick, 14: hammer, 15: skewer, 16: rod, 17: saw, 18: needle, 19: sickle, 20: pestle}
 
 
 # ---- item pictures: x to the right, z up, 32x32 around the middle -----------
@@ -147,6 +158,112 @@ def icon_pick(m, t):
     r = lambda p: (p[0] * .72 - p[2] * .72 - 4, p[1], p[0] * .72 + p[2] * .72 - 4); pick(m, lambda a, c, ra, rb, k: t(r(a), r(c), ra * 1.15, rb * 1.15, k))
 
 
+# ---- herbs, as picked (tied, lying) and as they grow -------------------------
+
+def leaf(m, a, b, w, c):
+    a, b = np.array(a, float), np.array(b, float)
+    for v in np.linspace(0, 1, 8):
+        m.ball(tuple(a + (b - a) * v), w * (.35 + sin(pi * min(1, v * 1.02)) * .8), c)
+
+
+def herb(kind, grown):
+    """One of the seven. Grown plants stand on the ground and are a little larger."""
+    def f(m, t):
+        g = np.random.default_rng(kind + 20); s = 1.0 if grown else .8; z0 = -12 if grown else -9
+        st = m.mat(((92, 132, 58), (126, 150, 132), (120, 146, 74), (96, 130, 50), (110, 150, 160), (70, 74, 60), (110, 56, 46))[kind])
+        if kind == 0:                                               # sage: leafy, with small purple spikes
+            l = m.mat((112, 158, 92)); fl = m.mat((154, 104, 202))
+            for q in np.linspace(-1, 1, 7):
+                e = (11 * q * s, -2 - abs(q) * 3, z0 + (17 - 7 * abs(q)) * s); t((0, 0, z0), e, .8, .6, st); leaf(m, (e[0] * .45, -3, z0 + 5 * s), (e[0] * .9 + 2 * q, -5, z0 + 9 * s), 1.7, l)
+                for v in range(4):
+                    m.ball((e[0], e[1] - 1, e[2] - v * 1.5), 1.35 - v * .05, fl)
+        elif kind == 1:                                             # silverleaf: broad pale leaves
+            l, d = m.mat((204, 218, 222), kind='metal'), m.mat((158, 182, 184))
+            for k, q in enumerate(np.linspace(-1.2, 1.2, 7)):
+                leaf(m, (0, -k % 2, z0 + 1), (13 * sin(q) * s, -4 - k % 2, z0 + (5 + 15 * cos(q)) * s), 2.5, l if k % 2 == 0 else d)
+        elif kind == 2:                                             # reedroot: reeds with brown heads
+            h = m.mat((124, 74, 38))
+            for q in (-.42, -.2, 0, .18, .4):
+                e = (21 * sin(q) * s, 0, z0 + 21 * cos(q) * s); t((q * 5, 0, z0), e, .8, .5, st); t((e[0] * .78, -1, z0 + (e[2] - z0) * .74), (e[0] * .96, -1, z0 + (e[2] - z0) * .95), 1.7, 1.5, h)
+            for q in (-.8, .75):
+                leaf(m, (0, -2, z0), (14 * sin(q) * s, -3, z0 + 13 * cos(q) * s), 1.1, st)
+        elif kind == 3:                                             # sunpetal: one big golden flower
+            p, c = m.mat((250, 190, 44)), m.mat((140, 78, 30)); z = z0 + 15 * s; t((0, 0, z0), (0, 0, z), 1.1, .9, st)
+            leaf(m, (0, -1, z0 + 2), (-8 * s, -3, z0 + 7 * s), 1.7, st); leaf(m, (0, -1, z0 + 3), (8 * s, -3, z0 + 8 * s), 1.7, st)
+            for q in np.linspace(0, 2 * pi, 12)[:-1]:
+                leaf(m, (2 * cos(q), -3, z + 2 * sin(q)), (7.6 * cos(q) * s, -4, z + 7.6 * sin(q) * s), 1.5, p)
+            m.ball((0, -5, z), 2.9 * s, c)
+        elif kind == 4:                                             # frostcap: ice-blue mushrooms
+            w, c = m.mat((226, 234, 240)), m.mat((116, 182, 232), kind='metal')
+            for x, h, r in ((-5.5, 8, 4.2), (4.5, 12, 5.4), (9.5, 5, 2.8), (-1, 4.5, 2.6)):
+                x *= s; top = z0 + h * s; t((x, 0, z0), (x, 0, top), 1.5 * s, 1.2 * s, w)
+                for v in np.linspace(0, 1, 6):
+                    t((x - r * s * (1 - v * v), -2, top + v * 3 * s), (x + r * s * (1 - v * v), -2, top + v * 3 * s), 1.3, 1.3, c)
+                m.ball((x - r * .3, -5, top + 2.4 * s), .8, w)
+        elif kind == 5:                                             # nightshade: dark leaves, black-violet berries
+            l, b = m.mat((58, 84, 62)), m.mat((84, 36, 120), kind='metal')
+            for q in np.linspace(-1.25, 1.25, 7):
+                leaf(m, (0, 0, z0 + 1), (13 * sin(q) * s, -2, z0 + (4 + 13 * cos(q)) * s), 2.2, l)
+            for x, z in ((-7, 9), (-3.6, 13), (1, 10), (5, 13.5), (8, 8), (-1, 5.5), (4.4, 6.4)):
+                m.ball((x * s, -6, z0 + z * s), 2.0, b)
+        else:                                                       # dragonroot: twisted, red, glowing tips
+            r, e = m.mat((146, 44, 34), (88, 24, 22)), m.mat((255, 168, 60), glow=True)
+            for k, q in enumerate((-.95, -.5, -.1, .35, .85)):
+                p = [((v * 15 * sin(q) + 1.8 * sin(v * 7 + k)) * s, -k % 3, z0 + v * (15 + 5 * cos(q * 2)) * s) for v in np.linspace(0, 1, 12)]
+                m.tube(p, [1.9 - 1.3 * v for v in np.linspace(0, 1, 12)], r); m.ball(p[-1], 1.25, e)
+        if not grown:
+            tie = m.mat((196, 160, 98)); t((-3, -6, z0 + 3), (3, -6, z0 + 3), 1.3, 1.3, tie)
+    return f
+
+
+def vial(m, t):
+    g = m.mat((188, 214, 220), (120, 150, 160), kind='metal'); t((0, 0, -8), (0, 0, 4), 3.6, 3.6, g); t((0, 0, 4), (0, 0, 7), 2, 2, g); t((0, 0, 7), (0, 0, 7.6), 2.9, 2.9, g); t((0, 0, 8.6), (0, 0, 10.6), 1.7, 1.9, m.mat((150, 104, 62))); m.ball((-1.6, -4, 0), .9, m.mat((250, 252, 255), glow=True))
+
+
+def mortar(m, t):
+    k, d = m.mat((170, 166, 158)), m.mat((92, 88, 82))
+    for v in np.linspace(0, 1, 9):
+        r = 4.6 + 4.6 * v ** .6
+        for q in np.linspace(0, 2 * pi, 40):
+            m.ball((r * cos(q), -r * .55 * sin(q), -8 + 11 * v), 1.5, k)
+    for q in np.linspace(0, 2 * pi, 30):
+        for r in (2, 5, 7):
+            m.ball((r * cos(q), -r * .55 * sin(q), 1.6), 1.3, d)
+    t((1, -2, 2), (9, -2, 12), 1.5, 1.2, m.mat((202, 198, 190))); leaf(m, (-5, -4, 3), (-1, -5, 5), 1.4, m.mat((112, 158, 92)))
+
+
+def fat(m, t):
+    c, p = m.mat((246, 236, 206)), m.mat((150, 98, 54))
+    for z in np.linspace(-8, 0, 7):
+        for q in np.linspace(0, 2 * pi, 36):
+            m.ball((8 * cos(q), -3.6 * sin(q), z), 1.4, p)
+    for r in (1, 4, 6.4):
+        for q in np.linspace(0, 2 * pi, 26):
+            m.ball((r * cos(q), -r * .45 * sin(q), 1.2 + (6.4 - r) * .45), 2, c)
+
+
+def flask(c, size=1.0, star=False):
+    """A potion: the better it is, the bigger the flask; elixirs have a tall neck and a gold stopper."""
+    def f(m, t):
+        g = m.mat((206, 220, 226), (140, 160, 170), kind='metal'); k = m.mat(c, tuple(int(v * .55) for v in c), kind='metal'); z = -9 + 6 * size
+        if star:
+            for v in np.linspace(0, 1, 12):
+                t((-6.4 * (1 - v) - 1.6, 0, -8.5 + 11 * v), (6.4 * (1 - v) + 1.6, 0, -8.5 + 11 * v), 1.5, 1.5, k)
+            n, top = 3, 9
+        else:
+            m.ball((0, 0, z), 6.4 * size, k); n, top = z + 5 * size, z + 9.5 * size
+        t((0, 0, n), (0, 0, top - 1.4), 2, 2, g); t((0, 0, top - 1.4), (0, 0, top - .8), 2.9, 2.9, g)
+        if star:
+            m.ball((0, 0, top + 1.6), 2.3, m.mat((240, 196, 80), kind='metal'))
+        else:
+            t((0, 0, top), (0, 0, top + 1.8), 1.8, 2, m.mat((150, 104, 62)))
+        m.ball((-2.4 * size, -6.4 * size, (z if not star else -5) + 2.4 * size), 1.25, m.mat((255, 250, 240), glow=True))
+    return f
+
+
+POTION = [flask(c, s, e) for c, s, e in (((216, 48, 56), .74, 0), ((216, 40, 50), .95, 0), ((232, 32, 44), 1.14, 0), ((56, 108, 224), .84, 0), ((60, 92, 240), 1.12, 0), ((238, 190, 56), .84, 0), ((236, 236, 226), .84, 0),
+          ((126, 176, 52), .74, 0), ((84, 160, 40), .95, 0), ((60, 116, 30), 1.14, 0), ((236, 112, 34), 1, 1), ((136, 140, 152), 1, 1), ((96, 206, 226), 1, 1), ((76, 190, 92), 1, 1), ((206, 36, 92), 1, 1))]
+ICON2 = [herb(k, False) for k in range(7)] + [vial, mortar, fat] + POTION + [herb(k, True) for k in range(7)]
 ICON = [coal, gem((214, 42, 54)), gem((52, 92, 214)), gem((44, 172, 84)), gem((206, 232, 244)), fittings, frame, binding, oil, pie, roast, feast, banquet, icon_pick]
 
 
@@ -158,7 +275,7 @@ def main():
     for n, f in TOOL.items():
         m = Model(0); f(m, lambda a, b, ra, rb, c: m.tube([a, b], [ra, rb], c)); im = m.draw(1, 56, 96)[56:88]; Image.fromarray(im).save(f'{BASE}assets/graphics/grh{4440 + n}.png', optimize=True)
         g = 27900 + n * 4; still(g, 4440 + n, 0, 56, 32); WA['entries'][str(n)] = dict(walk=[0, 0, 0, 0], swing=dict(grh=g, grip=[28, 16], tip=[int(np.nonzero(im[..., 3].any(0))[0][-1]), 16]))
-    for i, f in enumerate(ICON):                                    # one file each: the game's windows show whole files
+    for i, f in enumerate(ICON + ICON2):                                    # one file each: the game's windows show whole files
         m = Model(0); f(m, lambda a, b, ra, rb, c: m.tube([a, b], [ra, rb], c)); still(28000 + i, 4470 + i, 0, 32, 32)
         Image.fromarray(m.draw(1, 32, 96)[56:88]).save(f'{BASE}assets/graphics/grh{4470 + i}.png', optimize=True)
     G['count'] = len(G['entries']); WA['count'] = len(WA['entries'])

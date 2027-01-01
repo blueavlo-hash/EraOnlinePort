@@ -329,6 +329,8 @@ type objectExport struct {
 	Known       int      `json:"known"`
 	ShopMax     int      `json:"shop_max"`
 	Meal        int      `json:"meal"`
+	Potion      string   `json:"potion"`
+	Power       int      `json:"power"`
 	Skill       int      `json:"skill"`
 }
 
@@ -387,6 +389,8 @@ func loadObjects(path string) ([]ObjectData, error) {
 			Known:        entry.Known != 0,
 			ShopMax:      entry.ShopMax,
 			Meal:         entry.Meal,
+			Potion:       entry.Potion,
+			Power:        entry.Power,
 			ReqSkill:     entry.Skill,
 		})
 	}

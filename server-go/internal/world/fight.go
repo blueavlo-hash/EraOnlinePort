@@ -61,6 +61,10 @@ func (w *World) attackOf(p *Player) attackStats {
 	if p.fed > 0 {
 		a.max += imax(1, a.max*2*p.fed/100)
 	}
+	if k := p.elixir(elixirMight); k > 0 {
+		a.min += (a.min*k + 50) / 100
+		a.max += imax(1, a.max*k/100)
+	}
 	if hasEffect(p, FXDrunk) {
 		a.min = imax(1, a.min*85/100)
 		a.max = imax(a.min, a.max*80/100)
@@ -373,7 +377,7 @@ func (w *World) strikeNPC(p *Player, npc *NPC, a attackStats, mult float64, ab *
 	}
 	if p.poisonBlows > 0 {
 		p.poisonBlows--
-		npc.Effects.add(FXPoison, 30, 1+p.getSkillLevel(SkillPoisoning)/15, p.InstanceID)
+		npc.Effects.add(FXPoison, 30, 1+p.getSkillLevel(SkillPoisoning)/15+p.venomPower, p.InstanceID)
 	}
 	return false
 }
@@ -415,7 +419,7 @@ func (w *World) strikePlayer(p, target *Player, a attackStats, mult float64, ab 
 	}
 	if p.poisonBlows > 0 {
 		p.poisonBlows--
-		w.applyPoison(target, 1+p.getSkillLevel(SkillPoisoning)/25, p.InstanceID)
+		w.applyPoison(target, 1+p.getSkillLevel(SkillPoisoning)/25+p.venomPower/2, p.InstanceID)
 	}
 	return false
 }
@@ -442,6 +446,9 @@ func (w *World) trainWeapon(p *Player, a attackStats) {
 func (w *World) hurtPlayer(p *Player, dmg int, by *Player, cause string) bool {
 	if p.HP <= 0 {
 		return true
+	}
+	if k := p.elixir("stone"); k > 0 && cause != "poison" && cause != "bleeding" && cause != "starvation" {
+		dmg = imax(1, dmg-(dmg*k+50)/100)
 	}
 	p.HP = imax(0, p.HP-dmg)
 	w.toSeers(p.InstanceID, proto.MsgSDamage, buildDamage(p.InstanceID, int16(imin(dmg, 32767)), false))

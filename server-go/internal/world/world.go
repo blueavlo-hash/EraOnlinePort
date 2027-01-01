@@ -129,6 +129,7 @@ type World struct {
 
 	// Ground items.
 	groundItems  map[int16]*GroundItem
+	beds         []*plantBed
 	nextGroundID int16
 
 	// Day/night: minutes elapsed (0–1439) in the current in-game day.
@@ -181,8 +182,9 @@ type GroundItem struct {
 	X, Y     int
 	ObjIndex int
 	Amount   int
-	Timeout  int // world ticks until auto-despawn
-	Enchant  int // pre-applied enchant level (0 = none); set on NPC rare drops
+	Timeout  int       // world ticks until auto-despawn
+	Enchant  int       // pre-applied enchant level (0 = none); set on NPC rare drops
+	bed      *plantBed // where a plant grows, nil for dropped things
 }
 
 // New creates a new World. Call Run() to start the game loop.
@@ -229,6 +231,7 @@ func (w *World) Run(ctx context.Context) error {
 	w.spawnAllNPCs()
 	w.spawnHardcodedNPCs()
 	w.initBossTimers()
+	w.startPlants()
 	if err := w.openMarket(ctx); err != nil {
 		return err
 	}
@@ -619,6 +622,9 @@ func (w *World) tick(timeIncPerTick float64) {
 
 	// Skill action timers.
 	w.tickSkillActions()
+	if runRegen {
+		w.tickPlants()
+	}
 
 	// Ground item despawn.
 	for id, gi := range w.groundItems {

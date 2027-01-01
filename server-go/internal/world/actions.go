@@ -185,6 +185,10 @@ func (w *World) handleUseSkill(p *Player, payload []byte) {
 		w.useMining(p)
 	case SkillFishing:
 		w.useFishing(p)
+	case SkillHerbalism:
+		w.useHerbalism(p, a, b)
+	case SkillAlchemy:
+		w.say(p, "Press B to see what you can brew.")
 	case SkillDisguise:
 		w.useDisguise(p)
 	case SkillHiding:
@@ -194,7 +198,7 @@ func (w *World) handleUseSkill(p *Player, payload []byte) {
 	case SkillPickpocketing:
 		w.usePickpocket(p, a, b)
 	case SkillPoisoning:
-		w.usePoisoning(p)
+		w.usePoisoning(p, 0)
 	case SkillAnimalTaming:
 		w.useTaming(p, a, b)
 	case SkillReligionLore:
@@ -244,7 +248,7 @@ func (w *World) useLumberjacking(p *Player) {
 	}
 	w.work(p, SkillLumberjacking, 7*w.toolSpeed(p, objTypeAxe), "You begin chopping wood...", x, y, true, func(hit bool) {
 		if w.worked(p, SkillLumberjacking, hit, "You fail to chop anything useful.") {
-			n := 1 + rand.Intn(2) + p.getSkillLevel(SkillLumberjacking)/40 + int(b2u(hit))
+			n := 1 + rand.Intn(2) + p.getSkillLevel(SkillLumberjacking)/40 + int(b2u(hit)) + w.plenty(p)
 			w.giveOrDrop(p, logObj, n)
 			w.sendInventory(p)
 			w.say(p, fmt.Sprintf("You chop %d log(s).", n))
@@ -269,7 +273,7 @@ func (w *World) useMining(p *Player) {
 	w.work(p, SkillMining, 7*w.toolSpeed(p, objTypePickaxe), "You begin mining for ore...", x, y, true, func(hit bool) {
 		if w.worked(p, SkillMining, hit, "You fail to find any ore.") {
 			lv := p.getSkillLevel(SkillMining)
-			n := 1 + rand.Intn(3) + lv/40 + int(b2u(hit))
+			n := 1 + rand.Intn(3) + lv/40 + int(b2u(hit)) + w.plenty(p)
 			w.giveOrDrop(p, oreObj, n)
 			found := fmt.Sprintf("You mine %d ore", n)
 			if rand.Float64() < 0.20+0.25*float64(b2u(hit)) {
@@ -488,26 +492,42 @@ func (w *World) useDisguise(p *Player) {
 	})
 }
 
-func (w *World) usePoisoning(p *Player) {
+// usePoisoning coats the weapon in hand with a venom: the one asked for, else the
+// best carried, else whatever a spider leg or snake skin gives.
+func (w *World) usePoisoning(p *Player, venom int) {
 	if p.WeaponSlot == 0 {
 		w.say(p, "You need a weapon to coat.")
 		return
 	}
-	if p.countItem(venomSac)+p.countItem(snakeSkin) == 0 {
-		w.say(p, "You need spider legs or a snake skin to make poison.")
+	power := 0
+	asked := venom
+	for _, s := range p.Inventory {
+		if s == nil || asked != 0 && s.ObjIndex != asked {
+			continue
+		}
+		if obj := w.gameData.GetObject(s.ObjIndex); obj != nil && obj.Potion == "venom" && obj.Power > power {
+			venom, power = s.ObjIndex, obj.Power
+		}
+	}
+	if venom == 0 {
+		for _, id := range []int{venomSac, snakeSkin} {
+			if venom == 0 && p.countItem(id) > 0 {
+				venom = id
+			}
+		}
+	}
+	if venom == 0 {
+		w.say(p, "You need a venom, spider legs or a snake skin.")
 		return
 	}
-	if !w.ready(p, SkillPoisoning, 5) {
+	if !w.ready(p, SkillPoisoning, 5) || !p.takeItem(venom, 1) {
 		return
-	}
-	if !p.takeItem(venomSac, 1) {
-		p.takeItem(snakeSkin, 1)
 	}
 	w.sendInventory(p)
 	if w.tryBasic(p, SkillPoisoning, "You spill the poison.") {
-		p.poisonBlows = 3 + p.getSkillLevel(SkillPoisoning)/20
+		p.poisonBlows, p.venomPower = 3+p.getSkillLevel(SkillPoisoning)/20+power, power
 		w.say(p, fmt.Sprintf("Your next %d hits will poison.", p.poisonBlows))
-		w.awardSkillXP(p, SkillPoisoning, 15)
+		w.awardSkillXP(p, SkillPoisoning, 15+5*power)
 	}
 }
 

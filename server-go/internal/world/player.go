@@ -52,8 +52,8 @@ type Player struct {
 
 	// Inventory (mirrors db.CharData.Inventory).
 	Inventory [20]*db.InventorySlot
-	// Skills (index 0 unused; skills are 1-28).
-	Skills [29]*db.SkillSlot
+	// Skills (index 0 unused; skills start at 1).
+	Skills [db.SkillCount + 1]*db.SkillSlot
 	// Spells — unlocked spell IDs.
 	Spells []int
 	// Abilities — learned ability IDs.
@@ -112,6 +112,12 @@ type Player struct {
 	// In-progress timed skill action.
 	timedAction *TimedAction
 	workRun     int // rounds of the same work in a row
+
+	elixirKind  string // the elixir at work (see FXElixir)
+	elixirPower int
+	potionReady time.Time // when the next potion may be drunk
+	foodReady   time.Time // and the next bite taken in a fight
+	venomPower  int       // added to the poison on a coated weapon
 
 	// Trade state (nil if not trading).
 	activeTrade *TradeState
@@ -360,13 +366,13 @@ func (p *Player) BuildInventory() []byte {
 func (p *Player) BuildSkills() []byte {
 	w := proto.NewWriter(64)
 	count := 0
-	for i := 1; i <= 28; i++ {
+	for i := 1; i <= db.SkillCount; i++ {
 		if p.Skills[i] != nil {
 			count++
 		}
 	}
 	w.WriteU8(uint8(count))
-	for i := 1; i <= 28; i++ {
+	for i := 1; i <= db.SkillCount; i++ {
 		sk := p.Skills[i]
 		if sk == nil {
 			continue

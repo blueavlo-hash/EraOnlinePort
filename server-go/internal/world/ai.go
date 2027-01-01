@@ -487,12 +487,16 @@ func (w *World) dropItem(mapID, x, y, objIndex, amount, enchant int) {
 	if amount <= 0 {
 		return
 	}
-	id := w.allocGroundID()
-	gi := &GroundItem{ID: id, MapID: mapID, X: x, Y: y, ObjIndex: objIndex, Amount: amount, Enchant: enchant, Timeout: 480}
+	gi := &GroundItem{MapID: mapID, X: x, Y: y, ObjIndex: objIndex, Amount: amount, Enchant: enchant, Timeout: 480}
 	if enchant > 0 {
 		gi.Timeout = 720
 	}
-	w.groundItems[id] = gi
+	w.putOnGround(gi)
+}
+
+func (w *World) putOnGround(gi *GroundItem) {
+	gi.ID = w.allocGroundID()
+	w.groundItems[gi.ID] = gi
 	for _, p := range w.players {
 		w.updateItemFor(p, gi)
 	}

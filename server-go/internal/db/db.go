@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	_ "modernc.org/sqlite" // pure-Go SQLite driver (no CGO)
 )
@@ -54,7 +55,44 @@ func (db *DB) migrate() error {
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN married_to TEXT NOT NULL DEFAULT ''`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN craft INTEGER NOT NULL DEFAULT 0`)
 	_, _ = db.sql.Exec(`ALTER TABLE characters ADD COLUMN craft_chosen INTEGER NOT NULL DEFAULT 0`)
-	return nil
+	return db.allowNewSkills()
+}
+
+// SkillCount is how many skills there are.
+const SkillCount = 30
+
+// allowNewSkills rebuilds the skills table of older databases, which refused any
+// skill above 28.
+func (db *DB) allowNewSkills() error {
+	var def string
+	if err := db.sql.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='skills'`).Scan(&def); err != nil {
+		return err
+	}
+	if !strings.Contains(def, "AND 28") {
+		return nil
+	}
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`CREATE TABLE skills_new (
+			character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+			skill_id     INTEGER NOT NULL CHECK (skill_id > 0),
+			level        INTEGER NOT NULL DEFAULT 0,
+			xp           INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (character_id, skill_id))`,
+		`INSERT INTO skills_new SELECT character_id, skill_id, level, xp FROM skills`,
+		`DROP TABLE skills`,
+		`ALTER TABLE skills_new RENAME TO skills`,
+		`CREATE INDEX IF NOT EXISTS idx_skills_char ON skills(character_id)`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return fmt.Errorf("skills table: %w", err)
+		}
+	}
+	return tx.Commit()
 }
 
 const schema = marketSchema + `
@@ -130,7 +168,7 @@ CREATE TABLE IF NOT EXISTS bank_gold (
 -- Skills: one row per skill per character.
 CREATE TABLE IF NOT EXISTS skills (
     character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
-    skill_id     INTEGER NOT NULL CHECK (skill_id BETWEEN 1 AND 28),
+    skill_id     INTEGER NOT NULL CHECK (skill_id > 0),
     level        INTEGER NOT NULL DEFAULT 0,
     xp           INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (character_id, skill_id)

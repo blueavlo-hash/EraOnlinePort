@@ -1,6 +1,11 @@
 package world
 
-import "github.com/blueavlo-hash/eraonline-server/internal/proto"
+import (
+	"math/rand"
+	"time"
+
+	"github.com/blueavlo-hash/eraonline-server/internal/proto"
+)
 
 // What each player can see. A player is told about a character or ground item
 // when it comes within viewRange tiles and told to forget it beyond viewDrop.
@@ -148,6 +153,9 @@ func (w *World) forgetItem(p *Player, id int16) {
 
 // removeGroundItem takes an item off the ground.
 func (w *World) removeGroundItem(id int16) {
+	if gi := w.groundItems[id]; gi != nil && gi.bed != nil {
+		gi.bed.again = append(gi.bed.again, time.Now().Add(time.Duration(60+rand.Intn(90))*time.Second))
+	}
 	delete(w.groundItems, id)
 	for _, p := range w.players {
 		if p.seenItems[id] {

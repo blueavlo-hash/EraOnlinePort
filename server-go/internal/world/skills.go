@@ -38,6 +38,8 @@ const (
 	SkillStreetwise    = 26
 	SkillMeditating    = 27
 	SkillArchery       = 28
+	SkillHerbalism     = 29
+	SkillAlchemy       = 30
 )
 
 // skillXPToNext returns XP needed to raise a skill from level to level+1.
@@ -81,7 +83,7 @@ const maxSkillLevel = 100
 
 // awardSkillXP adds XP to a skill and handles level-up.
 func (w *World) awardSkillXP(p *Player, skillID, xp int) {
-	if skillID < 1 || skillID > 28 || xp <= 0 {
+	if skillID < 1 || skillID > db.SkillCount || xp <= 0 {
 		return
 	}
 	sk := p.skill(skillID)
@@ -114,7 +116,7 @@ func (w *World) awardSkillXP(p *Player, skillID, xp int) {
 
 // getSkillLevel returns the current level of a skill.
 func (p *Player) getSkillLevel(skillID int) int {
-	if skillID < 1 || skillID > 28 || p.Skills[skillID] == nil {
+	if skillID < 1 || skillID > db.SkillCount || p.Skills[skillID] == nil {
 		return 0
 	}
 	return p.Skills[skillID].Level
@@ -150,6 +152,8 @@ func skillName(id int) string {
 		26: "Streetwise",
 		27: "Meditating",
 		28: "Archery",
+		29: "Herbalism",
+		30: "Alchemy",
 	}
 	if n, ok := names[id]; ok {
 		return n

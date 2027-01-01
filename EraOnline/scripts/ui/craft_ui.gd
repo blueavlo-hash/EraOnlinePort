@@ -1,6 +1,6 @@
 class_name CraftUI
 extends CanvasLayer
-## Everything about making things: the four crafts, every recipe with what it
+## Everything about making things: the five crafts, every recipe with what it
 ## needs and what you have, refining, breaking old gear up, and choosing the one
 ## craft you will master. B opens it. The rules are the server's (craft.go); the
 ## recipes come from objects.json.
@@ -8,9 +8,9 @@ extends CanvasLayer
 signal work_requested(skill: int, arg: Vector2i)
 signal craft_requested(skill: int, recipe: int, gem: int)
 
-const CRAFTS := [[9, "Smithing", 26], [4, "Carpentry", 25], [3, "Tailoring", 27], [1, "Cooking", 53]]
+const CRAFTS := [[9, "Smithing", 26], [4, "Carpentry", 25], [3, "Tailoring", 27], [1, "Cooking", 53], [30, "Alchemy", 61]]
 const REFINE := {9: ["Smelt ore into steel", 154], 4: ["Saw logs into planks", 114], 3: ["Work hides into cloth", 152]}
-const PLACE := {9: "at a forge and anvil", 4: "anywhere, with a saw", 3: "anywhere, with a sewing kit", 1: "at a fire or stove"}
+const PLACE := {9: "at a forge and anvil", 4: "anywhere, with a saw", 3: "anywhere, with a sewing kit", 1: "at a fire or stove", 30: "at a fire or stove, with a mortar and pestle"}
 const COAL := 336
 const GEMS := [337, 338, 339, 340]
 const FREE := 20             # how far anyone gets in a craft they did not choose
@@ -230,7 +230,7 @@ func _recipe_row(id: int) -> Control:
 	var known := _known(id)
 	row.add_child(UIKit.icon(made, 26))
 	row.add_child(UIKit.wide(UIKit.label(need_name(made), 13, UIKit.GOOD if can else UIKit.TEXT if known and not _locked(o) else UIKit.DIM)))
-	row.add_child(UIKit.label("can make" if can else "" if known else "no drawing", 11, UIKit.GOOD if can else UIKit.DIM))
+	row.add_child(UIKit.label("can make" if can else "" if known else "no formula" if _skill == 30 else "no drawing", 11, UIKit.GOOD if can else UIKit.DIM))
 	row.add_child(UIKit.label("  %3d" % int(o["skill"]), 13, UIKit.DIM if not _locked(o) else UIKit.BAD))
 	return b
 
@@ -256,9 +256,14 @@ func _show_recipe() -> void:
 		what.append("Level %d to use" % int(made["level"]))
 	if int(made.get("meal", 0)) > 0:
 		what.append("A proper meal")
+	if made.has("about"):
+		what.append(str(made["about"]))
 	if int(made.get("obj_type", 0)) == 56:
 		what.append("A part other crafts need")
-	names.add_child(UIKit.label(", ".join(what), 12, UIKit.DIM))
+	var about := UIKit.label(", ".join(what), 12, UIKit.DIM)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD
+	about.custom_minimum_size.x = 260
+	names.add_child(about)
 	top.add_child(names)
 	_side.add_child(top)
 
@@ -270,6 +275,8 @@ func _show_recipe() -> void:
 		row.add_child(UIKit.wide(UIKit.label(need_name(int(n[0])), 13)))
 		row.add_child(UIKit.label("%d / %d" % [have, int(n[1])], 13, UIKit.GOOD if have >= int(n[1]) else UIKit.BAD))
 		_side.add_child(row)
+		if GameData.get_object(int(n[0])).has("about") and have < int(n[1]):
+			_side.add_child(UIKit.label("      %s" % GameData.get_object(int(n[0]))["about"], 11, UIKit.DIM))
 		var by := _maker_of(int(n[0]))
 		if by != 0 and by != _skill:
 			_side.add_child(UIKit.label("      made by: %s" % _craft_name(by), 11, UIKit.DIM))
@@ -297,7 +304,7 @@ func _show_recipe() -> void:
 	_side.add_child(go)
 	var why := ""
 	if not _known(_recipe):
-		why = "You have no drawing for this. %s sell them." % {9: "Blacksmiths", 4: "Woodworkers", 3: "Tailors"}.get(_skill, "Shops")
+		why = "You have no %s for this. %s sell them." % ["formula" if _skill == 30 else "drawing", {9: "Blacksmiths", 4: "Woodworkers", 3: "Tailors", 30: "Mages"}.get(_skill, "Shops")]
 	elif _level(_skill) < int(o["skill"]) or _locked(o):
 		why = "Only for those who chose this craft." if Network.my_craft != _skill and int(o["skill"]) >= FREE else "You need more skill."
 	elif go.disabled:

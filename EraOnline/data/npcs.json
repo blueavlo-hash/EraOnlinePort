@@ -158,61 +158,61 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
+          "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 13,
+          "obj_index": 302,
           "amount": 0,
           "equipped": 0
         },
@@ -224,74 +224,152 @@
         },
         {
           "slot": 15,
-          "obj_index": 302,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 16,
           "obj_index": 304,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 17,
+          "slot": 16,
           "obj_index": 305,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 22,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 23,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 24,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 25,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 36,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 37,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 38,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 39,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -1766,6 +1844,18 @@
           "obj_index": 135,
           "amount": 0,
           "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 16,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
         }
       ]
     },
@@ -3025,116 +3115,194 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 13,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 14,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 15,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 16,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 22,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 23,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 24,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 25,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -3242,6 +3410,18 @@
           "slot": 13,
           "obj_index": 22,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 14,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 405,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -3960,61 +4140,61 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
+          "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 13,
+          "obj_index": 302,
           "amount": 0,
           "equipped": 0
         },
@@ -4026,74 +4206,152 @@
         },
         {
           "slot": 15,
-          "obj_index": 302,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 16,
           "obj_index": 304,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 17,
+          "slot": 16,
           "obj_index": 305,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 22,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 23,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 24,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 25,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 36,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 37,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 38,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 39,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -5568,6 +5826,18 @@
           "obj_index": 135,
           "amount": 0,
           "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 16,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
         }
       ]
     },
@@ -6750,116 +7020,194 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 13,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 14,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 15,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 16,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 22,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 23,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 24,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 25,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -6967,6 +7315,18 @@
           "slot": 13,
           "obj_index": 22,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 14,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 405,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -7665,61 +8025,61 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
+          "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 13,
+          "obj_index": 302,
           "amount": 0,
           "equipped": 0
         },
@@ -7731,74 +8091,152 @@
         },
         {
           "slot": 15,
-          "obj_index": 302,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 16,
           "obj_index": 304,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 17,
+          "slot": 16,
           "obj_index": 305,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 22,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 23,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 24,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 25,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 36,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 37,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 38,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 39,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -9259,6 +9697,18 @@
           "obj_index": 135,
           "amount": 0,
           "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 16,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
         }
       ]
     },
@@ -10518,116 +10968,194 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 13,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 14,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 15,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 16,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 22,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 23,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 24,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 25,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -10735,6 +11263,18 @@
           "slot": 13,
           "obj_index": 22,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 14,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 405,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -11454,61 +11994,61 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
+          "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 13,
+          "obj_index": 302,
           "amount": 0,
           "equipped": 0
         },
@@ -11520,74 +12060,152 @@
         },
         {
           "slot": 15,
-          "obj_index": 302,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 16,
           "obj_index": 304,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 17,
+          "slot": 16,
           "obj_index": 305,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 22,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 23,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 24,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 25,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 36,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 37,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 38,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 39,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -13048,6 +13666,18 @@
           "obj_index": 135,
           "amount": 0,
           "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 16,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
         }
       ]
     },
@@ -14307,116 +14937,194 @@
         },
         {
           "slot": 4,
-          "obj_index": 222,
-          "amount": 0,
-          "equipped": 0
-        },
-        {
-          "slot": 5,
           "obj_index": 223,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 6,
+          "slot": 5,
           "obj_index": 224,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 7,
+          "slot": 6,
           "obj_index": 225,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 8,
+          "slot": 7,
           "obj_index": 226,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 9,
+          "slot": 8,
           "obj_index": 227,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 10,
+          "slot": 9,
           "obj_index": 228,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 11,
+          "slot": 10,
           "obj_index": 229,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 12,
+          "slot": 11,
           "obj_index": 230,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 13,
+          "slot": 12,
           "obj_index": 283,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 13,
           "obj_index": 327,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 14,
           "obj_index": 328,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 15,
           "obj_index": 329,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 16,
           "obj_index": 330,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 17,
           "obj_index": 331,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 18,
           "obj_index": 332,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 19,
           "obj_index": 333,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 20,
           "obj_index": 334,
           "amount": 0,
           "equipped": 0
         },
         {
-          "slot": 2,
+          "slot": 21,
           "obj_index": 335,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 22,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 23,
+          "obj_index": 405,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 24,
+          "obj_index": 426,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 25,
+          "obj_index": 427,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 26,
+          "obj_index": 428,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 27,
+          "obj_index": 429,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 28,
+          "obj_index": 430,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 29,
+          "obj_index": 431,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 30,
+          "obj_index": 432,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 31,
+          "obj_index": 433,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 32,
+          "obj_index": 434,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 33,
+          "obj_index": 435,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 34,
+          "obj_index": 436,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 35,
+          "obj_index": 437,
+          "amount": 1,
           "equipped": 0
         }
       ]
@@ -14524,6 +15232,18 @@
           "slot": 13,
           "obj_index": 22,
           "amount": 0,
+          "equipped": 0
+        },
+        {
+          "slot": 14,
+          "obj_index": 404,
+          "amount": 1,
+          "equipped": 0
+        },
+        {
+          "slot": 15,
+          "obj_index": 405,
+          "amount": 1,
           "equipped": 0
         }
       ]

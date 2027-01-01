@@ -6,7 +6,7 @@ extends CanvasLayer
 ## Space or a click on the panel. Doing nothing always works too, with plainer
 ## results.
 
-## Skill names indexed 1-28 (index 0 is unused placeholder).
+## Skill names indexed from 1 (index 0 is unused placeholder).
 const SKILL_NAMES: Array = [
 	"",              # 0 — unused
 	"Cooking",       # 1
@@ -37,9 +37,11 @@ const SKILL_NAMES: Array = [
 	"Streetwise",    # 26
 	"Meditating",    # 27
 	"Archery",       # 28
+	"Herbalism",     # 29
+	"Alchemy",       # 30
 ]
-const CALLS := {20: "A bite!", 21: "A glint in the rock!", 5: "The wood splits!", 1: "It is done!"}
-const HINTS := {20: "Wait for a bite, then press SPACE", 21: "Watch for a glint, then press SPACE", 5: "Watch for a split, then press SPACE", 1: "Press SPACE the moment it is done"}
+const CALLS := {20: "A bite!", 21: "A glint in the rock!", 5: "The wood splits!", 1: "It is done!", 29: "A fine stem!"}
+const HINTS := {20: "Wait for a bite, then press SPACE", 21: "Watch for a glint, then press SPACE", 5: "Watch for a split, then press SPACE", 1: "Press SPACE the moment it is done", 29: "Watch for a fine stem, then press SPACE"}
 const BAR := Rect2(20, 34, 360, 26)
 
 var _panel: Panel
@@ -174,11 +176,11 @@ func _draw_panel() -> void:
 		_panel.draw_rect(Rect2(m - 2, BAR.position.y - 5, 4, BAR.size.y + 10), Color(1, 1, 1))
 	_panel.draw_rect(BAR, UIKit.BORDER, false, 1.0)
 	for i in _centres.size():
-		var c := Vector2(200 + (i - (_centres.size() - 1) * 0.5) * 26, 74)
+		var c := Vector2(200 + (i - (_centres.size() - 1) * 0.5) * 26, 70)
 		var col := Color(0.25, 0.21, 0.15)
 		if i < n:
 			var pt: int = _points[i]
 			col = Color(1.0, 0.86, 0.38) if pt >= 100 else Color(0.62, 0.78, 0.36) if pt >= 75 else Color(0.66, 0.46, 0.2) if pt > 0 else Color(0.62, 0.2, 0.16)
 		_panel.draw_circle(c, 7 + (4.0 * _flash / 0.35 if i == n - 1 else 0.0), col)
-	_write("SPACE", 88, UIKit.DIM, 10)
+	_write("SPACE", 91, UIKit.DIM, 10)
 	_panel.draw_rect(Rect2(0, _panel.size.y - 3, _panel.size.x * time, 3), Color(0.52, 0.38, 0.14))

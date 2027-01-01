@@ -88,7 +88,7 @@ func (w *World) tickPlayerRegen(p *Player) {
 		}
 		rest += (p.fed + 1) / 2
 		p.HP = imin(p.MaxHP, p.HP+imax(1, p.MaxHP/div)*rest)
-		p.MP = imin(p.MaxMP, p.MP+imax(1, p.MaxMP/div)*rest)
+		p.MP = imin(p.MaxMP, p.MP+imax(1, p.MaxMP/div)*(rest+p.elixir("clarity")))
 	}
 	if p.HP != hp || p.MP != mp || p.Stamina != sta {
 		w.sendHealth(p)

@@ -194,9 +194,9 @@ func marketGroup(obj *gamedata.ObjectData) int {
 		return 2
 	}
 	switch obj.ObjType {
-	case objTypeOre, objTypeLog, objTypeGem, 29, 30, 33, 35, 54, 56, enchantMaterialObjType:
+	case objTypeOre, objTypeLog, objTypeGem, objTypeHerb, 29, 30, 33, 35, 54, 56, enchantMaterialObjType:
 		return 3
-	case objTypeRawFood, 6:
+	case objTypeRawFood, objTypePotion, 6:
 		return 4
 	}
 	if obj.Index == steelObj {

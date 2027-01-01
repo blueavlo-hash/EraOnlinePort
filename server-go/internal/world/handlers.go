@@ -127,7 +127,7 @@ func (w *World) handlePickup(p *Player, payload []byte) {
 		return
 	}
 	gi, ok := w.groundItems[itemID]
-	if !ok || gi.MapID != p.MapID {
+	if !ok || gi.MapID != p.MapID || gi.bed != nil {
 		return
 	}
 	dx := gi.X - p.X
@@ -234,6 +234,8 @@ func (w *World) handleUseItem(p *Player, payload []byte) {
 		w.useBandage(p, p.X, p.Y)
 	case obj.ObjType == objTypeScroll && obj.SpellID > 0:
 		w.readScroll(p, slot, obj)
+	case obj.Potion != "":
+		w.drink(p, slot, obj)
 	default:
 		w.consume(p, slot, obj)
 	}
@@ -244,6 +246,13 @@ func (w *World) consume(p *Player, slot int, obj *gamedata.ObjectData) {
 	restore, isFood := foodRestore[obj.Index]
 	if !isFood && obj.Food <= 0 && obj.HealHP <= 0 && obj.Meal == 0 {
 		return
+	}
+	if p.InCombat {
+		if left := time.Until(p.foodReady); left > 0 {
+			w.say(p, fmt.Sprintf("You are still chewing. Wait %d more seconds.", int(left/time.Second)+1))
+			return
+		}
+		p.foodReady = time.Now().Add(foodWait)
 	}
 	p.takeFromSlot(slot)
 	name := strings.ToLower(obj.Name)

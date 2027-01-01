@@ -144,6 +144,8 @@ type ObjectData struct {
 	Known        bool     `json:"known"`        // recipe: needs no drawing
 	ShopMax      int      `json:"shop_max"`     // the most a shop pays for one, 0 = no limit of its own
 	Meal         int      `json:"meal"`         // a proper meal: how well fed it leaves you
+	Potion       string   `json:"potion"`       // what drinking it does; see world/herbs.go
+	Power        int      `json:"power"`
 	ReqSkill     int      `json:"skill"` // recipe: crafting skill needed
 	Range        int      `json:"range"` // attack range in tiles; 0 or 1 = melee (1 tile), >1 = ranged
 }

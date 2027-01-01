@@ -1092,15 +1092,15 @@ func _dispatch_auth(msg_type: int, payload: PackedByteArray) -> void:
 		NetProtocol.MsgType.S_SKILLS:
 			var count := r.read_u8()
 			var skill_array: Array = []
-			skill_array.resize(28)
-			for k in 28:
+			skill_array.resize(PlayerState.SKILL_COUNT)
+			for k in PlayerState.SKILL_COUNT:
 				skill_array[k] = {"level": 0, "xp": 0, "xp_needed": 100}
 			for _i in count:
 				var slot      := r.read_u8()    # 1-based
 				var lv        := r.read_i16()
 				var xp        := r.read_i32()
 				var xp_needed := r.read_i32()
-				if slot >= 1 and slot <= 28:
+				if slot >= 1 and slot <= PlayerState.SKILL_COUNT:
 					skill_array[slot - 1] = {"level": lv, "xp": xp, "xp_needed": xp_needed}
 			on_skills_received.emit(skill_array)
 

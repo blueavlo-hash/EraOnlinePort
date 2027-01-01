@@ -39,12 +39,14 @@ const CATEGORIES: Array = [
 		[21, "Mining"],
 		[5,  "Lumberjacking"],
 		[20, "Fishing"],
+		[29, "Herbalism"],
 	]],
 	["Crafting",  [
 		[9,  "Blacksmithing"],
 		[4,  "Carpenting"],
 		[3,  "Tailoring"],
 		[1,  "Cooking"],
+		[30, "Alchemy"],
 	]],
 	["Magic",     [
 		[11, "Magery"],
@@ -74,7 +76,7 @@ const CATEGORIES: Array = [
 ]
 
 ## Skills that are used deliberately; the others work by themselves.
-const USABLE := [1, 2, 3, 4, 5, 7, 9, 10, 12, 13, 15, 18, 19, 20, 21, 23, 24, 25, 26, 27]
+const USABLE := [1, 2, 3, 4, 5, 7, 9, 10, 12, 13, 15, 18, 19, 20, 21, 23, 24, 25, 26, 27, 29, 30]
 
 signal use_requested(skill_id: int)
 

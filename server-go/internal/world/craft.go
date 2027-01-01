@@ -288,6 +288,7 @@ var crafts = map[int]*craft{
 	SkillCarpentry:     {SkillCarpentry, objTypeCarpentry, objTypeSaw, "a carpenter's saw", logObj, plankObj, "sawing planks", "planks", "planks"},
 	SkillTailoring:     {SkillTailoring, objTypeTailoring, objTypeSewingKit, "a sewing kit", hideObj, clothObj, "preparing cloth", "cloth", "folded cloth"},
 	SkillCooking:       {SkillCooking, objTypeMeals, 0, "", 0, 0, "", "", ""},
+	SkillAlchemy:       {SkillAlchemy, objTypeFormula, objTypeMortar, "a mortar and pestle", 0, 0, "", "", ""},
 }
 
 func (w *World) craftOfDrawing(obj *gamedata.ObjectData) *craft {
@@ -323,7 +324,7 @@ func (w *World) workplace(p *Player, c *craft) (x, y int, ok bool) {
 		if !ok {
 			w.say(p, "You need to be near a forge and an anvil.")
 		}
-	case SkillCooking:
+	case SkillCooking, SkillAlchemy:
 		if x, y, ok = w.fire(p); !ok {
 			w.say(p, "You need to be near a camp fire or stove.")
 		}
@@ -485,7 +486,7 @@ func (w *World) craftItem(p *Player, recipe, gem int) {
 	}
 	made := w.gameData.GetObject(plan.MakeItem)
 	if !plan.Known && !p.Recipes[recipe] && p.countItem(recipe) == 0 {
-		w.say(p, "You do not know how to make that. Blacksmiths, tailors and woodworkers sell drawings.")
+		w.say(p, "You do not know how to make that. Blacksmiths, tailors and woodworkers sell drawings, mages sell formulas.")
 		return
 	}
 	if g := w.gameData.GetObject(gem); gem != 0 && (g == nil || g.ObjType != objTypeGem || !showsQuality(made)) {

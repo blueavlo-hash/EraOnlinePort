@@ -1138,7 +1138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var zoom: float = _camera.zoom.x if _camera != null else 2.0
 	var world_offset: Vector2 = (mb.position - viewport_size * 0.5) / zoom
 	var world_px: Vector2 = _cam_pixel + world_offset
-	var tile := Vector2i(int(round(world_px.x / TILE)), int(round(world_px.y / TILE)))
+	var tile := Vector2i((world_px / TILE).floor())
 	if not GameData.is_world(cur_map_id):
 		tile = tile.clamp(Vector2i(1, 1), Vector2i(100, 100))
 
@@ -1151,6 +1151,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_do_cast_spell(sid, 0, tile.x, tile.y)
 			get_viewport().set_input_as_handled()
 			return
+
+		if _pending_cast_spell == 0:
+			for gi in _ground_items.values():
+				if gi["x"] == tile.x and gi["y"] == tile.y and _is_plant(gi):
+					_go_and_work(29, tile)
+					get_viewport().set_input_as_handled()
+					return
 
 		# SINGLE_ENEMY pending cast: left-click on nearest NPC within range
 		if _pending_cast_spell > 0:
@@ -1321,7 +1328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var ground_item: Dictionary = {}
 	for gi_id in _ground_items:
 		var gi: Dictionary = _ground_items[gi_id]
-		if gi["x"] == tile.x and gi["y"] == tile.y:
+		if gi["x"] == tile.x and gi["y"] == tile.y and not _is_plant(gi):
 			var obj_data: Dictionary = GameData.get_object(gi["obj_index"])
 			ground_item = {"id": gi_id, "name": obj_data.get("name", "Item"), "index": gi["obj_index"]}
 			break
@@ -1347,6 +1354,7 @@ const WORK_RANGE    := 2
 const STATION_RANGE := 4
 const FORGE_RANGE   := 6   # the forge may stand a little further off than the anvil
 const COAL          := 336
+const APPROACH      := 12  # how far we walk by ourselves to what we clicked
 
 
 ## Skill entries for the right-click menu: what the player has the tools, material
@@ -1429,6 +1437,11 @@ func _skills_at(tile: Vector2i, npc_ids: Array, npc_names: Dictionary) -> Array:
 		add.call("Craft: %s..." % WorkUI.SKILL_NAMES[craft[0]], -int(craft[0]))
 	if stations.has(21) or stations.has(34) or stations.has(52):
 		add.call("Craft: Meals...", -1)
+		if by_type.has(59):
+			add.call("Craft: Potions...", -30)
+	var plant := _nearest_plant(tile, 1)
+	if not plant.is_empty():
+		add.call("Pick " + str(GameData.get_object(plant["obj_index"]).get("name", "herb")), 29, Vector2i(plant["x"], plant["y"]))
 
 	if tile == cam_tile:
 		if by_type.has(45):
@@ -1667,9 +1680,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if Network.state == Network.State.CONNECTED:
 			for gi_id in _ground_items:
 				var gi: Dictionary = _ground_items[gi_id]
-				if gi["x"] == cam_tile.x and gi["y"] == cam_tile.y:
+				if gi["x"] == cam_tile.x and gi["y"] == cam_tile.y and not _is_plant(gi):
 					Network.send_pickup(gi_id)
-					break
+					return
+			var plant := _nearest_plant(cam_tile, 3)
+			if not plant.is_empty():
+				_go_and_work(29, Vector2i(plant["x"], plant["y"]))
 	elif event.is_action_pressed("ui_leaderboard"):
 		if _leaderboard_ui != null:
 			_leaderboard_ui.toggle()
@@ -1680,6 +1696,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_TAB:
 		_cycle_target()
 		get_viewport().set_input_as_handled()
+	elif key.physical_keycode == KEY_H:
+		_drink_healing()
 	elif key.physical_keycode == KEY_B:
 		_craft_ui.toggle()
 		AudioManager.play_sound(SND_UI_CLICK)
@@ -1932,6 +1950,10 @@ func _walkable(tile: Vector2i) -> bool:
 # ---------------------------------------------------------------------------
 
 func _draw() -> void:
+	var plants := {}          # tile -> picture
+	for gi in _ground_items.values():
+		if _is_plant(gi):
+			plants[Vector2i(gi["x"], gi["y"])] = int(GameData.get_object(gi["obj_index"]).get("grh_index", 0))
 	draw_rect(Rect2(_cam_pixel - Vector2(30, 30) * TILE, Vector2(60, 60) * TILE), Color.BLACK)
 
 	# Derive visible tile range from smooth camera pixel position
@@ -2004,12 +2026,18 @@ func _draw() -> void:
 			if raining and layers.size() > 2 and layers[2] > 0:
 				_draw_grh(layers[2], wx, wy, true)
 
+			if plants.has(Vector2i(tx, ty)):
+				_draw_grh(plants[Vector2i(tx, ty)], wx, wy, true)
+
 			# Characters at this tile (head, body, shield, weapon)
 			_draw_chars_at(Vector2i(tx, ty), wx, wy)
 
 	# --- Ground items (world-space gold dot + name label) ---
 	for gi_id in _ground_items:
 		var gi: Dictionary = _ground_items[gi_id]
+		if _is_plant(gi):
+			_draw_plant_name(gi)
+			continue
 		var wx: int = gi["x"] * TILE
 		var wy: int = gi["y"] * TILE
 		# Only draw if on screen (using same visible range check as tile loop)
@@ -2067,7 +2095,7 @@ func _draw() -> void:
 		var zm: float       = _camera.zoom.x if _camera != null else 2.0
 		var mp: Vector2     = get_viewport().get_mouse_position()
 		var wp: Vector2     = _cam_pixel + (mp - vp_sz * 0.5) / zm
-		var mt: Vector2i    = Vector2i(int(round(wp.x / TILE)), int(round(wp.y / TILE)))
+		var mt: Vector2i    = Vector2i((wp / TILE).floor())
 		var center: Vector2 = Vector2(mt.x * TILE + 16, mt.y * TILE + 16)
 		var pulse: float    = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
 		draw_arc(center, float(radius) * TILE + 8.0, 0.0, TAU, 32,
@@ -2517,7 +2545,7 @@ func _draw_tool(art_id: int, di: int, at: Vector2, angle: float, trail := INF, t
 # ---------------------------------------------------------------------------
 
 ## Skill -> the tool in hand (weapon_anims.json; drawn by tools/art/make_tools.py).
-const WORK_TOOL := {21: 13, 5: 3, 9: 14, 20: 16, 1: 15, 4: 17, 3: 18, 24: 15}
+const WORK_TOOL := {21: 13, 5: 3, 9: 14, 20: 16, 1: 15, 4: 17, 3: 18, 24: 15, 29: 19, 30: 20}
 const WORK_BEAT := 1.05      # seconds from one blow to the next
 const WORK_HIT := 0.60       # when in that time it lands
 
@@ -2546,11 +2574,57 @@ func _on_work(id: int, skill: int, tile: Vector2i) -> void:
 		c.heading = 3 if d.y > 0 else 1
 
 
+## Plants are ground items that can only be picked with Herbalism.
+func _is_plant(gi: Dictionary) -> bool:
+	return int(GameData.get_object(gi["obj_index"]).get("obj_type", 0)) == 58
+
+
+func _nearest_plant(at: Vector2i, reach: int) -> Dictionary:
+	var best := {}
+	var best_d := 1 << 30
+	for gi in _ground_items.values():
+		var d := Vector2i(gi["x"], gi["y"]) - at
+		if maxi(absi(d.x), absi(d.y)) <= reach and d.length_squared() < best_d and _is_plant(gi):
+			best = gi
+			best_d = d.length_squared()
+	return best
+
+
+## Its name, once we are close, with the skill it takes if we lack it.
+func _draw_plant_name(gi: Dictionary) -> void:
+	var d := Vector2i(gi["x"], gi["y"]) - cam_tile
+	if maxi(absi(d.x), absi(d.y)) > 4:
+		return
+	var o := GameData.get_object(gi["obj_index"])
+	var need := int(o.get("skill", 0))
+	var able := PlayerState.get_skill(29) >= need
+	var text: String = str(o["name"]) if able else "%s (Herbalism %d)" % [o["name"], need]
+	var at := Vector2(gi["x"] * TILE - 48, gi["y"] * TILE + 42)
+	draw_string_outline(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 128, 10, 3, Color(0, 0, 0, 0.8))
+	draw_string(ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 128, 10, Color(0.75, 0.95, 0.65) if able else Color(0.8, 0.6, 0.5))
+
+
+## H: the strongest healing potion we carry.
+func _drink_healing() -> void:
+	var best := -1
+	var power := 0
+	for i in PlayerState.inventory.size():
+		var s: Dictionary = PlayerState.inventory[i]
+		if s.is_empty():
+			continue
+		var o := GameData.get_object(int(s["obj_index"]))
+		if o.get("potion", "") == "heal" and int(o["power"]) > power:
+			best = i
+			power = int(o["power"])
+	if best >= 0:
+		Network.send_use_item(best)
+
+
 ## The middle of what someone works on, no further than the tool reaches.
 func _work_spot(c: CharData) -> Vector2:
 	var at := Vector2(c.tile_pos * TILE) + Vector2(16, 16)
 	var to := Vector2(c.work_tile * TILE) + Vector2(16, 12)
-	if c.work == 20 or c.work == 1:
+	if c.work == 20 or c.work == 1 or c.work == 30:
 		return to
 	if c.work_tile == c.tile_pos:
 		return at + Vector2(0, 8)
@@ -2567,7 +2641,10 @@ func _advance_work(c: CharData, delta: float) -> void:
 		21, 5, 9:
 			if fposmod(before / WORK_BEAT, 1.0) < WORK_HIT and fposmod(c.work_t / WORK_BEAT, 1.0) >= WORK_HIT:
 				_chips(_work_spot(c), c.work, 7)
-		1, 24:
+		29:
+			if int(before * 2.0) != int(c.work_t * 2.0):
+				_chips(_work_spot(c) + Vector2(0, 4), 29, 2)
+		1, 24, 30:
 			if int(before * 5.0) != int(c.work_t * 5.0):
 				_chips(_work_spot(c) + Vector2(randf_range(-4, 4), -8), c.work, 1)
 		4:
@@ -2600,8 +2677,11 @@ func _chips(at: Vector2, skill: int, n: int, strong := false) -> void:
 				b["color"] = Color(1.0, randf_range(0.55, 0.95), 0.25)
 				b["vel"] *= 1.5 if strong else 1.1
 				b["size"] = randf_range(0.8, 1.7)
-			1, 24:
-				b["color"] = Color(0.82, 0.82, 0.82, 0.5)
+			29:
+				b["color"] = Color(0.45, 0.72, 0.30).darkened(randf() * 0.35)
+				b["vel"] *= 0.45
+			1, 24, 30:
+				b["color"] = Color(0.82, 0.82, 0.82, 0.5) if skill != 30 else Color.from_hsv(0.28 + randf() * 0.5, 0.45, 0.9, 0.6)
 				b["vel"] = Vector2(randf_range(-5, 5), randf_range(-22, -12))
 				b["fall"] = -4.0
 				b["life"] = randf_range(0.9, 1.5)
@@ -2664,6 +2744,20 @@ func _draw_work(c: CharData, dx: int, dy: int) -> void:
 			draw_polyline(PackedVector2Array([tip, tip.lerp(sag, 0.55), sag, sag.lerp(float_at, 0.5), float_at]), Color(0.94, 0.94, 0.9, 0.75), 1.0)
 			draw_circle(float_at, 2.6, Color(0.96, 0.94, 0.9))
 			draw_circle(float_at + Vector2(0, -1.4), 1.9, Color(0.84, 0.18, 0.16))
+		29:
+			# Short strokes at the foot of the plant.
+			_draw_tool(tool, di, at, facing + side * (0.45 + 0.5 * sin(c.work_t * 5.0)), INF, 0.0, 8.0, 1.25, Vector2(9 if di == 0 else 0, 3))
+		30:
+			# A bowl in one arm, the pestle going round in it.
+			var bowl: Vector2 = at + Vector2(16, 14) + HEADING_DIR[di] * 5.0
+			var stir := Vector2(2.6 * cos(c.work_t * 7.0), 1.2 * sin(c.work_t * 7.0))
+			_draw_tool(tool, di, at, PI * 0.5 - side * 0.35, INF, 0.0, 0.0, 1.15, bowl - at - Vector2(16, 17) + stir + Vector2(side * 2.5, -11))
+			var rim := PackedVector2Array()
+			for k in 9:
+				rim.append(bowl + Vector2(7.5 * cos(PI * k / 8.0), 8.0 * sin(PI * k / 8.0)))
+			draw_colored_polygon(rim, Color(0.66, 0.64, 0.61))
+			rim.append(rim[0])
+			draw_polyline(rim, Color(0.28, 0.26, 0.24), 1.0)
 		4:
 			# A plank held across, and the saw going back and forth over it.
 			var plank := Rect2(at + Vector2(-3, 19), Vector2(38, 6))
@@ -3310,7 +3404,10 @@ func _skill_arg(skill_id: int) -> Vector2i:
 
 ## Use from the skills window: crafts open their window, the rest just start.
 func _use_from_list(skill_id: int) -> void:
-	if skill_id in [1, 3, 4, 9]:
+	if skill_id == 29:
+		var plant := _nearest_plant(cam_tile, 12)
+		_go_and_work(29, Vector2i(plant.get("x", 0), plant.get("y", 0)))
+	elif skill_id in [1, 3, 4, 9, 30]:
 		_go_and_work(-skill_id, Vector2i.ZERO)
 	else:
 		_go_and_work(skill_id, _skill_arg(skill_id))
@@ -3321,7 +3418,7 @@ func _go_and_work(skill_id: int, arg: Vector2i) -> void:
 	if skill_id < 0:
 		_craft_ui.open(-skill_id)
 		return
-	_go_and(_work_place(skill_id, true), func() -> void: _on_context_skill(skill_id, arg))
+	_go_and(arg if skill_id == 29 and arg != Vector2i.ZERO else _work_place(skill_id, true), func() -> void: _on_context_skill(skill_id, arg))
 
 
 ## The nearest tile a skill is worked on, or our own if it has none.
@@ -3329,9 +3426,9 @@ func _work_place(skill: int, refining: bool) -> Vector2i:
 	var best := cam_tile
 	var best_d := 1 << 30
 	var r := WORK_RANGE if skill in [5, 20, 21] else STATION_RANGE
-	if skill in [1, 9]:
+	if skill in [1, 9, 30]:
 		for gi in _ground_items.values():
-			if skill == 1 and gi["obj_index"] == 155:
+			if skill != 9 and gi["obj_index"] == 155:
 				var at := Vector2i(gi["x"], gi["y"])
 				var gd := (at - cam_tile).length_squared()
 				if gd > 0 and gd < best_d and gd <= r * r:
@@ -3351,7 +3448,7 @@ func _work_place(skill: int, refining: bool) -> Vector2i:
 				21: ok = st == 32 or second == ROCK_GRH
 				20: ok = layers.size() > 0 and int(layers[0]) == WATER_GRH
 				9: ok = st == (50 if refining else 51)
-				1: ok = st in [21, 34, 52]
+				1, 30: ok = st in [21, 34, 52]
 			var d := dx * dx + dy * dy
 			if ok and d > 0 and d < best_d:
 				best = cam_tile + Vector2i(dx, dy)
@@ -3384,7 +3481,7 @@ func _go_and(place: Vector2i, then: Callable) -> void:
 			return
 		for step in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
 			var to: Vector2i = at + step
-			if not came.has(to) and maxi(absi(to.x - cam_tile.x), absi(to.y - cam_tile.y)) <= 5 and _walkable(to) and _door_at(to).is_empty():
+			if not came.has(to) and maxi(absi(to.x - cam_tile.x), absi(to.y - cam_tile.y)) <= APPROACH and _walkable(to) and _door_at(to).is_empty():
 				came[to] = at
 				queue.append(to)
 	then.call()

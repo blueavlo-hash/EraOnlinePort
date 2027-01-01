@@ -418,6 +418,7 @@ func _build_tooltip_text(obj: Dictionary, equipped: bool, enchant: int = 0) -> S
 	if df > 0:            tip += "\nDefense: +%d" % df
 	if val > 0:           tip += "\nValue: %d gold" % val
 	if int(obj.get("make_item", 0)) > 0: tip += "\nUse it to learn this recipe for good"
+	if obj.has("about"):    tip += "\n" + str(obj["about"])
 	if int(obj.get("meal", 0)) > 0: tip += "\nA proper meal: heal faster and hit harder for a while"
 	if equipped:          tip += "\n[Equipped]"
 	return tip
